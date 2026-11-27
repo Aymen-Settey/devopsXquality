@@ -1,0 +1,49 @@
+# Environment variables — never commit secrets
+.env
+.env.local
+server/.env
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Secrets — Firebase service account & any credential JSON
+server/adminsdk.json
+*adminsdk*.json
+*service-account*.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Runtime data / training artefacts
+server/uploads/
+server/lightning_logs/
+
+# Local tooling
+.claude/
+.playwright-mcp/

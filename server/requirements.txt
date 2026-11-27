@@ -1,0 +1,17 @@
+fastapi
+uvicorn
+python-multipart
+tensorflow
+pillow
+numpy
+cloudinary
+firebase-admin
+python-dotenv
+sentinelhub
+shapely
+geojson
+requests
+google-genai
+# UAV / Level-2 inspection pipeline
+rasterio
+deepforest
