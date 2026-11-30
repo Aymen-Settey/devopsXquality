@@ -1,6 +1,6 @@
 # Plan d'équipe — OliveGuard · DevOps & IaC × Qualité du Logiciel
 
-**Équipe :** A (chef de projet — à confirmer), L, K, M
+**Équipe :** A — Aymen Settey (chef de projet) · L — Ala Eddine Guidara · K — Khouloud Hammadi · M — Malek Fitouri
 **Périmètre :** application web React/Vite + API FastAPI.
 **Hors périmètre (à écrire dans la fiche de cadrage) :** application mobile Expo, notebook d'entraînement du modèle, rapport/présentation du PFA.
 **Persistance :** Firestore + Firebase Auth, exécutés localement via la **Firebase Emulator Suite** dans `compose.yaml` (à faire valider explicitement par les deux enseignants dans la fiche).
@@ -46,7 +46,7 @@ Define et Analyze sont **collectifs** (note de groupe). Measure, Improve et Cont
 | Membre | Périmètre | Caractéristiques ISO/IEC 25010:2023 servies | Outils principaux |
 |---|---|---|---|
 | **A** | Processus & pipeline : workflow Git, CI, Quality Gate, DORA, README | Qualité du processus (DORA) · transverse | GitHub Actions, SonarCloud (Quality Gate), protections de branche |
-| **L** | Conteneurs, IaC, déploiement, supervision | **Fiabilité** (disponibilité, tolérance aux fautes) · Efficacité de performance (taille d'image, temps de démarrage) | Docker, Compose, Firebase Emulator, `infra/`, `scripts/deploy.sh`, k6 (bonus) |
+| **L** | Conteneurs, IaC, déploiement, supervision | **Fiabilité** (disponibilité, tolérance aux fautes) · indicateurs DevOps hors modèle ISO : taille d'image, temps de démarrage | Docker, Compose, Firebase Emulator, `infra/`, `scripts/deploy.sh`, k6 (bonus) |
 | **K** | Qualité du backend Python | **Maintenabilité** (modularité, analysabilité, testabilité, modifiabilité) · Fiabilité (maturité) | SonarCloud, Radon, Lizard, `cohesion` (LCOM), pytest + pytest-cov, mutmut (bonus) |
 | **M** | Qualité du frontend, sécurité, qualité à l'usage | **Sécurité** (confidentialité, intégrité) · Capacité d'interaction (accessibilité) · qualité à l'usage (efficacité, efficience, satisfaction) | Lighthouse (CI), axe-core, SonarCloud TS, Vitest, Gitleaks, Trivy, npm audit, pip-audit, SUS |
 
@@ -61,6 +61,7 @@ Define et Analyze sont **collectifs** (note de groupe). Measure, Improve et Cont
 - [x] Protéger `main` : PR obligatoire, 1 approbation, checks verts requis, pas de push direct, pas de force-push. Protéger `develop` : PR obligatoire.
 - [x] Ajouter `.github/pull_request_template.md` (ID plan d'action · défaut ciblé · métrique avant/après · comment tester).
 - [ ] Rédiger la **fiche de cadrage** (1 page) avec toute l'équipe et la faire valider : nom, origine, auteur, stack, taille (≈ 9 k lignes front + 6,3 k lignes API), état DevOps initial, caractéristiques ISO retenues, équipe, chef de projet, **périmètre web + API, persistance via émulateur**.
+- [ ] **Spike émulateur (deadline mardi S1, repris de L)** : conteneur `firebase-tools` (Firestore + Auth), backend pointé via `FIRESTORE_EMULATOR_HOST` / `FIREBASE_AUTH_EMULATOR_HOST` (déjà lus par `firebase-admin`), login fonctionnel. Guide et résultats : `docs/spike-emulateur.md`.
 - [x] **Audit DevOps de l'existant** (une ligne par point : existe / manque / coût) : workflow Git, tests, conteneurisation, CI, déploiement, supervision, documentation, gestion des secrets.
 
 **S2 — Measure**
@@ -87,7 +88,7 @@ Define et Analyze sont **collectifs** (note de groupe). Measure, Improve et Cont
 
 **S1 — Define**
 - [ ] Faire tourner l'application v0 en local en suivant le README, avec les identifiants régénérés. Chronométrer et noter chaque étape manuelle (preuve pour l'audit : « non reproductible »).
-- [ ] **Spike émulateur (deadline mardi S1)** : conteneur `firebase-tools` (Firestore + Auth), backend pointé via `FIRESTORE_EMULATOR_HOST` / `FIREBASE_AUTH_EMULATOR_HOST` (déjà lus par `firebase-admin`), login fonctionnel.
+- [ ] Reprendre les résultats du spike émulateur de A (`docs/spike-emulateur.md`), qui servira de base au `compose.yaml` de S2.
 
 **S2 — Measure / premiers conteneurs**
 - [ ] Mesure v0 : image backend **naïve mono-stage** (taille, temps de build) = chiffre « avant » du tableau de bord.
@@ -184,7 +185,7 @@ Seuils **à confirmer** pendant Define. Toute modification ultérieure passe par
 | Sécurité | Confidentialité | Secrets détectés | Gitleaks | 0 |
 | Sécurité | Intégrité | Vulnérabilités HIGH/CRITICAL corrigeables | Trivy, npm audit, pip-audit | 0 |
 | Capacité d'interaction | Accessibilité | Score Lighthouse a11y | Lighthouse / axe | ≥ 90 |
-| Efficacité de performance | Utilisation des ressources | Taille de l'image backend | `docker image ls` | ↓ ≥ 40 % vs mono-stage |
+| *(indicateur DevOps, hors modèle ISO)* | — | Taille de l'image backend | `docker image ls` | ↓ ≥ 40 % vs mono-stage |
 | Qualité à l'usage | Satisfaction | Score SUS | Questionnaire | ≥ 68 |
 | Qualité à l'usage | Efficience | Temps médian par tâche clé | Tests utilisateurs sur staging | à fixer après S1 |
 
