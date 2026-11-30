@@ -57,11 +57,11 @@ Define et Analyze sont **collectifs** (note de groupe). Measure, Improve et Cont
 ### A — Processus & pipeline (chef de projet)
 
 **S1 — Define**
-- [ ] Créer le dépôt GitHub, pousser `main` + tag `v0-baseline`, créer `develop`, inviter L, K, M.
-- [ ] Protéger `main` : PR obligatoire, 1 approbation, checks verts requis, pas de push direct, pas de force-push. Protéger `develop` : PR obligatoire.
-- [ ] Ajouter `.github/pull_request_template.md` (ID plan d'action · défaut ciblé · métrique avant/après · comment tester).
+- [x] Créer le dépôt GitHub, pousser `main` + tag `v0-baseline`, créer `develop`, inviter L, K, M.
+- [x] Protéger `main` : PR obligatoire, 1 approbation, checks verts requis, pas de push direct, pas de force-push. Protéger `develop` : PR obligatoire.
+- [x] Ajouter `.github/pull_request_template.md` (ID plan d'action · défaut ciblé · métrique avant/après · comment tester).
 - [ ] Rédiger la **fiche de cadrage** (1 page) avec toute l'équipe et la faire valider : nom, origine, auteur, stack, taille (≈ 9 k lignes front + 6,3 k lignes API), état DevOps initial, caractéristiques ISO retenues, équipe, chef de projet, **périmètre web + API, persistance via émulateur**.
-- [ ] **Audit DevOps de l'existant** (une ligne par point : existe / manque / coût) : workflow Git, tests, conteneurisation, CI, déploiement, supervision, documentation, gestion des secrets.
+- [x] **Audit DevOps de l'existant** (une ligne par point : existe / manque / coût) : workflow Git, tests, conteneurisation, CI, déploiement, supervision, documentation, gestion des secrets.
 
 **S2 — Measure**
 - [ ] **DORA v0** à partir de l'historique de l'**ancien** dépôt (copie locale) : fréquence de déploiement, délai commit → livrable (`git log`), taux de déploiements problématiques, temps de rétablissement. Commandes + sorties dans `docs/mesures/v0/dora.md`.
