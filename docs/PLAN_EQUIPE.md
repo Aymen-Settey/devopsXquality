@@ -72,7 +72,7 @@ Define et Analyze sont **collectifs** (note de groupe). Measure, Improve et Cont
   - SonarQube **local** (Community Build 26.11, figé dans `infra/analyse/compose.sonarqube.yaml`) : première analyse du projet = v0 (backend + TypeScript, couverture 0 %), chiffres exportés par l'API → `docs/mesures/v0/sonar/`. Même serveur, même version pour v1 ;
   - synthèse de tous les chiffres « avant » dans `docs/mesures/v0/README.md`.
   - Fusion de la PR = **fin du gel** : les PR de code applicatif (dont `spike/firebase-emulator`) peuvent alors être fusionnées (elles peuvent être ouvertes avant, en brouillon).
-- [ ] **DORA v0** à partir de l'historique de l'**ancien** dépôt (clone local `zitouni-pfa`, à côté du dépôt, 8 commits) : fréquence de déploiement, délai commit → livrable (`git log`), taux de déploiements problématiques, temps de rétablissement. Commandes + sorties dans `docs/mesures/v0/dora.md`.
+- [x] **DORA v0** à partir de l'historique de l'**ancien** dépôt (clone local `zitouni-pfa`, à côté du dépôt, 8 commits) : fréquence de déploiement, délai commit → livrable (`git log`), taux de déploiements problématiques, temps de rétablissement. Commandes + sorties dans `docs/mesures/v0/dora.md`.
 - [ ] Pipeline squelette `.github/workflows/ci.yml`, déclenché sur push `develop`/`main` et sur chaque PR, en stages nommés : `build-frontend` · `build-backend` · `test-backend` · `test-frontend` · `analyse-statique` · `publish-artifact`.
 - [ ] Choisir l'analyse Sonar **en CI** (Quality Gate bloquant de S6) : SonarQube en conteneur de service dans GitHub Actions (même version que les mesures) ou SonarCloud (secret `SONAR_TOKEN`). Les mesures v0/v1 restent sur le SonarQube local.
 

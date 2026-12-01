@@ -36,6 +36,7 @@ Seuils : proposition du contrat qualité (`docs/PLAN_EQUIPE.md` §4), à confirm
 | Capacité d'interaction | Score Lighthouse accessibilité (médiane) | Lighthouse | `/login` **95** · `/signup` **100** | ≥ 90 | oui |
 | Capacité d'interaction | Violations axe-core | pa11y + axe | `/login` **1** · `/signup` 0 | 0 | **non** |
 | *Indicateur DevOps (hors ISO)* | Taille du JS livré | build Vite | **1,6 Mo** (429 Ko gzip), un seul fichier | — | — |
+| *Processus (DORA)* | Fréquence de déploiement · délai de mise en production · taux d'échec · temps de rétablissement | `git log`, ancien dépôt | **0** déploiement · non défini (lot de 28 309 lignes après 60 jours) · 2 changements sur 8 ont provoqué un incident · **284 jours** (fuite → révocation) | niveau *High* en v1 (à fixer) | **non** — détail : `dora.md` |
 
 **Lecture.** La dette mesurée par SonarQube est faible et la duplication basse. Le problème de maintenabilité est **concentré** : une vingtaine de fonctions très longues et très complexes, et aucun test. La sécurité est le point le plus faible : historique avec secrets, dépendances vulnérables non figées. L'accessibilité des deux pages publiques est déjà bonne, mais une seule page à 95 laisse peu de marge de gain mesurable : il faudra élargir les mesures au parcours connecté (staging, S5).
 
