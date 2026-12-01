@@ -61,13 +61,20 @@ Define et Analyze sont **collectifs** (note de groupe). Measure, Improve et Cont
 - [x] Protéger `main` : PR obligatoire, 1 approbation, checks verts requis, pas de push direct, pas de force-push. Protéger `develop` : PR obligatoire.
 - [x] Ajouter `.github/pull_request_template.md` (ID plan d'action · défaut ciblé · métrique avant/après · comment tester).
 - [ ] Rédiger la **fiche de cadrage** (1 page) avec toute l'équipe et la faire valider : nom, origine, auteur, stack, taille (≈ 9 k lignes front + 6,3 k lignes API), état DevOps initial, caractéristiques ISO retenues, équipe, chef de projet, **périmètre web + API, persistance via émulateur**.
-- [ ] **Spike émulateur (deadline mardi S1, repris de L)** : conteneur `firebase-tools` (Firestore + Auth), backend pointé via `FIRESTORE_EMULATOR_HOST` / `FIREBASE_AUTH_EMULATOR_HOST` (déjà lus par `firebase-admin`), login fonctionnel. Guide et résultats : `docs/spike-emulateur.md`.
+- [x] **Spike émulateur (deadline mardi S1, repris de L)** : conteneur `firebase-tools` (Firestore + Auth), backend pointé via `FIRESTORE_EMULATOR_HOST` / `FIREBASE_AUTH_EMULATOR_HOST` (déjà lus par `firebase-admin`), login fonctionnel. Guide et résultats : `docs/spike-emulateur.md`. **Décision : GO (01/12/2026).** Branche `spike/firebase-emulator` poussée ; PR ouverte seulement après l'archivage des mesures v0.
 - [x] **Audit DevOps de l'existant** (une ligne par point : existe / manque / coût) : workflow Git, tests, conteneurisation, CI, déploiement, supervision, documentation, gestion des secrets.
 
 **S2 — Measure**
+- [ ] **Mesures v0 complètes (reprises de K et M)**, toutes sur le tag `v0-baseline`, avec un seul script réutilisable en v1 (`scripts/mesurer.sh`, outils aux versions figées) :
+  - backend : Radon (`cc`, `mi`, `raw`), Lizard (CCN, NLOC), `cohesion` (LCOM par classe) → `docs/mesures/v0/backend/` ;
+  - frontend : build et taille du bundle, Lighthouse et axe-core sur `npm run preview` (`/login`, `/signup`), Lizard sur le TypeScript → `docs/mesures/v0/frontend/` ;
+  - sécurité : `npm audit`, `pip-audit`, Trivy `fs`, Gitleaks sur l'**ancien** dépôt (rapport **expurgé**) → `docs/mesures/v0/securite/` ;
+  - SonarQube **local** (Community Build 26.11, figé dans `infra/analyse/compose.sonarqube.yaml`) : première analyse du projet = v0 (backend + TypeScript, couverture 0 %), chiffres exportés par l'API → `docs/mesures/v0/sonar/`. Même serveur, même version pour v1 ;
+  - synthèse de tous les chiffres « avant » dans `docs/mesures/v0/README.md`.
+  - Fusion de la PR = **fin du gel** : les PR de code applicatif (dont `spike/firebase-emulator`) peuvent alors être ouvertes.
 - [ ] **DORA v0** à partir de l'historique de l'**ancien** dépôt (copie locale) : fréquence de déploiement, délai commit → livrable (`git log`), taux de déploiements problématiques, temps de rétablissement. Commandes + sorties dans `docs/mesures/v0/dora.md`.
 - [ ] Pipeline squelette `.github/workflows/ci.yml`, déclenché sur push `develop`/`main` et sur chaque PR, en stages nommés : `build-frontend` · `build-backend` · `test-backend` · `test-frontend` · `analyse-statique` · `publish-artifact`.
-- [ ] Brancher SonarCloud (organisation, projet, secret `SONAR_TOKEN`).
+- [ ] Choisir l'analyse Sonar **en CI** (Quality Gate bloquant de S6) : SonarQube en conteneur de service dans GitHub Actions (même version que les mesures) ou SonarCloud (secret `SONAR_TOKEN`). Les mesures v0/v1 restent sur le SonarQube local.
 
 **S3 — Analyze (animation)**
 - [ ] Animer la séance Pareto + Ishikawa. Fournir la fréquence de modification des fichiers depuis l'ancien dépôt (le nouveau n'a qu'un commit) : `git log --format=format: --name-only | sort | uniq -c | sort -rn`.
@@ -121,8 +128,8 @@ Define et Analyze sont **collectifs** (note de groupe). Measure, Improve et Cont
 - [ ] Rédiger la partie **Maintenabilité / Fiabilité** du contrat qualité : sous-caractéristiques, mesure, outil, seuil.
 
 **S2 — Measure (sur le tag `v0-baseline`)**
-- [ ] SonarCloud (bugs, vulnérabilités, code smells, dette technique, duplication, couverture = 0 %), Radon (`cc`, `mi`), Lizard (CCN, NLOC), `cohesion` (LCOM par classe). Rapports dans `docs/mesures/v0/backend/`, chaque chiffre avec commande exacte et interprétation.
-- [ ] Avec M : conteneur d'analyse `infra/analyse/Dockerfile` + `compose.analyse.yaml` → un seul `docker compose -f compose.analyse.yaml run --rm analyse` produit tous les rapports sur un poste vierge.
+- [ ] Les mesures v0 sont **exécutées par A** (voir A, S2). K **relit** la PR des mesures et rédige `docs/mesures/v0/backend/interpretation.md` : chaque chiffre SonarQube, Radon, Lizard et `cohesion` du backend expliqué (ce qu'il mesure, sous-caractéristique ISO, écart au seuil du contrat). K présente ces chiffres en soutenance, et c'est **K** qui exécute la mesure v1 avec le même script.
+- [ ] Avec M : conteneur d'analyse `infra/analyse/Dockerfile` + `compose.analyse.yaml` qui exécute `scripts/mesurer.sh` → un seul `docker compose -f compose.analyse.yaml run --rm analyse` produit tous les rapports sur un poste vierge.
 - [ ] `pytest` + `pytest-cov` (`coverage.xml` pour Sonar). Faire passer le test existant `server/tests/test_uav_smoke.py` en CI.
 
 **S3 — Analyze**
@@ -144,13 +151,9 @@ Define et Analyze sont **collectifs** (note de groupe). Measure, Improve et Cont
 - [ ] Parties **Sécurité**, **Capacité d'interaction** et **qualité à l'usage** du contrat qualité.
 
 **S2 — Measure (sur `v0-baseline`)**
-- [ ] Lighthouse (performance, accessibilité, bonnes pratiques, SEO) + axe-core sur `npm run build && npm run preview`, toujours sur la **même liste d'URL** (pages publiques `/login`, `/signup`…). Taille du bundle (constat v0 : un seul chunk JS de ~1,6 Mo).
-- [ ] SonarCloud sur le TypeScript.
-- [ ] Sécurité v0 :
-  - Gitleaks sur l'**ancien** dépôt (copie locale) : la clé du compte de service est détectée. Rapport **expurgé** dans `docs/mesures/v0/securite/` ;
-  - `npm audit`, `pip-audit`, Trivy en mode `fs`.
-- [ ] Constats déjà repérés, à mesurer et confirmer :
-  - `vite.config.ts` injecte `GEMINI_API_KEY` dans le bundle client alors qu'aucun code frontend ne l'utilise ;
+- [ ] Les mesures v0 (Lighthouse, axe-core, taille du bundle, SonarQube TypeScript, Gitleaks, `npm audit`, `pip-audit`, Trivy) sont **exécutées par A** (voir A, S2). M **relit** la PR des mesures et rédige `docs/mesures/v0/frontend/interpretation.md` et `docs/mesures/v0/securite/interpretation.md` : chaque chiffre expliqué, rattaché à sa sous-caractéristique ISO et comparé au seuil du contrat. M présente ces chiffres en soutenance, et c'est **M** qui exécute les mesures v1 avec le même script et les mêmes URL.
+- [ ] Constats déjà repérés, à confirmer à partir des rapports v0 :
+  - ~~`vite.config.ts` injecte `GEMINI_API_KEY` dans le bundle client~~ **infirmé par la mesure v0** (clé absente du JS livré) ; reste un risque de configuration à supprimer ;
   - Tailwind chargé depuis un CDN dans `index.html` ;
   - dépendances apparemment inutilisées par l'app (`pptxgenjs`, `@google/genai`).
 
@@ -159,7 +162,7 @@ Define et Analyze sont **collectifs** (note de groupe). Measure, Improve et Cont
 
 **S4–S5 — Improve**
 - [ ] DevSecOps en CI, tous bloquants : `gitleaks` · `npm audit --audit-level=high` · `pip-audit` · Trivy sur les images de L (`--severity HIGH,CRITICAL --exit-code 1`).
-- [ ] Corrections sans changement fonctionnel : retirer l'injection de la clé Gemini du bundle, retirer les dépendances inutilisées, évaluer Tailwind au build plutôt qu'en CDN.
+- [ ] Corrections sans changement fonctionnel : retirer de `vite.config.ts` la déclaration d'injection de la clé Gemini, retirer les dépendances inutilisées, évaluer Tailwind au build plutôt qu'en CDN.
 - [ ] Vitest : tests unitaires sur `utils/geo.ts`, `utils/schemas.ts` (zod) et le mapping de `services/apiService.ts`. Ils s'ajoutent aux ≥ 5 tests unitaires de l'équipe.
 - [ ] Bonus : Lighthouse CI avec seuil d'accessibilité bloquant.
 - [ ] **Qualité à l'usage sur staging** (déployé par L) : 5 utilisateurs, temps par tâche, taux de réussite, SUS.
@@ -222,7 +225,9 @@ Tags : v0-baseline, v1-final
 | L'émulateur est refusé ou ne fonctionne pas | Le faire valider dans la fiche ; coupe-circuit mardi S1 | A, L |
 | Image TensorFlow lourde, CI lente | `tensorflow-cpu`, multi-stage, cache buildx | L, A |
 | Démo sans Internet ni identifiants | Mode `mock` par défaut dans compose, images pré-téléchargées, seed embarqué | L |
-| Mesures runtime v0 impossibles sans cloud | Mesures v0 statiques sur le tag ; Lighthouse sur `npm run preview` (pages publiques), identique en v1 | K, M |
+| Mesures runtime v0 impossibles sans cloud | Mesures v0 statiques sur le tag ; Lighthouse sur `npm run preview` (pages publiques), build avec des identifiants factices, identique en v1 | A, K, M |
+| Mesures v0 faites par A alors que Measure est noté individuellement | K et M relisent la PR, rédigent l'interprétation de leur périmètre, la présentent et exécutent la mesure v1 avec le même script | K, M |
+| Mesures v0 et v1 non comparables | Un seul script (`scripts/mesurer.sh`), outils aux versions figées, versions et commit enregistrés dans chaque dossier de mesures | A |
 | Historique v0 à un seul auteur | Points chauds et DORA v0 calculés sur l'ancien dépôt ; tout le travail neuf passe par des PR croisées | A |
 | Fins de ligne CRLF qui cassent les scripts dans les conteneurs | `.gitattributes` (LF) déjà en place | tous |
 | Ajout involontaire d'une fonctionnalité | ID `PA-xx` obligatoire dans chaque PR, contrôle en relecture | relecteur |
