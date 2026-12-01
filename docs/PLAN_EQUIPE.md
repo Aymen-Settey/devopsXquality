@@ -45,10 +45,10 @@ Define et Analyze sont **collectifs** (note de groupe). Measure, Improve et Cont
 
 | Membre | Périmètre | Caractéristiques ISO/IEC 25010:2023 servies | Outils principaux |
 |---|---|---|---|
-| **A** | Processus & pipeline : workflow Git, CI, Quality Gate, DORA, README | Qualité du processus (DORA) · transverse | GitHub Actions, SonarCloud (Quality Gate), protections de branche |
+| **A** | Processus & pipeline : workflow Git, CI, Quality Gate, DORA, README | Qualité du processus (DORA) · transverse | GitHub Actions, SonarQube (Quality Gate), protections de branche |
 | **L** | Conteneurs, IaC, déploiement, supervision | **Fiabilité** (disponibilité, tolérance aux fautes) · indicateurs DevOps hors modèle ISO : taille d'image, temps de démarrage | Docker, Compose, Firebase Emulator, `infra/`, `scripts/deploy.sh`, k6 (bonus) |
-| **K** | Qualité du backend Python | **Maintenabilité** (modularité, analysabilité, testabilité, modifiabilité) · Fiabilité (maturité) | SonarCloud, Radon, Lizard, `cohesion` (LCOM), pytest + pytest-cov, mutmut (bonus) |
-| **M** | Qualité du frontend, sécurité, qualité à l'usage | **Sécurité** (confidentialité, intégrité) · Capacité d'interaction (accessibilité) · qualité à l'usage (efficacité, efficience, satisfaction) | Lighthouse (CI), axe-core, SonarCloud TS, Vitest, Gitleaks, Trivy, npm audit, pip-audit, SUS |
+| **K** | Qualité du backend Python | **Maintenabilité** (modularité, analysabilité, testabilité, modifiabilité) · Fiabilité (maturité) | SonarQube, Radon, Lizard, `cohesion` (LCOM), pytest + pytest-cov, mutmut (bonus) |
+| **M** | Qualité du frontend, sécurité, qualité à l'usage | **Sécurité** (confidentialité, intégrité) · Capacité d'interaction (accessibilité) · qualité à l'usage (efficacité, efficience, satisfaction) | Lighthouse (CI), axe-core, SonarQube TS, Vitest, Gitleaks, Trivy, npm audit, pip-audit, SUS |
 
 ---
 
@@ -61,23 +61,23 @@ Define et Analyze sont **collectifs** (note de groupe). Measure, Improve et Cont
 - [x] Protéger `main` : PR obligatoire, 1 approbation, checks verts requis, pas de push direct, pas de force-push. Protéger `develop` : PR obligatoire.
 - [x] Ajouter `.github/pull_request_template.md` (ID plan d'action · défaut ciblé · métrique avant/après · comment tester).
 - [ ] Rédiger la **fiche de cadrage** (1 page) avec toute l'équipe et la faire valider : nom, origine, auteur, stack, taille (≈ 9 k lignes front + 6,3 k lignes API), état DevOps initial, caractéristiques ISO retenues, équipe, chef de projet, **périmètre web + API, persistance via émulateur**.
-- [x] **Spike émulateur (deadline mardi S1, repris de L)** : conteneur `firebase-tools` (Firestore + Auth), backend pointé via `FIRESTORE_EMULATOR_HOST` / `FIREBASE_AUTH_EMULATOR_HOST` (déjà lus par `firebase-admin`), login fonctionnel. Guide et résultats : `docs/spike-emulateur.md`. **Décision : GO (01/12/2026).** Branche `spike/firebase-emulator` poussée ; PR ouverte seulement après l'archivage des mesures v0.
+- [x] **Spike émulateur (deadline mardi S1, repris de L)** : conteneur `firebase-tools` (Firestore + Auth), backend pointé via `FIRESTORE_EMULATOR_HOST` / `FIREBASE_AUTH_EMULATOR_HOST` (déjà lus par `firebase-admin`), login fonctionnel. Guide et résultats : `docs/spike-emulateur.md`. **Décision : GO (01/12/2026).** Branche `spike/firebase-emulator` poussée ; PR #4 ouverte en brouillon, fusion après la PR #3 (mesures v0).
 - [x] **Audit DevOps de l'existant** (une ligne par point : existe / manque / coût) : workflow Git, tests, conteneurisation, CI, déploiement, supervision, documentation, gestion des secrets.
 
 **S2 — Measure**
-- [ ] **Mesures v0 complètes (reprises de K et M)**, toutes sur le tag `v0-baseline`, avec un seul script réutilisable en v1 (`scripts/mesurer.sh`, outils aux versions figées) :
+- [x] **Mesures v0 complètes (reprises de K et M)** — PR #3, toutes sur le tag `v0-baseline`, avec un seul script réutilisable en v1 (`scripts/mesurer.sh`, outils aux versions figées) :
   - backend : Radon (`cc`, `mi`, `raw`), Lizard (CCN, NLOC), `cohesion` (LCOM par classe) → `docs/mesures/v0/backend/` ;
   - frontend : build et taille du bundle, Lighthouse et axe-core sur `npm run preview` (`/login`, `/signup`), Lizard sur le TypeScript → `docs/mesures/v0/frontend/` ;
   - sécurité : `npm audit`, `pip-audit`, Trivy `fs`, Gitleaks sur l'**ancien** dépôt (rapport **expurgé**) → `docs/mesures/v0/securite/` ;
   - SonarQube **local** (Community Build 26.11, figé dans `infra/analyse/compose.sonarqube.yaml`) : première analyse du projet = v0 (backend + TypeScript, couverture 0 %), chiffres exportés par l'API → `docs/mesures/v0/sonar/`. Même serveur, même version pour v1 ;
   - synthèse de tous les chiffres « avant » dans `docs/mesures/v0/README.md`.
-  - Fusion de la PR = **fin du gel** : les PR de code applicatif (dont `spike/firebase-emulator`) peuvent alors être ouvertes.
-- [ ] **DORA v0** à partir de l'historique de l'**ancien** dépôt (copie locale) : fréquence de déploiement, délai commit → livrable (`git log`), taux de déploiements problématiques, temps de rétablissement. Commandes + sorties dans `docs/mesures/v0/dora.md`.
+  - Fusion de la PR = **fin du gel** : les PR de code applicatif (dont `spike/firebase-emulator`) peuvent alors être fusionnées (elles peuvent être ouvertes avant, en brouillon).
+- [ ] **DORA v0** à partir de l'historique de l'**ancien** dépôt (clone local `zitouni-pfa`, à côté du dépôt, 8 commits) : fréquence de déploiement, délai commit → livrable (`git log`), taux de déploiements problématiques, temps de rétablissement. Commandes + sorties dans `docs/mesures/v0/dora.md`.
 - [ ] Pipeline squelette `.github/workflows/ci.yml`, déclenché sur push `develop`/`main` et sur chaque PR, en stages nommés : `build-frontend` · `build-backend` · `test-backend` · `test-frontend` · `analyse-statique` · `publish-artifact`.
 - [ ] Choisir l'analyse Sonar **en CI** (Quality Gate bloquant de S6) : SonarQube en conteneur de service dans GitHub Actions (même version que les mesures) ou SonarCloud (secret `SONAR_TOKEN`). Les mesures v0/v1 restent sur le SonarQube local.
 
 **S3 — Analyze (animation)**
-- [ ] Animer la séance Pareto + Ishikawa. Fournir la fréquence de modification des fichiers depuis l'ancien dépôt (le nouveau n'a qu'un commit) : `git log --format=format: --name-only | sort | uniq -c | sort -rn`.
+- [ ] Animer la séance Pareto + Ishikawa. Fournir la fréquence de modification des fichiers depuis l'ancien dépôt (`zitouni-pfa` ; le nouveau dépôt part d'un seul commit) : `git log --format=format: --name-only | sort | uniq -c | sort -rn`.
 - [ ] Consolider le **plan d'action** (Défaut · Métrique témoin · Cause racine · Action · Cible · Responsable) avec des ID `PA-xx`.
 
 **S4–S5 — Improve**
@@ -86,7 +86,7 @@ Define et Analyze sont **collectifs** (note de groupe). Measure, Improve et Cont
 - [ ] Mesurer DORA sur le nouveau dépôt (runs GitHub Actions, déploiements, échecs).
 
 **S6 — Control**
-- [ ] **Quality Gate personnalisé** dans SonarCloud à partir du contrat (pas « Sonar way »), bloquant dans la CI (`sonarqube-quality-gate-action`, échec = job rouge).
+- [ ] **Quality Gate personnalisé** dans Sonar (serveur choisi en S2) à partir du contrat (pas « Sonar way »), bloquant dans la CI (`sonarqube-quality-gate-action`, échec = job rouge).
 - [ ] Démo : un pipeline vert, puis un **pipeline rouge provoqué** sur `demo/red-gate` (bloc dupliqué ou test retiré → couverture sous le seuil). **Jamais** de faux secret pour la démo.
 - [ ] README final : présentation, technologies, prérequis, lancement local, tests, Docker Compose, pipeline, seuils du Quality Gate, contribution.
 - [ ] Tag `v1-final`, DORA v1 dans le tableau de bord.
@@ -179,11 +179,11 @@ Seuils **à confirmer** pendant Define. Toute modification ultérieure passe par
 
 | Caractéristique | Sous-caractéristique | Mesure | Outil | Seuil visé |
 |---|---|---|---|---|
-| Maintenabilité | Analysabilité / modifiabilité | Note de maintenabilité, dette technique | SonarCloud | Note A sur le nouveau code · dette ↓ ≥ 30 % vs v0 |
+| Maintenabilité | Analysabilité / modifiabilité | Note de maintenabilité, dette technique | SonarQube | Note A sur le nouveau code · dette ↓ ≥ 30 % vs v0 |
 | Maintenabilité | Modularité | Complexité cyclomatique max par fonction | Radon / Lizard | ≤ 15 |
-| Maintenabilité | Réutilisabilité | Duplication | SonarCloud | ≤ 3 % (nouveau code) |
+| Maintenabilité | Réutilisabilité | Duplication | SonarQube | ≤ 3 % (nouveau code) |
 | Maintenabilité | Testabilité | Couverture (backend critique / global) | pytest-cov, Vitest | ≥ 60 % sur les modules points chauds |
-| Fiabilité | Maturité | Bugs Sonar | SonarCloud | 0 bug bloquant/critique |
+| Fiabilité | Maturité | Bugs Sonar | SonarQube | 0 bug bloquant/critique |
 | Fiabilité | Disponibilité | Smoke test post-déploiement | `deploy.sh` + `/health` | 100 % des déploiements vérifiés |
 | Sécurité | Confidentialité | Secrets détectés | Gitleaks | 0 |
 | Sécurité | Intégrité | Vulnérabilités HIGH/CRITICAL corrigeables | Trivy, npm audit, pip-audit | 0 |
@@ -192,7 +192,7 @@ Seuils **à confirmer** pendant Define. Toute modification ultérieure passe par
 | Qualité à l'usage | Satisfaction | Score SUS | Questionnaire | ≥ 68 |
 | Qualité à l'usage | Efficience | Temps médian par tâche clé | Tests utilisateurs sur staging | à fixer après S1 |
 
-**Quality Gate bloquant (S6)** = les lignes SonarCloud (nouveau code) + couverture + Gitleaks + Trivy + Lighthouse a11y. Choisir des seuils que v0 **ne respecte pas** : le rouge de démonstration est alors naturel.
+**Quality Gate bloquant (S6)** = les lignes SonarQube (nouveau code) + couverture + Gitleaks + Trivy + Lighthouse a11y. Choisir des seuils que v0 **ne respecte pas** : le rouge de démonstration est alors naturel.
 
 ---
 
