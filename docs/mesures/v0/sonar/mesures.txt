@@ -1,0 +1,16 @@
+coverage                  0.0
+complexity                2311
+reliability_rating        3.0
+code_smells               27
+duplicated_lines_density  0.9
+security_rating           5.0
+sqale_debt_ratio          0.0
+security_hotspots         0
+sqale_index               119
+sqale_rating              1.0
+alert_status              OK
+bugs                      16
+cognitive_complexity      2081
+duplicated_blocks         10
+ncloc                     13585
+vulnerabilities           12

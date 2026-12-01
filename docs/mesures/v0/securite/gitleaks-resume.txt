@@ -1,0 +1,4 @@
+Fuites détectées : 4
+  private-key : 2
+  gcp-api-key : 1
+  generic-api-key : 1
