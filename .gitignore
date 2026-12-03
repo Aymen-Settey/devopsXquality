@@ -50,3 +50,6 @@ server/lightning_logs/
 
 # Outils d'analyse (scripts/mesurer.sh)
 .venv-analyse/
+
+# Énoncé du module (document de cours, non versionné)
+enonce.pdf
