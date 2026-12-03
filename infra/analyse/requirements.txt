@@ -1,0 +1,6 @@
+# Outils d'analyse statique Python — versions figées pour que v0 et v1 soient comparables.
+# Ne pas modifier entre les mesures v0 et v1 (sinon refaire v0 avec les nouvelles versions).
+radon==6.0.1
+lizard==1.26.1
+cohesion==1.2.0
+pip-audit==2.10.1

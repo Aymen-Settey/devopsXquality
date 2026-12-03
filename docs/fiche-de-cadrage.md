@@ -46,7 +46,7 @@ Détail : `docs/audit-devops.md`.
 | Caractéristique | Pourquoi |
 |---|---|
 | **Maintenabilité** | ≈ 15 400 lignes sans aucun test, avec des fichiers très volumineux (`Settings.tsx` 1 732 lignes, `Treatments.tsx` 1 197, `routers/treatments.py` 733) : l'analysabilité, la testabilité et la modifiabilité sont les plus exposées. |
-| **Sécurité** | L'application gère des comptes et des données d'exploitation. Une clé de compte de service a fuité et une clé d'API est injectée dans le bundle client. |
+| **Sécurité** | L'application gère des comptes et des données d'exploitation. Quatre secrets ont été commités dans l'historique de l'ancien dépôt (dont la clé privée d'un compte de service), et la configuration Vite prévoit d'injecter une clé d'API dans le bundle client. |
 | **Fiabilité** | L'utilisateur s'appuie sur le diagnostic pour traiter ses arbres. L'API dépend de cinq services externes et n'a ni contrôle de santé ni journalisation structurée. |
 | **Capacité d'interaction** (accessibilité) | Le public visé (agriculteurs) n'est pas forcément à l'aise avec le numérique et utilise l'application sur le terrain. C'est mesurable automatiquement (Lighthouse, axe-core). Le choix sera confirmé par le questionnaire. |
 

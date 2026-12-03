@@ -47,3 +47,6 @@ server/lightning_logs/
 # Local tooling
 .claude/
 .playwright-mcp/
+
+# Outils d'analyse (scripts/mesurer.sh)
+.venv-analyse/

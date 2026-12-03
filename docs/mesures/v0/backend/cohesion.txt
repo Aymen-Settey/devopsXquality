@@ -1,0 +1,82 @@
+File: server\anomaly.py
+File: server\auth.py
+File: server\config.py
+File: server\main.py
+File: server\satellite.py
+File: server\seed.py
+File: server\utils.py
+File: server\ml\constants.py
+File: server\ml\model.py
+  Class: ChannelAttention (20:0)
+    Function: __init__ 1/1 100.00%
+    Function: build 3/1 300.00%
+    Function: call 0/1 0.00%
+    Function: get_config 1/1 100.00%
+    Total: 125.0%
+  Class: SpatialAttention (47:0)
+    Function: __init__ 1/1 100.00%
+    Function: build 2/1 200.00%
+    Function: call 0/1 0.00%
+    Function: get_config 1/1 100.00%
+    Total: 100.0%
+  Class: CBAM (72:0)
+    Function: __init__ 2/2 100.00%
+    Function: build 4/2 200.00%
+    Function: call 0/2 0.00%
+    Function: get_config 2/2 100.00%
+    Total: 100.0%
+File: server\ml\tree_health.py
+  Class: TreeHealth (37:0)
+    Function: to_dict 0/0 0.00%
+    Total: 0.0%
+File: server\ml\tree_segmentation.py
+  Class: CrownSegmentationUnavailable (33:0)
+    Total: 0.0%
+  Class: CrownDetection (38:0)
+    Function: to_dict 0/0 0.00%
+    Total: 0.0%
+File: server\ml\__init__.py
+File: server\routers\alerts.py
+File: server\routers\analysis.py
+File: server\routers\bench.py
+File: server\routers\operations.py
+  Class: OperationJobStartRequest (29:0)
+    Total: 0.0%
+  Class: OperationJobRetryRequest (35:0)
+    Total: 0.0%
+  Class: OperationScheduleCreateRequest (39:0)
+    Total: 0.0%
+  Class: OperationScheduleUpdateRequest (47:0)
+    Total: 0.0%
+  Class: OperationScheduleRunRequest (53:0)
+    Total: 0.0%
+  Class: OperationRunDueSchedulesRequest (57:0)
+    Total: 0.0%
+File: server\routers\satellite.py
+File: server\routers\treatments.py
+  Class: StepUpdate (18:0)
+    Total: 0.0%
+File: server\routers\uav.py
+  Class: FlightPlanRequest (51:0)
+    Total: 0.0%
+File: server\routers\users.py
+  Class: UserRoleUpdateRequest (25:0)
+    Total: 0.0%
+File: server\routers\weather.py
+File: server\routers\__init__.py
+File: server\services\flight_planner.py
+File: server\services\grove_ops.py
+File: server\services\notifications.py
+File: server\services\operations.py
+File: server\services\orthomosaic.py
+  Class: OrthomosaicMetadata (45:0)
+    Total: 0.0%
+  Class: OrthomosaicValidationError (65:0)
+    Total: 0.0%
+File: server\services\__init__.py
+File: server\tests\test_uav_smoke.py
+  Class: _StubLabels (204:4)
+    Total: 0.0%
+  Class: _Stub (213:4)
+    Function: predict staticmethod
+    Total: 0.0%
