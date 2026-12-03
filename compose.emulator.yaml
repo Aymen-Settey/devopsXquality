@@ -1,0 +1,29 @@
+# Spike S1 — base de données locale (Firebase Emulator Suite : Firestore + Auth).
+# Base du futur compose.yaml (frontend + API + base), voir docs/spike-emulateur.md.
+services:
+  firebase-emulator:
+    build: ./infra/firebase-emulator
+    environment:
+      # Même identifiant de projet que le frontend (.env) et que la clé du backend
+      FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:-demo-oliveguard}
+    ports:
+      - "4000:4000"   # Emulator UI
+      - "4400:4400"   # hub
+      - "4500:4500"   # logs
+      - "8080:8080"   # Firestore
+      - "9099:9099"   # Auth
+    volumes:
+      - emulator-data:/data
+      - ./firestore.rules:/app/firestore.rules:ro
+    # SIGINT laisse le temps à l'émulateur d'exporter les données dans le volume
+    stop_signal: SIGINT
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8080').then(()=>process.exit(0)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+volumes:
+  emulator-data:
