@@ -1,0 +1,199 @@
+# Pipeline d'intégration continue d'OliveGuard — squelette S2.
+# Objectif S2 : la chaîne complète tourne et reste verte, même imparfaite.
+# Les contrôles bloquants (Quality Gate, sécurité, couverture) arrivent en S4–S6 :
+# d'ici là, les analyses sont publiées comme rapports, sans faire échouer le pipeline.
+name: ci
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "22"
+  # Torch (dépendance de deepforest) en version CPU : évite ~3 Go de bibliothèques CUDA inutiles en CI.
+  PIP_EXTRA_INDEX_URL: https://download.pytorch.org/whl/cpu
+
+jobs:
+  build-frontend:
+    runs-on: ubuntu-latest
+    env:
+      # Identifiants FACTICES : le build n'a besoin que de valeurs non vides (aucun secret en CI).
+      VITE_FIREBASE_API_KEY: fake-api-key-ci
+      VITE_FIREBASE_AUTH_DOMAIN: demo-oliveguard.firebaseapp.com
+      VITE_FIREBASE_PROJECT_ID: demo-oliveguard
+      VITE_FIREBASE_STORAGE_BUCKET: demo-oliveguard.appspot.com
+      VITE_FIREBASE_MESSAGING_SENDER_ID: "000000000000"
+      VITE_FIREBASE_APP_ID: "1:000000000000:web:0000000000000000"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Taille du bundle
+        run: |
+          {
+            echo "### Bundle frontend"
+            echo "| Fichier | Octets | Octets gzip |"
+            echo "|---|---|---|"
+            for f in dist/assets/*; do
+              echo "| ${f#dist/} | $(wc -c < "$f") | $(gzip -c "$f" | wc -c) |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: frontend-dist
+          path: dist/
+          retention-days: 7
+
+  build-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: server/requirements.txt
+      - name: Installation des dépendances
+        run: pip install -r server/requirements.txt
+      - name: Compilation de tous les modules
+        run: python -m compileall -q server
+      - name: Cohérence des dépendances (rapport, non bloquant en S2)
+        continue-on-error: true
+        run: pip check
+      - name: Versions résolues
+        # requirements.txt ne fige aucune version (défaut D-02) : on garde la trace de ce que la CI a installé.
+        run: pip freeze > pip-freeze-ci.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: backend-pip-freeze
+          path: pip-freeze-ci.txt
+          retention-days: 7
+
+  test-backend:
+    needs: build-backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: server/requirements.txt
+      - name: Installation des dépendances et des outils de test
+        run: |
+          pip install -r server/requirements.txt
+          pip install pytest==9.0.3 pytest-cov==7.1.0
+      - name: Tests et couverture
+        working-directory: server
+        run: >
+          python -m pytest tests
+          --cov=. --cov-report=xml:coverage.xml --cov-report=term
+          --junitxml=pytest-report.xml
+      - name: Résumé de la couverture
+        if: always()
+        working-directory: server
+        run: |
+          if [ -f coverage.xml ]; then
+            taux=$(python -c "import xml.etree.ElementTree as E; print(round(100*float(E.parse('coverage.xml').getroot().get('line-rate')),1))")
+            echo "### Backend : couverture des lignes ${taux} %" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: backend-tests
+          path: |
+            server/coverage.xml
+            server/pytest-report.xml
+          retention-days: 7
+
+  test-frontend:
+    needs: build-frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Tests frontend
+        run: |
+          if node -e "process.exit(require('./package.json').scripts?.test ? 0 : 1)"; then
+            npm test
+          else
+            echo "### Frontend : aucun test (Vitest prévu en S4)" >> "$GITHUB_STEP_SUMMARY"
+            echo "Aucun script npm 'test' : étape à remplacer par Vitest en S4."
+          fi
+
+  analyse-statique:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: npm ci --no-audit --no-fund
+      - name: Vérification des types TypeScript (rapport, non bloquant en S2)
+        run: |
+          set +e
+          npx tsc --noEmit > tsc.txt 2>&1
+          code=$?
+          nb=$(grep -c "error TS" tsc.txt)
+          echo "### TypeScript : ${nb} erreur(s) de typage (tsc --noEmit, code ${code})" >> "$GITHUB_STEP_SUMMARY"
+          cat tsc.txt
+      - name: Complexité Python et TypeScript (Radon, Lizard ; mêmes versions que les mesures v0)
+        run: |
+          pip install radon==6.0.1 lizard==1.26.1
+          radon cc server -s -a --total-average > radon-cc.txt
+          lizard -l python server -C 15 -L 100 -w > lizard-python.txt || true
+          lizard -l typescript -l tsx . -x "./node_modules/*" -x "./server/*" -x "./dist/*" -C 15 -L 100 -w > lizard-ts.txt || true
+          {
+            echo "### Complexité"
+            echo "- Radon (Python) : $(tail -1 radon-cc.txt)"
+            echo "- Lizard : $(grep -c warning lizard-python.txt) alerte(s) Python, $(grep -c warning lizard-ts.txt) alerte(s) TypeScript (CCN > 15 ou > 100 lignes)"
+          } >> "$GITHUB_STEP_SUMMARY"
+      # Analyse Sonar et Quality Gate : à brancher ici une fois le serveur choisi (tâche A, S2).
+      - uses: actions/upload-artifact@v7
+        with:
+          name: analyse-statique
+          path: |
+            tsc.txt
+            radon-cc.txt
+            lizard-python.txt
+            lizard-ts.txt
+          retention-days: 7
+
+  publish-artifact:
+    # Livrable versionné seulement pour le code intégré (push sur develop ou main), pas pour les PR.
+    if: github.event_name == 'push'
+    needs: [test-frontend, test-backend, analyse-statique]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: livrable/
+      - name: Version du livrable
+        run: echo "${GITHUB_REF_NAME}@${GITHUB_SHA::7} ($(date -u +%Y-%m-%dT%H:%MZ))" > livrable/VERSION.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: oliveguard-${{ github.ref_name }}-${{ github.sha }}
+          path: livrable/
+          retention-days: 30
