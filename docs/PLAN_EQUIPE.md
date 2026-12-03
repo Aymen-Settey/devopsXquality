@@ -5,7 +5,7 @@
 **Hors périmètre (à écrire dans la fiche de cadrage) :** application mobile Expo, notebook d'entraînement du modèle, rapport/présentation du PFA.
 **Persistance :** Firestore + Firebase Auth, exécutés localement via la **Firebase Emulator Suite** dans `compose.yaml` (à faire valider explicitement par les deux enseignants dans la fiche).
 
-> Les semaines S1…S6 sont relatives : recaler sur le calendrier réel (date de mi-parcours, date de soutenance) dès que vous les connaissez.
+> Semaines recalées le 03/12/2026 sur le calendrier réel (voir §1).
 
 ---
 
@@ -26,14 +26,18 @@
 
 ## 1. Jalons
 
-| Sem. | Jalon (critère de sortie) | Phase |
-|---|---|---|
-| **S1** | Dépôt créé, `v0-baseline` poussé, protections actives · fiche de cadrage validée · questionnaire diffusé · contrat qualité v1 · **spike émulateur OK (mardi S1)** | Define |
-| **S2** | Mesures v0 archivées · analyse reproductible `docker compose -f compose.analyse.yaml run --rm analyse` · pipeline CI squelette vert · `docker compose up` démarre front + API + émulateur | Measure — *la chaîne complète tourne, même imparfaite* |
-| **S3** | Pareto, Ishikawa, points chauds, plan d'action complet · préparation de la validation mi-parcours | Analyze |
-| **S4** | Tests, Dockerfiles multi-stage, DevSecOps dans la CI, health check | Improve |
-| **S5** | Refactorings ciblés, CD vers staging, IaC, mesures de qualité à l'usage sur staging | Improve |
-| **S6** | Quality Gate bloquant (vert + rouge), tag `v1-final`, re-mesure, `docs/tableau-de-bord.md`, vidéo, rapport | Control |
+**Calendrier réel :** validation **mi-parcours le mercredi 09/12/2026** · **soutenance le jeudi 07/01/2027**. Define, Measure et Analyze doivent donc être bouclés avant le 09/12 ; Improve et Control tiennent en 4 semaines, vacances comprises.
+
+| Sem. | Dates | Jalon (critère de sortie) | Phase |
+|---|---|---|---|
+| **S1** | 30/11 → 04/12 | Dépôt, `v0-baseline`, protections · spike émulateur GO (01/12) · **fiche de cadrage remise le 04/12** · questionnaire diffusé | Define |
+| **S2** | 05/12 → 07/12 | Mesures v0 archivées et **interprétées** · contrat qualité · pipeline CI squelette vert · conteneur d'analyse et `docker compose up` (au plus tard le 13/12 s'ils glissent) | Measure — *la chaîne complète tourne, même imparfaite* |
+| **S3** | 07/12 → 08/12 | Pareto, Ishikawa, points chauds, plan d'action `PA-xx` complet · support de la mi-parcours | Analyze |
+| ★ | **09/12** | **Validation mi-parcours** | — |
+| **S4** | 10/12 → 20/12 | Tests, Dockerfiles multi-stage, DevSecOps dans la CI, `/health`, Sonar en CI | Improve |
+| **S5** | 21/12 → 31/12 | Refactorings ciblés, CD vers staging, IaC, tests utilisateurs sur staging | Improve |
+| **S6** | 01/01 → 06/01 | Quality Gate bloquant (vert + rouge), tag `v1-final` (au plus tard le 03/01), re-mesure, `docs/tableau-de-bord.md`, vidéo, rapport | Control |
+| ★ | **07/01** | **Soutenance** | — |
 
 **Coupe-circuit :** si l'émulateur Firebase ne fonctionne pas dans compose (login compris) le **mardi de S1**, A alerte l'équipe et on change d'application avant la remise de la fiche de cadrage.
 
@@ -149,7 +153,7 @@ Define et Analyze sont **collectifs** (note de groupe). Measure, Improve et Cont
 **S2 — Measure**
 - [ ] `docs/mesures/v0/interpretation/securite.md` : Gitleaks (4 fuites dans l'ancien dépôt), `npm audit` (25 dont 3 critiques et 16 élevées), `pip-audit` (316 dans 32 paquets), Trivy (51) ; clé Gemini absente du bundle (constat infirmé, risque de configuration restant).
 - [ ] Même fichier, section frontend : Lizard TS (12 fonctions > 15, max 48 dans `Settings`), 10 erreurs `tsc`, problèmes Sonar TypeScript.
-- [ ] Gitleaks sur le **nouveau** dépôt en CI dès maintenant (non bloquant en S2) + Dependabot (npm, pip, GitHub Actions).
+- [ ] Gitleaks sur le **nouveau** dépôt en CI dès maintenant (non bloquant en S2) + Dependabot (npm, pip, GitHub Actions). Le scan local du 03/12 trouve 4 **faux positifs** à déclarer dans `.gitleaksignore` : `curl -u "$SONAR_TOKEN:"` (×2, `scripts/mesurer.sh`), un identifiant de problème Sonar (`sonar/problemes-facettes.json`), un jeton d'exemple dans un avis de vulnérabilité (`securite/pip-audit.json`).
 
 **S3 — Analyze**
 - [ ] Pareto sécurité ; Ishikawa du défaut « secret commité dans l'historique ».
