@@ -49,7 +49,7 @@ Ces mesures relèvent de l'hygiène de départ, pas de la phase Improve : elles 
 |---|---|---|
 | Nouveau dépôt créé à partir d'un instantané propre, **sans l'ancien historique** : la clé et l'ancien `.env` ne sont jamais entrés dans ce dépôt | D-01 | Fait |
 | Révocation de la clé du compte de service dans la console Google Cloud et génération d'une nouvelle clé, partagée hors Git | D-01 | **30/11/2026** |
-| Rotation des identifiants Cloudinary (clé et secret d'API) présents dans l'ancien `server/.env`, lisibles dans l'historique de l'ancien dépôt | D-01 | **À faire** |
+| Rotation des identifiants Cloudinary (clé et secret d'API) présents dans l'ancien `server/.env`, lisibles dans l'historique de l'ancien dépôt | D-01 | **03/12/2026** |
 | `.gitignore` renforcé (identifiants Firebase, caches Python, données d'exécution, outils locaux) | D-01, D-04 | Fait |
 | `.gitattributes` (fins de ligne LF, pour des scripts exécutables dans les conteneurs) | D-02 | Fait |
 | Branches `main` / `develop` ; protections : PR obligatoire, 1 approbation, checks requis, pas de push direct ni de force-push | D-04 | Fait — capture d'écran des règles à joindre au rapport |
