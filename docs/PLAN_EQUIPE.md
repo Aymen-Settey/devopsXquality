@@ -31,9 +31,9 @@
 | Sem. | Dates | Jalon (critère de sortie) | Phase |
 |---|---|---|---|
 | **S1** | 30/11 → 04/12 | Dépôt, `v0-baseline`, protections · spike émulateur GO (01/12) · **fiche de cadrage remise le 04/12** · questionnaire diffusé | Define |
-| **S2** | 05/12 → 07/12 | Mesures v0 archivées et **interprétées** · contrat qualité · pipeline CI squelette vert · conteneur d'analyse et `docker compose up` (au plus tard le 13/12 s'ils glissent) | Measure — *la chaîne complète tourne, même imparfaite* |
+| **S2** | 05/12 → 07/12 | Mesures v0 archivées et **interprétées** · contrat qualité · pipeline CI squelette vert · **conteneur d'analyse** (exigé à la mi-parcours : « mesures reproductibles ») · `docker compose up` (au plus tard le 13/12 s'il glisse) | Measure — *la chaîne complète tourne, même imparfaite* |
 | **S3** | 07/12 → 08/12 | Pareto, Ishikawa, points chauds, plan d'action `PA-xx` complet · support de la mi-parcours | Analyze |
-| ★ | **09/12** | **Validation mi-parcours** | — |
+| ★ | **09/12** | **Validation mi-parcours** (4 pts du module Qualité, questions **individuelles**) : présentation courte + démonstration avant/après sur un tableau de bord (tag `v0-baseline`, mesures reproductibles, plan d'action) | — |
 | **S4** | 10/12 → 20/12 | Tests, Dockerfiles multi-stage, DevSecOps dans la CI, `/health`, Sonar en CI | Improve |
 | **S5** | 21/12 → 31/12 | Refactorings ciblés, CD vers staging, IaC, tests utilisateurs sur staging | Improve |
 | **S6** | 01/01 → 06/01 | Quality Gate bloquant (vert + rouge), tag `v1-final` (au plus tard le 03/01), re-mesure, `docs/tableau-de-bord.md`, vidéo, rapport | Control |
@@ -67,6 +67,10 @@ Define et Analyze sont **collectifs** (note de groupe). Measure, Improve et Cont
 - [ ] **Fiche de cadrage** — rédigée et fusionnée (PR #2) ; relecture d'équipe jeudi 03/12, **remise vendredi 04/12**, puis validation des enseignants (dont l'émulateur).
 - [ ] **Contrat qualité** `docs/contrat-qualite.md` (en retard, S1) : chacun rédige les lignes de sa caractéristique (sous-caractéristique, mesure, outil, seuil) en partant du §4 et des valeurs v0 ; A assemble et ouvre la PR. Règle : un seuil que v0 respecte déjà ne prouve rien.
 - [ ] **S3** : séance Pareto + Ishikawa (animée par A), un Pareto et un Ishikawa par périmètre, puis plan d'action `PA-xx` consolidé.
+- [ ] **`docs/IA.md`** (sanction automatique si usage non déclaré, dans les deux modules) : chacun y déclare, au fil de l'eau et depuis `v0-baseline`, l'outil, la tâche, ce qui a été conservé / modifié / rejeté, et surtout les **erreurs de l'IA rattrapées** (par une mesure, une relecture ou la CI). Code ou configuration repris d'ailleurs : citer la source en commentaire dans le fichier.
+- [ ] **Interprétations v0** : typer chaque métrique selon les **trois familles** de l'énoncé (ISO 5055 · orientée objet · application web) ; donner valeur, outil, commande exacte et lecture.
+- [ ] **Rapport DMAIC** : un seul document, structuré par phase, volets qualité et DevOps **intégrés dans chaque phase** (pas « Partie Qualité / Partie DevOps »). Define et Analyze : collectifs ; Measure, Improve, Control : chacun sa section, nommément.
+- [ ] **Relectures** : chaque PR est relue **et commentée** (un commentaire de fond, pas seulement « approuvé ») ; ≥ 4 PR fusionnées vers `develop` exigées par l'énoncé.
 - [ ] **Relectures croisées** : ≥ 3 PR par membre, ≥ 3 relectures par membre, au moins une PR de chaque autre périmètre.
 - [ ] **À partir de S4, chaque vendredi** : répétition `docker compose up` sur un poste vierge (tournante).
 - [ ] **S6** : vidéo (3–5 min, chacun ~1 min sur son pilier DevOps et sa caractéristique ; montage M), rapport, tableau de bord.
@@ -84,11 +88,14 @@ Define et Analyze sont **collectifs** (note de groupe). Measure, Improve et Cont
 **S2 — Measure**
 - [ ] **Questionnaire** (en retard, S1) : Google Forms — profil, tâches réelles (analyser une feuille, consulter l'historique, enregistrer un traitement, lire la carte), irritants, échelle **SUS** (10 items). ≥ 5 répondants (sinon étudiants d'une autre équipe mis en situation). Diffusion d'ici le 07/12, clôture fin S2. Rendu : questionnaire, résultats bruts, analyse, actions.
 - [ ] `docs/mesures/v0/interpretation/interaction-usage.md` : Lighthouse (perf 53–54, a11y 95–100, SEO 82), axe (1 contraste sur `/login`), bundle (1,6 Mo en un seul fichier), rattachés aux sous-caractéristiques et au contrat.
+- [ ] Support et **tableau de bord de la mi-parcours** (`docs/tableau-de-bord.md` amorcé : caractéristique · métrique · famille · v0 · cible · responsable ; la colonne v1 reste vide).
+- [ ] **Definition of Done** et procédure de contribution versionnées (`CONTRIBUTING.md`, reprises dans le README) : côté DevOps de Define.
 - [ ] Analyse Sonar **en CI** : SonarCloud (historique conservé → conditions « nouveau code » et décoration des PR) ou SonarQube en conteneur de service. Secret `SONAR_TOKEN`. Les mesures v0/v1 restent sur le SonarQube local.
 
 **S3 — Analyze**
 - [ ] Animer Pareto + Ishikawa ; fréquence de modification des fichiers depuis `zitouni-pfa` : `git log --format=format: --name-only | sort | uniq -c | sort -rn`.
-- [ ] Consolider le **plan d'action** (Défaut · Métrique témoin · Cause racine · Action · Cible · Responsable) avec des ID `PA-xx`.
+- [ ] Consolider le **plan d'action** (Défaut · Métrique témoin · Cause racine · Action · Cible · Responsable) avec des ID `PA-xx`. Les 7 manœuvres DevOps de l'énoncé (workflow Git, tests, CI, conteneurs, CD, IaC, DevSecOps) doivent chacune y figurer, reliées à un défaut mesuré ; la revue de code y figure comme réponse à une cause racine.
+- [ ] **Analyse du cycle de vie** (côté DevOps d'Analyze) : où le temps se perd entre commit et livraison, pourquoi un déploiement échoue (à partir de DORA v0 et de l'audit).
 
 **S4–S5 — Improve**
 - [ ] `.github/workflows/cd.yml` sur fusion vers `main` : images taguées (`vX.Y.Z` + SHA court) → GHCR → `scripts/deploy.sh` (de L) → smoke test. Cache des couches Docker (buildx + cache GHA).
@@ -131,7 +138,8 @@ Define et Analyze sont **collectifs** (note de groupe). Measure, Improve et Cont
 
 **S2 — Measure**
 - [ ] `docs/mesures/v0/interpretation/maintenabilite-backend.md` : Radon (CC moyenne B, max 53 dans `update_treatment_step`, MI la plus basse `treatments.py`), Lizard, `cohesion`, Sonar (dette 119 min, note A). Attention : la note A est déjà atteinte en v0 → viser complexité et couverture dans le contrat.
-- [ ] Conteneur d'analyse `infra/analyse/Dockerfile` + `compose.analyse.yaml` qui exécute `scripts/mesurer.sh` → `docker compose -f compose.analyse.yaml run --rm analyse` produit tous les rapports sur un poste vierge (jalon S2).
+- [ ] Compléter la famille **orientée objet** : LCOM (`cohesion`, déjà mesuré), nombre de classes, profondeur d'héritage (DIT), éventuellement couplage ; outil et commande ajoutés à `scripts/mesurer.sh`, exécutés sur `v0-baseline`.
+- [ ] Conteneur d'analyse `infra/analyse/Dockerfile` + `compose.analyse.yaml` qui exécute `scripts/mesurer.sh` → `docker compose -f compose.analyse.yaml run --rm analyse` produit tous les rapports sur un poste vierge. **À démontrer à la mi-parcours du 09/12.**
 - [x] ~~`pytest` + `pytest-cov` en CI~~ : fait par le job `test-backend` (PR #5).
 
 **S3 — Analyze**
