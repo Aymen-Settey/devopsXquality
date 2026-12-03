@@ -50,7 +50,7 @@ Détail : `docs/audit-devops.md`.
 | **Fiabilité** | L'utilisateur s'appuie sur le diagnostic pour traiter ses arbres. L'API dépend de cinq services externes et n'a ni contrôle de santé ni journalisation structurée. |
 | **Capacité d'interaction** (accessibilité) | Le public visé (agriculteurs) n'est pas forcément à l'aise avec le numérique et utilise l'application sur le terrain. C'est mesurable automatiquement (Lighthouse, axe-core). Le choix sera confirmé par le questionnaire. |
 
-Outils de mesure prévus : SonarCloud (ISO 5055), Radon / Lizard / cohesion (métriques orientées objet, Python), Lighthouse et axe-core (web), métriques DORA.
+Outils de mesure prévus : SonarQube (ISO 5055), Radon / Lizard / cohesion (métriques orientées objet, Python), Lighthouse et axe-core (web), métriques DORA.
 
 ## 6. Équipe
 
