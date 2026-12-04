@@ -50,13 +50,17 @@ Détail : `docs/audit-devops.md`.
 | **Fiabilité** | L'utilisateur s'appuie sur le diagnostic pour traiter ses arbres. L'API dépend de cinq services externes et n'a ni contrôle de santé ni journalisation structurée. |
 | **Capacité d'interaction** (accessibilité) | Le public visé (agriculteurs) n'est pas forcément à l'aise avec le numérique et utilise l'application sur le terrain. C'est mesurable automatiquement (Lighthouse, axe-core). Le choix sera confirmé par le questionnaire. |
 
-Outils de mesure prévus : SonarCloud (ISO 5055), Radon / Lizard / cohesion (métriques orientées objet, Python), Lighthouse et axe-core (web), métriques DORA.
+**Qualité à l'usage** (modèle distinct) : satisfaction (échelle SUS) et efficience (temps par tâche), mesurées sur l'environnement de staging.
+
+Outils de mesure prévus : SonarQube (ISO 5055), Radon / Lizard / cohesion (métriques orientées objet, Python), Lighthouse et axe-core (web), métriques DORA.
 
 ## 6. Équipe
 
-| Membre | Rôle |
-|---|---|
-| **A — Aymen Settey** | **Chef de projet.** Workflow Git, CI, Quality Gate, DORA |
-| **L — Ala Eddine Guidara** | Conteneurs, IaC, déploiement, supervision |
-| **K — Khouloud Hammadi** | Qualité du backend, tests |
-| **M — Malek Fitouri** | Qualité du frontend, sécurité, qualité à l'usage |
+Chaque membre porte un pilier DevOps et une caractéristique de qualité, et écrit l'étape de CI qui contrôle sa caractéristique.
+
+| Membre | Pilier DevOps | Qualité |
+|---|---|---|
+| **A — Aymen Settey** (**chef de projet**) | Workflow Git, CI/CD, Quality Gate, DORA | Capacité d'interaction, qualité à l'usage |
+| **L — Ala Eddine Guidara** | Conteneurs, IaC, déploiement, supervision | Fiabilité |
+| **K — Khouloud Hammadi** | Analyse reproductible, tests en CI | Maintenabilité (backend) |
+| **M — Malek Fitouri** | DevSecOps | Sécurité, maintenabilité (frontend) |

@@ -105,7 +105,8 @@ server/adminsdk.json           ← toujours présent sur origin/develop
 | `server/.env` retiré du suivi (`e903512`) | 19/02/2026 12:25 | 1 h 32 min |
 | `adminsdk.json` retiré du suivi (`ebf9eb2`) | 20/02/2026 08:24 | 21 h 31 min |
 | `adminsdk.json` réintroduit sur `develop` (`64833f4`) | 21/04/2026 13:37 | 61 jours |
-| Clé révoquée, nouvelle clé générée (`docs/audit-devops.md` §3) | 30/11/2026 | **284 jours** |
+| Clé du compte de service révoquée, nouvelle clé générée (`docs/audit-devops.md` §3) | 30/11/2026 | **284 jours** |
+| Identifiants Cloudinary de `server/.env` remplacés, anciens supprimés | 03/12/2026 | **287 jours** |
 
 Les fuites elles-mêmes sont confirmées par Gitleaks (`securite/gitleaks-resume.txt`).
 
