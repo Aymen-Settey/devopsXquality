@@ -35,3 +35,16 @@
 - **Erreurs de l'IA rattrapées :**
   1. **Faux « identique ».** La première version du comparateur annonçait « IDENTIQUE à v0 » avec le code 0 alors qu'aucun fichier de référence n'avait été trouvé : rien n'avait été comparé. Détecté pendant les tests, corrigé : erreur si le dossier est absent ou si aucun rapport n'est comparé.
   2. **Tests faussés par Git Bash.** Les premiers tests passaient `-e REFERENCE=/ref` depuis Git Bash, qui a converti `/ref` en `C:/Program Files/Git/ref`. Les tests ne vérifiaient donc pas ce qu'ils prétendaient vérifier. Détecté dans la sortie, relancé avec `MSYS_NO_PATHCONV=1`, et la consigne a été ajoutée au README.
+
+### 04/12/2026 — Conteneur d'analyse : corrections des alertes SonarQube Cloud (PR #10 et #11)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** récupérer les problèmes ouverts par l'API publique de SonarQube Cloud (`api/issues/search` et `api/hotspots/search`), les expliquer, corriger ceux de mes fichiers sans casser le conteneur.
+- **Constat (API, 04/12/2026) :** PR #11 : 9 problèmes ; PR #10 : 3 problèmes ; 0 hotspot sur les deux PR.
+- **Corrigé :**
+  - `docker:S6472` (BLOCKER, origine de la note E) : faux positif. L'`ENV GIT_CONFIG_KEY_0=safe.directory` a été pris pour un secret à cause du mot « KEY ». Il est remplacé par `git config --system` au build, sans `ENV`.
+  - `docker:S6471` (image lancée en root) : utilisateur non-root `analyse` (UID 1000).
+  - `shell:S7688` (5 fois) : `[` remplacé par `[[` dans `analyser.sh`.
+- **Assumé, non corrigé :** `pythonsecurity:S8707` « Path Traversal » (2 fois dans `comparer_backend.py`, 3 fois dans `scripts/metriques_oo.py`, origine de la note C). Ce sont des outils en ligne de commande dont les chemins sont fournis par le développeur lui-même ; à marquer « False positive » dans SonarQube Cloud, avec cette justification (écrite aussi dans `infra/analyse/README.md`).
+- **Vérifications :** reconstruction de l'image (409 Mo, `docker image ls`), puis 9 rapports backend sur 9 IDENTIQUE à v0, deux fois de suite dans le même dossier ; refus d'écrire dans `docs/mesures/v0` toujours actif.
+- **Erreur de l'IA rattrapée :** le passage en non-root a cassé la première relance : `Permission denied` sur `contexte.md`, car le dossier `docs/mesures/conteneur/v0-baseline` avait été créé par l'ancienne image en root. Corrigé : `analyser.sh` vérifie maintenant que le dossier de sortie est modifiable et donne un message clair ; le dossier généré a été supprimé et recréé.
