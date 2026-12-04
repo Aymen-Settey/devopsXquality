@@ -43,7 +43,7 @@ Les durées des étapes 1 à 4 n'ont pas été chronométrées individuellement 
 - Temps écoulé de la session jusqu'à l'arrêt : **environ 3 min 40 s** ; ce n'est pas un temps jusqu'à l'écran de connexion.
 - Temps cumulé des deux exécutions de `npm install` : **environ 2 min 24 s**.
 - Temps d'installation et de démarrage complet : **non mesuré**.
-- Erreurs de commande d'installation : **2** (deux échecs de `npm install`). Échec de préparation Git : **1** (worktree refusé par les permissions).
+- Erreurs de commande d'installation pendant l'essai initial : **2** (deux échecs de `npm install`) ; la tentative du 05/12 en ajoute **2**. Échec de préparation Git : **1** (worktree refusé par les permissions).
 - Blocages empêchant de poursuivre selon le README : **1**, l'installation npm qui échoue de nouveau.
 - Comptes externes indiqués comme prérequis : **2** — Firebase et Cloudinary. Aucun compte n'a été créé ou utilisé pendant cet essai.
 - Services externes indiqués par le README : **Firebase (Firestore et authentification)** et **Cloudinary**. Aucun accès à ces services n'a été testé.
@@ -57,8 +57,19 @@ Les durées des étapes 1 à 4 n'ont pas été chronométrées individuellement 
 
 Pour un nouvel utilisateur, l'erreur npm empêche d'atteindre les commandes suivantes et ne fournit pas, à elle seule, une marche à suivre dans le README. L'expérience complète reste à mesurer sur un poste où `npm install` peut aboutir.
 
+### Nouvelle tentative du 05/12/2026
+
+Cette tentative séparée a été faite dans une nouvelle extraction propre du tag `v0-baseline`, sans modifier le dépôt ni son code. La première tentative de création du processus npm depuis le dossier temporaire avant son extraction a échoué au niveau de l'environnement d'exécution ; elle n'a pas exécuté le README et n'est pas comptée comme une étape d'installation.
+
+| Action | Durée observée | Résultat |
+|---|---:|---|
+| `npm install` dans la copie propre, accès normal | Environ 68 s | Échec : `npm error Exit handler never called!`; npm ne peut pas écrire son journal dans le cache utilisateur |
+| Même commande, accès étendu au cache utilisateur | Environ 74 s | Échec : `npm error Exit handler never called!`; cette fois un journal npm a été créé |
+
+La tentative répétée ajoute **2 échecs npm**. Elle confirme que l'erreur ne se résout pas en autorisant l'accès au cache. Elle n'a pas permis d'atteindre `npm run dev` ni les commandes backend. Les deux nouvelles durées sont séparées de la mesure initiale ; elles ne constituent toujours pas un temps total d'installation.
+
 ## 7. Conclusion
 
-La mesure v0 est **incomplète** : l'installation frontend prescrite échoue avec npm et l'application n'a pas démarré. Le temps observé de 3 min 40 s décrit uniquement la session jusqu'au blocage, pas le temps requis pour installer l'application. Les installations Python, le lancement du backend, la connexion aux services externes et l'affichage de la page de connexion restent non mesurés.
+La mesure v0 est **incomplète** : quatre exécutions de `npm install` sur deux essais propres ont échoué avec la même erreur npm, dont une tentative avec accès étendu au cache. L'application n'a pas démarré. Le temps observé de 3 min 40 s décrit uniquement la session initiale jusqu'au blocage, pas le temps requis pour installer l'application. Les installations Python, le lancement du backend, la connexion aux services externes et l'affichage de la page de connexion restent non mesurés.
 
 Une future mesure avec Docker Compose pourra vérifier si le démarrage est plus reproductible, mais aucune comparaison n'est possible avant d'avoir une mesure v0 complète et comparable.
