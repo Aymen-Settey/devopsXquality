@@ -10,3 +10,14 @@
   1. **Nombre de blocs de test faux.** Le premier texte annonçait « une vingtaine » de blocs de test dans Radon, de CC 1 à 7. Le comptage dans `backend/radon-cc.txt` a donné **13** blocs, de CC 1 à **9**. Corrigé.
   2. **Affirmation non vérifiée sur Sonar.** Le premier texte expliquait la note A par un traitement « fonction par fonction » de la complexité dans les règles par défaut. La lecture de `sonar/problemes-facettes.json` a montré que les 55 problèmes ouverts viennent de 10 règles, **dont aucune ne porte sur la complexité**. L'explication a été remplacée par ce fait vérifié.
   3. **Classement des familles incohérent avec la fiche de cadrage.** L'IA avait rangé Radon et Lizard dans la famille ISO 5055, contrairement à `docs/fiche-de-cadrage.md`. L'erreur a été détectée à ma relecture et corrigée.
+
+### 04/12/2026 — Métriques orientées objet du backend (DIT, NOC, couplage)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** script `scripts/metriques_oo.py` (bibliothèque standard, module `ast`), exécuté sur `v0-baseline` extrait par `git archive` ; résultats `docs/mesures/v0/backend/oo-metriques.csv` et `.txt` ; interprétation `oo-metriques.md`.
+- **Conservé :** le plan validé avant le travail (base externe = 1 niveau de DIT, tests inclus comme pour cohesion), le script et ses résultats après vérification. Vérifications faites : 19 classes, comme dans `cohesion.txt` ; contrôle à la main du couplage de `CBAM` dans le code v0 ; deux exécutions identiques octet pour octet ; règles testées sur un petit projet factice (héritage sur deux niveaux, NOC, import relatif, couplage vers un module).
+- **Modifié :** le calcul du couplage, et l'en-tête du rapport, qui précise maintenant que Python ≥ 3.12 est requis.
+- **Erreurs de l'IA rattrapées :**
+  1. **Mauvaise version de Python.** L'IA a créé `.venv-analyse` avec le Python 3.11.9 du poste, alors que les mesures v0 utilisent 3.12.4 (`contexte.md`). Le script a échoué sur `routers/analysis.py` l. 251, une syntaxe f-string propre à Python 3.12. Détecté à l'exécution ; la mesure a été faite avec Python 3.14.2, version indiquée dans le rapport.
+  2. **Test de reproductibilité mal conçu.** La première comparaison de deux exécutions utilisait des noms de fichiers de sortie différents. Or ce nom apparaît dans la ligne « Commande » du résumé : la comparaison signalait donc une fausse différence. Corrigé en relançant avec les mêmes noms dans un autre dossier : les fichiers sont identiques.
+  3. **Couplage mal attribué.** Une référence de la forme `module.Classe` (par exemple `class B(b.Racine)`) était comptée comme un couplage vers le *module* au lieu de la *classe*, alors que le DIT la résolvait bien en classe. Détecté par le test sur le projet factice et corrigé. Sans effet sur les valeurs v0, qui ne contiennent pas ce cas.
