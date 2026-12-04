@@ -1,0 +1,26 @@
+# Conteneur d'analyse (K) : mesures reproductibles sur un poste vierge (Docker + clone Git suffisent).
+#   docker compose -f compose.analyse.yaml run --rm analyse              → mesures de $TAG + comparaison avec v0
+#   docker compose -f compose.analyse.yaml run --rm analyse comparer     → comparaison seule
+# Mode d'emploi, variables et limites : infra/analyse/README.md
+name: oliveguard-conteneur-analyse
+
+services:
+  analyse:
+    build:
+      context: infra/analyse
+    image: oliveguard-analyse:etape1-backend
+    environment:
+      TAG: ${TAG:-v0-baseline}
+      ETAPES: ${ETAPES:-backend}
+    volumes:
+      # Dépôt en lecture seule : le conteneur en fait un clone de travail, il n'écrit jamais dedans
+      - type: bind
+        source: .
+        target: /depot
+        read_only: true
+      # Seul dossier en écriture. Par défaut hors de docs/mesures/v0 (jamais écrasé)
+      - type: bind
+        source: ${SORTIE:-./docs/mesures/conteneur}
+        target: /resultats
+        bind:
+          create_host_path: true
