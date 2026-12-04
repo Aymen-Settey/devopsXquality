@@ -31,8 +31,8 @@
 | Sem. | Dates | Jalon (critère de sortie) | Phase |
 |---|---|---|---|
 | **S1** | 30/11 → 04/12 | Dépôt, `v0-baseline`, protections · spike émulateur GO (01/12) · **fiche de cadrage remise le 04/12** · questionnaire diffusé | Define |
-| **S2** | 05/12 → 07/12 | Mesures v0 archivées et **interprétées** · contrat qualité · pipeline CI squelette vert · **conteneur d'analyse** (exigé à la mi-parcours : « mesures reproductibles ») · `docker compose up` (au plus tard le 13/12 s'il glisse) | Measure — *la chaîne complète tourne, même imparfaite* |
-| **S3** | 07/12 → 08/12 | Pareto, Ishikawa, points chauds, plan d'action `PA-xx` complet · support de la mi-parcours | Analyze |
+| **S2** | 05/12 → 06/12 | Mesures v0 archivées et **interprétées** · contrat qualité · pipeline CI squelette vert · **conteneur d'analyse** (exigé à la mi-parcours : « mesures reproductibles » ; au plus tard **lundi 07/12**) · `docker compose up` (au plus tard le 13/12 s'il glisse) | Measure — *la chaîne complète tourne, même imparfaite* |
+| **S3** | 07/12 → 08/12 | Pareto, Ishikawa, points chauds, plan d'action `PA-xx` complet · support de la mi-parcours · **répétition de la démo le 08/12** | Analyze |
 | ★ | **09/12** | **Validation mi-parcours** (4 pts du module Qualité, questions **individuelles**) : présentation courte + démonstration avant/après sur un tableau de bord (tag `v0-baseline`, mesures reproductibles, plan d'action) | — |
 | **S4** | 10/12 → 20/12 | Tests, Dockerfiles multi-stage, DevSecOps dans la CI, `/health`, Sonar en CI | Improve |
 | **S5** | 21/12 → 31/12 | Refactorings ciblés, CD vers staging, IaC, tests utilisateurs sur staging | Improve |
@@ -86,7 +86,7 @@ Define et Analyze sont **collectifs** (note de groupe). Measure, Improve et Cont
 - [x] Pipeline squelette `.github/workflows/ci.yml` (PR #5) : `build-frontend` · `build-backend` · `test-backend` · `test-frontend` · `analyse-statique` · `publish-artifact`. Les 5 premiers jobs sont des checks requis sur `develop` et `main`.
 
 **S2 — Measure**
-- [ ] **Questionnaire** (en retard, S1) : Google Forms — profil, tâches réelles (analyser une feuille, consulter l'historique, enregistrer un traitement, lire la carte), irritants, échelle **SUS** (10 items). ≥ 5 répondants (sinon étudiants d'une autre équipe mis en situation). Diffusion d'ici le 07/12, clôture fin S2. Rendu : questionnaire, résultats bruts, analyse, actions.
+- [ ] **Questionnaire** (en retard, S1) : Google Forms — profil, tâches réelles (analyser une feuille, consulter l'historique, enregistrer un traitement, lire la carte), irritants, échelle **SUS** (10 items). ≥ 5 répondants (sinon étudiants d'une autre équipe mis en situation). Diffusé le 04/12, clôture le 08/12 au matin ; résultats et score SUS v0 présentés à la mi-parcours du 09/12. Rendu : questionnaire, résultats bruts, analyse, actions.
 - [ ] `docs/mesures/v0/interpretation/interaction-usage.md` : Lighthouse (perf 53–54, a11y 95–100, SEO 82), axe (1 contraste sur `/login`), bundle (1,6 Mo en un seul fichier), rattachés aux sous-caractéristiques et au contrat.
 - [ ] Support et **tableau de bord de la mi-parcours** (`docs/tableau-de-bord.md` amorcé : caractéristique · métrique · famille · v0 · cible · responsable ; la colonne v1 reste vide).
 - [ ] **Definition of Done** et procédure de contribution versionnées (`CONTRIBUTING.md`, reprises dans le README) : côté DevOps de Define.
@@ -139,7 +139,7 @@ Define et Analyze sont **collectifs** (note de groupe). Measure, Improve et Cont
 **S2 — Measure**
 - [ ] `docs/mesures/v0/interpretation/maintenabilite-backend.md` : Radon (CC moyenne B, max 53 dans `update_treatment_step`, MI la plus basse `treatments.py`), Lizard, `cohesion`, Sonar (dette 119 min, note A). Attention : la note A est déjà atteinte en v0 → viser complexité et couverture dans le contrat.
 - [ ] Compléter la famille **orientée objet** : LCOM (`cohesion`, déjà mesuré), nombre de classes, profondeur d'héritage (DIT), éventuellement couplage ; outil et commande ajoutés à `scripts/mesurer.sh`, exécutés sur `v0-baseline`.
-- [ ] Conteneur d'analyse `infra/analyse/Dockerfile` + `compose.analyse.yaml` qui exécute `scripts/mesurer.sh` → `docker compose -f compose.analyse.yaml run --rm analyse` produit tous les rapports sur un poste vierge. **À démontrer à la mi-parcours du 09/12.**
+- [ ] Conteneur d'analyse `infra/analyse/Dockerfile` + `compose.analyse.yaml` qui exécute `scripts/mesurer.sh` → `docker compose -f compose.analyse.yaml run --rm analyse` produit tous les rapports sur un poste vierge. **Au plus tard lundi 07/12** ; répétition de la démo le 08/12, démonstration à la mi-parcours du 09/12.
 - [x] ~~`pytest` + `pytest-cov` en CI~~ : fait par le job `test-backend` (PR #5).
 
 **S3 — Analyze**
@@ -191,7 +191,7 @@ Seuils **à confirmer** pendant Define. Toute modification ultérieure passe par
 | Fiabilité | Disponibilité | Smoke test post-déploiement | `deploy.sh` + `/health` | 100 % des déploiements vérifiés | L |
 | Sécurité | Confidentialité | Secrets détectés | Gitleaks | 0 | M |
 | Sécurité | Intégrité | Vulnérabilités HIGH/CRITICAL corrigeables | Trivy, npm audit, pip-audit | 0 | M |
-| Capacité d'interaction | Accessibilité | Score Lighthouse a11y · violations axe | Lighthouse / axe | ≥ 90 · 0 violation (v0 : 95–100 et 1 violation : le score seul ne suffit pas) | A |
+| Capacité d'interaction | Accessibilité | Score Lighthouse a11y · violations axe | Lighthouse / axe | 100 sur chaque page · 0 violation (v0 : 95–100 et 1 violation ; un seuil à 90 serait déjà atteint par v0, donc non probant) | A |
 | Efficacité de performance | Comportement temporel | Score Lighthouse performance | Lighthouse | ≥ 80 (v0 : 53–54) | A |
 | *(indicateur DevOps, hors modèle ISO)* | — | Taille de l'image backend | `docker image ls` | ↓ ≥ 40 % vs mono-stage | L |
 | Qualité à l'usage | Satisfaction | Score SUS | Questionnaire | ≥ 68 | A |
