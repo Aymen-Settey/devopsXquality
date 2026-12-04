@@ -170,7 +170,7 @@ jobs:
             echo "- Radon (Python) : $(tail -1 radon-cc.txt)"
             echo "- Lizard : $(grep -c warning lizard-python.txt) alerte(s) Python, $(grep -c warning lizard-ts.txt) alerte(s) TypeScript (CCN > 15 ou > 100 lignes)"
           } >> "$GITHUB_STEP_SUMMARY"
-      # Analyse Sonar et Quality Gate : à brancher ici une fois le serveur choisi (tâche A, S2).
+      # L'analyse Sonar a son propre job (« sonar ») : elle a besoin de la couverture produite par test-backend.
       - uses: actions/upload-artifact@v7
         with:
           name: analyse-statique
@@ -180,6 +180,38 @@ jobs:
             lizard-python.txt
             lizard-ts.txt
           retention-days: 7
+
+  sonar:
+    # Analyse SonarQube Cloud (ISO 5055 : fiabilité, sécurité, maintenabilité) avec la couverture backend.
+    # Paramètres dans sonar-project.properties. Quality Gate rapporté mais NON bloquant avant S6.
+    # Étapes reprises de la documentation SonarSource (SonarQube Cloud + GitHub Actions).
+    needs: test-backend
+    runs-on: ubuntu-latest
+    env:
+      # Absent pour les PR Dependabot (les secrets d'Actions ne leur sont pas transmis) : l'analyse est alors sautée.
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Historique complet : SonarQube Cloud s'en sert pour distinguer le nouveau code et attribuer les problèmes.
+          fetch-depth: 0
+      - name: Récupération de la couverture backend
+        uses: actions/download-artifact@v8
+        with:
+          name: backend-tests
+          path: server/
+      - name: Analyse SonarQube Cloud
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@v6
+      - name: Lien vers le tableau de bord
+        if: env.SONAR_TOKEN != ''
+        run: |
+          echo "### SonarQube Cloud" >> "$GITHUB_STEP_SUMMARY"
+          echo "Résultats : https://sonarcloud.io/summary/new_code?id=Aymen-Settey_devopsXquality" >> "$GITHUB_STEP_SUMMARY"
+      - name: Analyse sautée
+        if: env.SONAR_TOKEN == ''
+        run: |
+          echo "### SonarQube Cloud : analyse sautée (SONAR_TOKEN indisponible pour ce déclencheur)" >> "$GITHUB_STEP_SUMMARY"
 
   publish-artifact:
     # Livrable versionné seulement pour le code intégré (push sur develop ou main), pas pour les PR.
