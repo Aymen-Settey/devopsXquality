@@ -51,7 +51,7 @@ Avec `TAG=v0-baseline`, le conteneur compare les rapports backend produits avec 
 
 Avant de comparer, il normalise ce qui dépend du système et non de la mesure : `\` et `/` dans les chemins (v0 a été mesuré sous Windows), les fins de ligne, et l'ordre des fichiers (`os.walk` ne parcourt pas les fichiers dans le même ordre sous Windows et sous Linux). Les **valeurs**, elles, doivent être strictement identiques.
 
-Résultat du 04/12/2026 : **les 8 rapports Radon, Lizard et cohesion sont identiques à v0**, ainsi que `oo-metriques.csv` quand le script et sa référence sont disponibles (après la fusion de la PR « métriques OO »).
+Résultat du 04/12/2026 : **les 9 rapports backend (Radon, Lizard, cohesion, `oo-metriques.csv`) sont identiques à v0**.
 
 ## Comment ça marche
 
@@ -59,6 +59,7 @@ Résultat du 04/12/2026 : **les 8 rapports Radon, Lizard et cohesion sont identi
 2. Un lien `.venv-analyse → /opt/venv-analyse` permet à `mesurer.sh` de trouver les outils de l'image sans modification.
 3. `metriques_oo.py` est lancé selon la même méthode qu'en v0 : extraction du tag par `git archive`, puis la même commande.
 4. Le clone utilise la branche actuellement extraite sur l'hôte, **dans son dernier commit**. Les modifications non commitées des scripts ne sont pas prises en compte.
+5. Le conteneur tourne en **utilisateur non-root** (`analyse`, UID 1000). Un dossier de sortie créé par une ancienne version de l'image (en root) est refusé avec un message : le supprimer et relancer.
 
 ## Limites
 
@@ -66,4 +67,6 @@ Résultat du 04/12/2026 : **les 8 rapports Radon, Lizard et cohesion sont identi
 - **Lighthouse non comparable (étape 2).** En v0, Lighthouse a été mesuré avec le Chrome de Windows du poste de A. Les scores, surtout de performance, dépendent de la machine et du navigateur. Pour comparer v0 et v1 de façon équitable, il faudra mesurer les deux **avec ce conteneur**.
 - **Les bases de vulnérabilités évoluent (étape 2).** npm audit, pip-audit et Trivy interrogent des bases mises à jour chaque jour. Relancer la mesure de v0 plus tard peut donner d'autres chiffres sans que le code ait changé. Ces rapports ne sont donc pas comparés automatiquement à v0.
 - **Dépendances indirectes des outils** : `requirements.txt` fige radon, lizard, cohesion et pip-audit, mais pas leurs propres dépendances. Les versions installées sont enregistrées dans `outils-python.txt` à chaque exécution.
+- **Hôte Linux** : le dossier `SORTIE` doit être modifiable par l'UID 1000. À l'étape 2, l'accès au socket Docker demandera en plus d'ajouter le groupe du socket (`group_add`).
+- **Alertes SonarQube Cloud « Path Traversal » (règle `pythonsecurity:S8707`)** sur `comparer_backend.py` et `scripts/metriques_oo.py` : faux positif assumé. Ce sont des outils en ligne de commande lancés par le développeur sur son propre poste ; les chemins passés en argument sont justement ceux qu'il veut lire ou écrire, et aucune frontière de droits n'est franchie.
 - **Git Bash sous Windows** : pour passer un chemin du conteneur avec `-e` (par ex. `-e REFERENCE=/ref`), préfixer la commande par `MSYS_NO_PATHCONV=1`. Sinon, Git Bash convertit `/ref` en chemin Windows.

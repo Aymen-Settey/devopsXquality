@@ -8,10 +8,13 @@
 # Même Python que les mesures v0 (docs/mesures/v0/contexte.md : Python 3.12.4). Jamais « latest ».
 FROM python:3.12.4-slim-bookworm
 
-# git : mesurer.sh extrait le tag avec `git archive` depuis un clone
+# git : mesurer.sh extrait le tag avec `git archive` depuis un clone.
+# safe.directory : le dépôt monté appartient à un autre utilisateur ; on l'autorise dans la configuration
+# système de l'image (/etc/gitconfig), jamais dans le dépôt.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends git \
- && rm -rf /var/lib/apt/lists/*
+ && rm -rf /var/lib/apt/lists/* \
+ && git config --system --add safe.directory '*'
 
 # Outils d'analyse aux versions figées par A (radon 6.0.1, lizard 1.26.1, cohesion 1.2.0, pip-audit 2.10.1).
 # Fichier copié tel quel, jamais modifié ici.
@@ -24,14 +27,13 @@ COPY analyser.sh comparer_backend.py /opt/analyse/
 RUN chmod +x /opt/analyse/analyser.sh
 
 # PYTHONUTF8 : lecture des sources en UTF-8 (comme mesurer.sh).
-# GIT_CONFIG_* : le dépôt monté appartient à un autre utilisateur ; on l'autorise sans écrire de fichier
-# de configuration (même méthode que l'étape gitleaks de mesurer.sh).
-ENV PYTHONUTF8=1 \
-    GIT_CONFIG_COUNT=1 \
-    GIT_CONFIG_KEY_0=safe.directory \
-    GIT_CONFIG_VALUE_0=*
+ENV PYTHONUTF8=1
 
-# Dossier vide où analyser.sh clone le dépôt à chaque exécution
+# Utilisateur non-root (UID 1000, celui du premier utilisateur d'un poste Linux) : le conteneur n'a pas
+# besoin des droits root pour mesurer. /travail : dossier vide où analyser.sh clone le dépôt.
+RUN useradd --create-home --uid 1000 analyse \
+ && mkdir /travail && chown analyse:analyse /travail
+USER analyse
 WORKDIR /travail
 ENTRYPOINT ["/opt/analyse/analyser.sh"]
 CMD ["mesurer"]

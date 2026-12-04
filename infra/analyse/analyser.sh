@@ -25,19 +25,22 @@ erreur() { echo "ERREUR : $*" >&2; exit 1; }
 # Étape 1 du conteneur : seule l'étape backend est disponible (pas de Node, de Chrome ni de CLI Docker dans l'image).
 verifier_etapes() {
   for e in $ETAPES; do
-    [ "$e" = backend ] || erreur "étape « $e » pas encore disponible dans ce conteneur (disponible : backend)."
+    [[ "$e" = backend ]] || erreur "étape « $e » pas encore disponible dans ce conteneur (disponible : backend)."
   done
 }
 
 # Ne jamais écrire dans un dossier de mesures archivé (docs/mesures/v0 contient un README.md ; nos sorties jamais).
 proteger_sortie() {
   for d in /resultats "$SORTIE"; do
-    [ ! -f "$d/README.md" ] || erreur "$d ressemble à un dossier de mesures archivé (README.md présent) : choisir un autre SORTIE."
+    [[ ! -f "$d/README.md" ]] || erreur "$d ressemble à un dossier de mesures archivé (README.md présent) : choisir un autre SORTIE."
   done
+  # Le conteneur tourne en utilisateur non-root : un dossier créé par une ancienne image (root) n'est pas modifiable
+  [[ ! -e "$SORTIE" || -w "$SORTIE" ]] \
+    || erreur "$SORTIE n'est pas modifiable (créé par une ancienne version de l'image, en root ?) : le supprimer sur l'hôte ou choisir un autre SORTIE."
 }
 
 preparer_clone() {
-  [ -d "$DEPOT/.git" ] || erreur "$DEPOT n'est pas un dépôt Git : lancer compose depuis la racine du clone."
+  [[ -d "$DEPOT/.git" ]] || erreur "$DEPOT n'est pas un dépôt Git : lancer compose depuis la racine du clone."
   titre "Clone de travail de $DEPOT (aucune écriture dans le dépôt de l'hôte)"
   # --shared : réutilise les objets du dépôt monté au lieu de les copier (rapide, lecture seule)
   git clone --quiet --shared "$DEPOT" "$TRAVAIL"
@@ -60,7 +63,7 @@ lancer_mesurer() {
 
 # Même méthode qu'en v0 : extraction du tag par git archive, commande lancée depuis la racine extraite.
 mesurer_oo() {
-  if [ ! -f "$METRIQUES_OO" ]; then
+  if [[ ! -f "$METRIQUES_OO" ]]; then
     echo "AVERTISSEMENT : $METRIQUES_OO absent de la branche clonée (PR « métriques OO » pas encore fusionnée ?) : étape sautée."
     return 0
   fi
@@ -78,7 +81,7 @@ mesurer_oo() {
 }
 
 comparer() {
-  if [ "$TAG" != v0-baseline ]; then
+  if [[ "$TAG" != v0-baseline ]]; then
     echo "Comparaison prévue avec les mesures archivées de v0 uniquement (TAG=$TAG) : sautée."
     return 0
   fi
