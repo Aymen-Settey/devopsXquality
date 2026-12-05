@@ -21,3 +21,30 @@
   1. **Mauvaise version de Python.** L'IA a créé `.venv-analyse` avec le Python 3.11.9 du poste, alors que les mesures v0 utilisent 3.12.4 (`contexte.md`). Le script a échoué sur `routers/analysis.py` l. 251, une syntaxe f-string propre à Python 3.12. Détecté à l'exécution ; la mesure a été faite avec Python 3.14.2, version indiquée dans le rapport.
   2. **Test de reproductibilité mal conçu.** La première comparaison de deux exécutions utilisait des noms de fichiers de sortie différents. Or ce nom apparaît dans la ligne « Commande » du résumé : la comparaison signalait donc une fausse différence. Corrigé en relançant avec les mêmes noms dans un autre dossier : les fichiers sont identiques.
   3. **Couplage mal attribué.** Une référence de la forme `module.Classe` (par exemple `class B(b.Racine)`) était comptée comme un couplage vers le *module* au lieu de la *classe*, alors que le DIT la résolvait bien en classe. Détecté par le test sur le projet factice et corrigé. Sans effet sur les valeurs v0, qui ne contiennent pas ce cas.
+
+### 04/12/2026 — Conteneur d'analyse, étape 1 : backend
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** conteneur d'analyse reproductible : `infra/analyse/Dockerfile`, `infra/analyse/analyser.sh`, `infra/analyse/comparer_backend.py`, `compose.analyse.yaml` et `infra/analyse/README.md`. Il lance `scripts/mesurer.sh` sans le modifier (étape backend), puis `metriques_oo.py`, puis compare les résultats avec `docs/mesures/v0/backend/`.
+- **Conservé :** le plan validé avant le travail : clone de travail en lecture seule, lien vers les outils de l'image, aucune modification des fichiers de A, sortie hors de `docs/mesures/v0/`, découpage en deux étapes demandé par moi. Vérifications faites :
+  - les 8 rapports Radon, Lizard et cohesion produits dans le conteneur sont identiques à v0 ;
+  - `oo-metriques.csv` est identique à celui produit sur mon poste (Python 3.12.4 contre 3.14.2) ;
+  - test négatif : une valeur modifiée dans une fausse référence est bien signalée ;
+  - refus d'écrire dans `docs/mesures/v0` et refus des étapes non disponibles.
+- **Modifié :** le comparateur, qui échoue maintenant si la référence est absente ou si rien n'a été comparé.
+- **Erreurs de l'IA rattrapées :**
+  1. **Faux « identique ».** La première version du comparateur annonçait « IDENTIQUE à v0 » avec le code 0 alors qu'aucun fichier de référence n'avait été trouvé : rien n'avait été comparé. Détecté pendant les tests, corrigé : erreur si le dossier est absent ou si aucun rapport n'est comparé.
+  2. **Tests faussés par Git Bash.** Les premiers tests passaient `-e REFERENCE=/ref` depuis Git Bash, qui a converti `/ref` en `C:/Program Files/Git/ref`. Les tests ne vérifiaient donc pas ce qu'ils prétendaient vérifier. Détecté dans la sortie, relancé avec `MSYS_NO_PATHCONV=1`, et la consigne a été ajoutée au README.
+
+### 04/12/2026 — Conteneur d'analyse : corrections des alertes SonarQube Cloud (PR #10 et #11)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** récupérer les problèmes ouverts par l'API publique de SonarQube Cloud (`api/issues/search` et `api/hotspots/search`), les expliquer, corriger ceux de mes fichiers sans casser le conteneur.
+- **Constat (API, 04/12/2026) :** PR #11 : 9 problèmes ; PR #10 : 3 problèmes ; 0 hotspot sur les deux PR.
+- **Corrigé :**
+  - `docker:S6472` (BLOCKER, origine de la note E) : faux positif. L'`ENV GIT_CONFIG_KEY_0=safe.directory` a été pris pour un secret à cause du mot « KEY ». Il est remplacé par `git config --system` au build, sans `ENV`.
+  - `docker:S6471` (image lancée en root) : utilisateur non-root `analyse` (UID 1000).
+  - `shell:S7688` (5 fois) : `[` remplacé par `[[` dans `analyser.sh`.
+- **Assumé, non corrigé :** `pythonsecurity:S8707` « Path Traversal » (2 fois dans `comparer_backend.py`, 3 fois dans `scripts/metriques_oo.py`, origine de la note C). Ce sont des outils en ligne de commande dont les chemins sont fournis par le développeur lui-même ; à marquer « False positive » dans SonarQube Cloud, avec cette justification (écrite aussi dans `infra/analyse/README.md`).
+- **Vérifications :** reconstruction de l'image (409 Mo, `docker image ls`), puis 9 rapports backend sur 9 IDENTIQUE à v0, deux fois de suite dans le même dossier ; refus d'écrire dans `docs/mesures/v0` toujours actif.
+- **Erreur de l'IA rattrapée :** le passage en non-root a cassé la première relance : `Permission denied` sur `contexte.md`, car le dossier `docs/mesures/conteneur/v0-baseline` avait été créé par l'ancienne image en root. Corrigé : `analyser.sh` vérifie maintenant que le dossier de sortie est modifiable et donne un message clair ; le dossier généré a été supprimé et recréé.
