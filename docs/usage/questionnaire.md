@@ -21,6 +21,9 @@ Réglages Google Forms : ne **pas** collecter les adresses e-mail, aucune questi
 
 ## Section 1 — Profil
 
+Le formulaire est créé par script : `docs/usage/creer-formulaire.gs` (Google Apps Script), pour que la mesure v1 réutilise exactement le même formulaire.
+
+0. **Identifiant de passation** (rempli par l'animateur : P1, P2…), pour relier les temps notés et les réponses SUS d'un même participant.
 1. **Vous êtes :** Agriculteur / oléiculteur · Technicien ou ingénieur agricole · Étudiant · Autre
 2. **Utilisez-vous une application sur smartphone ou ordinateur pour votre activité agricole ?** Jamais · Parfois · Souvent
 3. **Votre aisance avec le numérique (1 = très faible, 5 = très bonne) :** 1 · 2 · 3 · 4 · 5
