@@ -49,6 +49,29 @@
 - **Vérifications :** reconstruction de l'image (409 Mo, `docker image ls`), puis 9 rapports backend sur 9 IDENTIQUE à v0, deux fois de suite dans le même dossier ; refus d'écrire dans `docs/mesures/v0` toujours actif.
 - **Erreur de l'IA rattrapée :** le passage en non-root a cassé la première relance : `Permission denied` sur `contexte.md`, car le dossier `docs/mesures/conteneur/v0-baseline` avait été créé par l'ancienne image en root. Corrigé : `analyser.sh` vérifie maintenant que le dossier de sortie est modifiable et donne un message clair ; le dossier généré a été supprimé et recréé.
 
+### 06/12/2026 — Conteneur d'analyse, étape 2 : frontend et sécurité
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** ajouter au conteneur d'analyse les étapes `frontend` et `securite` de `scripts/mesurer.sh`, sans modifier ce script : Node 22.12.0, npm 10.8.3, Chrome for Testing figé, Lighthouse 12.8.2 et pa11y 9.1.1 préchargés, client Docker et socket pour Trivy, dossier partagé (B5) avec contrôle préalable, `APP_PYTHON` en liste figée (B4), contrôles anti-silence.
+- **Conservé :** le plan validé. Seuls mes fichiers ont été modifiés : `infra/analyse/Dockerfile`, `analyser.sh`, `README.md`, `compose.analyse.yaml`, et deux nouveaux fichiers, `lanceur-chrome` et `python-liste-figee`.
+- **Modifié par rapport au plan :**
+  - **Dossier partagé.** Le plan prévoyait `/tmp/oliveguard-analyse`, au même chemin chez l'hôte et dans le conteneur. Mais sous Docker Desktop, ce dossier est créé par root avec les droits 755, donc illisible en écriture pour l'utilisateur non-root. Remplacé par le volume nommé `oliveguard-analyse-partage`, monté au chemin où le démon le range : Docker y recopie le propriétaire (UID 1000) du dossier de l'image. Testé avant d'être adopté.
+  - **Socket Docker.** Il appartient à `root:root` avec les droits 660. L'utilisateur reste « analyse » (UID 1000) et reçoit seulement le groupe du socket (`group_add`, variable `DOCKER_GID`, `0` sous Docker Desktop) : pas de retour en root.
+- **Vérifications (06/12/2026) :**
+  - image de 2,14 Go (`docker image ls`) ;
+  - mesure `ETAPES="backend frontend securite"` terminée en 4 min, avec 18 contrôles anti-silence sur 18 réussis et **9 rapports backend sur 9 IDENTIQUE** à v0 ;
+  - tests négatifs : un mauvais groupe de socket arrête la mesure au contrôle préalable ; des rapports corrompus (Trivy `FATAL`, npm audit en erreur, axe non JSON) donnent 4 contrôles en échec et le code 1 ; un `requirements.txt` non figé est refusé par `python-liste-figee`.
+- **Erreurs de l'IA rattrapées :**
+  1. **Chrome ne démarrait pas sous Lighthouse** (« waiting for dynamic debugging port »), alors qu'il démarrait à la main. La cause vient de mon choix de placer `TMPDIR` dans le volume partagé : le chemin de la socket `SingletonSocket` de Chrome atteignait environ 119 caractères, au-delà de la limite de 107. L'hypothèse a été vérifiée par un essai qui reproduit l'échec. Corrigé par `lanceur-chrome`, qui garde `TMPDIR=/tmp` pour Chrome seulement.
+  2. **Taille de l'image sous-estimée** dans le plan (1,2 à 1,5 Go, contre 2,14 Go mesurés) : corrigé dans le README, avec la répartition relevée par `docker history`.
+  3. **Test de nettoyage du volume faussé par Git Bash** (`/v` converti en `V:/`) : relancé avec `MSYS_NO_PATHCONV=1`.
+
+### 06/12/2026 — Conteneur d'analyse, étape 2 : correction de l'alerte SonarQube Cloud (PR #18)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Constat (API publique SonarQube Cloud, 06/12/2026) :** 1 problème et 0 hotspot. Il s'agit de `docker:S6506` (MAJOR, vulnérabilité) dans `infra/analyse/Dockerfile` : `curl -L` suit les redirections sans imposer HTTPS, et pourrait donc finir sur une adresse en HTTP.
+- **Corrigé :** `curl --proto '=https' --proto-redir '=https' --tlsv1.2` pour le téléchargement de Chrome for Testing. Le risque réel était faible, car l'archive était déjà vérifiée par son empreinte SHA-256 : un fichier modifié aurait fait échouer le build. Mais la correction ne coûte rien et ferme aussi la fuite d'information possible sur une redirection en HTTP. Je ne l'ai donc pas classé en faux positif.
+- **Vérifications :** reconstruction sans cache (`--no-cache`), pour réellement refaire le téléchargement ; la nouvelle commande apparaît dans `docker history`. Mesure `ETAPES="backend frontend securite"` : code 0, 18 contrôles anti-silence sur 18 réussis, 9 rapports backend sur 9 IDENTIQUE à v0.
 ### 05/12/2026 — Contrat qualité : section Fiabilité
 
 - **Outil :** Claude Code (modèle Claude), dans VS Code.

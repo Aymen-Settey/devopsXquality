@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Remplace APP_PYTHON dans le conteneur d'analyse (K), blocage B4 : voir infra/analyse/README.md.
+# mesurer.sh appelle seulement « $APP_PYTHON -m pip freeze --exclude-editable » pour obtenir la liste des
+# dépendances de l'API, puis l'audite avec pip-audit. Le conteneur n'installe pas l'API : il fournit une
+# liste figée à la place.
+#   - TAG=v0-baseline : docs/mesures/v0/securite/pip-freeze.txt (versions exactes relevées en v0) ;
+#   - autre tag       : server/requirements.txt de ce tag, à condition que chaque ligne fixe sa version (==).
+set -euo pipefail
+
+TRAVAIL=/travail
+
+if [[ "$*" != "-m pip freeze --exclude-editable" ]]; then
+  echo "python-liste-figee : seul « -m pip freeze --exclude-editable » est pris en charge (reçu : $*)." >&2
+  exit 2
+fi
+
+if [[ "${TAG:?TAG non défini}" == v0-baseline ]]; then
+  cat "$TRAVAIL/docs/mesures/v0/securite/pip-freeze.txt"
+  exit 0
+fi
+
+liste="$(git -C "$TRAVAIL" show "$TAG:server/requirements.txt")" \
+  || { echo "python-liste-figee : server/requirements.txt introuvable dans $TAG." >&2; exit 1; }
+# Lignes utiles : sans commentaire ni ligne vide. Chacune doit fixer sa version, sinon l'audit serait faux.
+utiles="$(printf '%s\n' "$liste" | sed -e 's/#.*//' -e 's/[[:space:]]*$//' | grep -v '^$' || true)"
+non_figees="$(printf '%s\n' "$utiles" | grep -v '==' || true)"
+if [[ -n "$non_figees" ]]; then
+  echo "python-liste-figee : versions non figées dans server/requirements.txt de $TAG (audit impossible) :" >&2
+  printf '%s\n' "$non_figees" >&2
+  exit 1
+fi
+printf '%s\n' "$utiles"
