@@ -66,6 +66,13 @@
   2. **Taille de l'image sous-estimée** dans le plan (1,2 à 1,5 Go, contre 2,14 Go mesurés) : corrigé dans le README, avec la répartition relevée par `docker history`.
   3. **Test de nettoyage du volume faussé par Git Bash** (`/v` converti en `V:/`) : relancé avec `MSYS_NO_PATHCONV=1`.
 
+### 06/12/2026 — Conteneur d'analyse, étape 2 : correction de l'alerte SonarQube Cloud (PR #18)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Constat (API publique SonarQube Cloud, 06/12/2026) :** 1 problème et 0 hotspot. Il s'agit de `docker:S6506` (MAJOR, vulnérabilité) dans `infra/analyse/Dockerfile` : `curl -L` suit les redirections sans imposer HTTPS, et pourrait donc finir sur une adresse en HTTP.
+- **Corrigé :** `curl --proto '=https' --proto-redir '=https' --tlsv1.2` pour le téléchargement de Chrome for Testing. Le risque réel était faible, car l'archive était déjà vérifiée par son empreinte SHA-256 : un fichier modifié aurait fait échouer le build. Mais la correction ne coûte rien et ferme aussi la fuite d'information possible sur une redirection en HTTP. Je ne l'ai donc pas classé en faux positif.
+- **Vérifications :** reconstruction sans cache (`--no-cache`), pour réellement refaire le téléchargement ; la nouvelle commande apparaît dans `docker history`. Mesure `ETAPES="backend frontend securite"` : code 0, 18 contrôles anti-silence sur 18 réussis, 9 rapports backend sur 9 IDENTIQUE à v0.
+
 ## L — Ala Eddine Guidara
 
 ### 04-05/12/2026 — Chronométrage v0 : tentative de Codex, rejetée
