@@ -49,6 +49,16 @@
 - **Vérifications :** reconstruction de l'image (409 Mo, `docker image ls`), puis 9 rapports backend sur 9 IDENTIQUE à v0, deux fois de suite dans le même dossier ; refus d'écrire dans `docs/mesures/v0` toujours actif.
 - **Erreur de l'IA rattrapée :** le passage en non-root a cassé la première relance : `Permission denied` sur `contexte.md`, car le dossier `docs/mesures/conteneur/v0-baseline` avait été créé par l'ancienne image en root. Corrigé : `analyser.sh` vérifie maintenant que le dossier de sortie est modifiable et donne un message clair ; le dossier généré a été supprimé et recréé.
 
+### 05/12/2026 — Contrat qualité : section Fiabilité
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** rédaction de la section Fiabilité de `docs/contrat-qualite.md` à partir de mon plan de travail, des mesures v0 (`docs/mesures/v0/sonar/`) et du code du tag `v0-baseline`.
+- **Conservé :** les sous-caractéristiques et les seuils du plan, après avoir vérifié chaque valeur v0 par une commande (`git grep` sur `v0-baseline`, lecture de `mesures.txt` et de `problemes-facettes.json`).
+- **Modifié :** la ligne Sonar porte sur la note de fiabilité (C → A), une mesure qui échoue en v0, plutôt que sur « 0 bug BLOCKER/HIGH », dont la valeur v0 n'est pas encore connue.
+- **Erreurs rattrapées :**
+  1. **Seuil déjà atteint par v0.** Le plan proposait « 0 appel sans timeout » avec la valeur v0 « 6/6 ». La vérification a donné 7 appels HTTP directs, tous avec `timeout=` : v0 respecte déjà le seuil, la ligne a été écartée.
+  2. **Bugs Sonar attribués au backend.** Le plan rangeait les 16 bugs Sonar dans la fiabilité de l'API. Les facettes montrent une règle frontend (`typescript:S6853`, libellés de formulaires) présente exactement 16 fois : l'origine est signalée comme à confirmer, et le responsable de la correction reste à désigner.
+
 ### 06/12/2026 — Analyze : Pareto, points chauds, Ishikawa et plan d'action (maintenabilité backend)
 
 - **Outil :** Claude Code (modèle Claude), dans VS Code.
