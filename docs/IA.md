@@ -72,15 +72,7 @@
 - **Constat (API publique SonarQube Cloud, 06/12/2026) :** 1 problème et 0 hotspot. Il s'agit de `docker:S6506` (MAJOR, vulnérabilité) dans `infra/analyse/Dockerfile` : `curl -L` suit les redirections sans imposer HTTPS, et pourrait donc finir sur une adresse en HTTP.
 - **Corrigé :** `curl --proto '=https' --proto-redir '=https' --tlsv1.2` pour le téléchargement de Chrome for Testing. Le risque réel était faible, car l'archive était déjà vérifiée par son empreinte SHA-256 : un fichier modifié aurait fait échouer le build. Mais la correction ne coûte rien et ferme aussi la fuite d'information possible sur une redirection en HTTP. Je ne l'ai donc pas classé en faux positif.
 - **Vérifications :** reconstruction sans cache (`--no-cache`), pour réellement refaire le téléchargement ; la nouvelle commande apparaît dans `docker history`. Mesure `ETAPES="backend frontend securite"` : code 0, 18 contrôles anti-silence sur 18 réussis, 9 rapports backend sur 9 IDENTIQUE à v0.
-### 05/12/2026 — Contrat qualité : section Fiabilité
 
-- **Outil :** Claude Code (modèle Claude), dans VS Code.
-- **Tâche :** rédaction de la section Fiabilité de `docs/contrat-qualite.md` à partir de mon plan de travail, des mesures v0 (`docs/mesures/v0/sonar/`) et du code du tag `v0-baseline`.
-- **Conservé :** les sous-caractéristiques et les seuils du plan, après avoir vérifié chaque valeur v0 par une commande (`git grep` sur `v0-baseline`, lecture de `mesures.txt` et de `problemes-facettes.json`).
-- **Modifié :** la ligne Sonar porte sur la note de fiabilité (C → A), une mesure qui échoue en v0, plutôt que sur « 0 bug BLOCKER/HIGH », dont la valeur v0 n'est pas encore connue.
-- **Erreurs rattrapées :**
-  1. **Seuil déjà atteint par v0.** Le plan proposait « 0 appel sans timeout » avec la valeur v0 « 6/6 ». La vérification a donné 7 appels HTTP directs, tous avec `timeout=` : v0 respecte déjà le seuil, la ligne a été écartée.
-  2. **Bugs Sonar attribués au backend.** Le plan rangeait les 16 bugs Sonar dans la fiabilité de l'API. Les facettes montrent une règle frontend (`typescript:S6853`, libellés de formulaires) présente exactement 16 fois : l'origine est signalée comme à confirmer, et le responsable de la correction reste à désigner.
 ### 06/12/2026 — Contrat qualité : section « Maintenabilité backend »
 
 - **Outil :** Claude Code (modèle Claude), dans VS Code.
@@ -118,3 +110,13 @@
   1. **Commandes enchaînées après un échec.** Au premier clonage (échec SSL), Claude Code a enchaîné `git switch` et `git log` sans vérifier le résultat du clone : ces commandes se sont exécutées dans un autre dépôt Git présent sur le Bureau. Sans effet (le tag n'existait pas), mais détecté dans la sortie, et la suite a été faite commande par commande.
   2. **Arrêt de processus trop large évité.** Pour arrêter le backend, la première règle (« chemin contenant `oliveguard-v0` ») ne reconnaissait pas le processus réel, lancé par l'interpréteur Python de base. La ligne de commande et le processus parent ont été vérifiés avant l'arrêt, pour ne pas tuer un autre programme Python. Le port 3000, occupé par une autre application, n'a pas été touché.
   3. **Durée pip sous-estimée.** Le troisième essai `pip install` (89 s) a réutilisé des paquets déjà téléchargés : la limite est indiquée dans le document, et la durée en Python 3.12 (téléchargement complet, 25 min) est donnée à part.
+
+### 05/12/2026 — Contrat qualité : section Fiabilité
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** rédaction de la section Fiabilité de `docs/contrat-qualite.md` à partir de mon plan de travail, des mesures v0 (`docs/mesures/v0/sonar/`) et du code du tag `v0-baseline`.
+- **Conservé :** les sous-caractéristiques et les seuils du plan, après avoir vérifié chaque valeur v0 par une commande (`git grep` sur `v0-baseline`, lecture de `mesures.txt` et de `problemes-facettes.json`).
+- **Modifié :** la ligne Sonar porte sur la note de fiabilité (C → A), une mesure qui échoue en v0, plutôt que sur « 0 bug BLOCKER/HIGH », dont la valeur v0 n'est pas encore connue.
+- **Erreurs rattrapées :**
+  1. **Seuil déjà atteint par v0.** Le plan proposait « 0 appel sans timeout » avec la valeur v0 « 6/6 ». La vérification a donné 7 appels HTTP directs, tous avec `timeout=` : v0 respecte déjà le seuil, la ligne a été écartée.
+  2. **Bugs Sonar attribués au backend.** Le plan rangeait les 16 bugs Sonar dans la fiabilité de l'API. Les facettes montrent une règle frontend (`typescript:S6853`, libellés de formulaires) présente exactement 16 fois : l'origine est signalée comme à confirmer, et le responsable de la correction reste à désigner.
