@@ -49,6 +49,27 @@
 - **Vérifications :** reconstruction de l'image (409 Mo, `docker image ls`), puis 9 rapports backend sur 9 IDENTIQUE à v0, deux fois de suite dans le même dossier ; refus d'écrire dans `docs/mesures/v0` toujours actif.
 - **Erreur de l'IA rattrapée :** le passage en non-root a cassé la première relance : `Permission denied` sur `contexte.md`, car le dossier `docs/mesures/conteneur/v0-baseline` avait été créé par l'ancienne image en root. Corrigé : `analyser.sh` vérifie maintenant que le dossier de sortie est modifiable et donne un message clair ; le dossier généré a été supprimé et recréé.
 
+### 06/12/2026 — Analyze : Pareto, points chauds, Ishikawa et plan d'action (maintenabilité backend)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :**
+  - script `scripts/pareto_backend.py` (bibliothèque standard), qui lit uniquement les rapports archivés de v0 ;
+  - `docs/analyse/pareto-backend.md` (Pareto par fichier et par type de défaut, points chauds) ;
+  - `docs/analyse/ishikawa-backend.md` (6M, 2 défauts) ;
+  - `docs/analyse/plan-action-backend.md` (5 lignes, cibles du contrat).
+- **Conservé :** les indicateurs que j'avais demandés : excès de CCN par fichier, types de défaut, rang Radon comme gravité, ligne des 80 %, graphiques Mermaid. Tous les chiffres du bloc généré viennent du script, et `--verifier` contrôle que le document correspond toujours aux rapports.
+- **Modifié par rapport à ma demande :**
+  - **Problèmes Sonar Python.** Ils figurent bien dans le Pareto (b), comme demandé. Mais l'API publique de SonarQube Cloud montre que les 17 problèmes (mêmes nombres que l'archive : 10, 6, 1) relèvent de la sécurité (`S2245`, `S8392`) et de la fiabilité (`S7499`), pas de la maintenabilité. Un Pareto (c), limité à la maintenabilité, a donc été ajouté, et ces problèmes sont renvoyés à M et à L.
+  - **Fréquence de modification.** L'ancien dépôt n'est plus disponible : la colonne « Modifications » a été retirée. Indicateur de remplacement : les itérations du PRD (§10), reliées aux fichiers par `git grep` sur `v0-baseline`. La v0.9 correspond à `routers/treatments.py` ; le calcul GPS `haversine_meters` (l. 347) se trouve dans `update_treatment_step`, la fonction de CC 53. La v1.0 correspond à `routers/uav.py`. Les points chauds restent désignés par la complexité mesurée, et le PRD les confirme qualitativement.
+- **Proposé par l'IA, à valider :**
+  - laisser en l'état `ml/tree_segmentation.py`, `services/flight_planner.py` et `anomaly.py` ;
+  - en conséquence, restreindre ou maintenir les lignes « CC max » et « NLOC max » du contrat, qui portent sur tout `server/`.
+- **Erreurs de l'IA rattrapées :**
+  1. **Rangs E mal comptés.** J'avais écrit « 3 des 4 rangs E » dans le texte, alors que le Pareto (a) n'en compte que 3 en tout. Corrigé après relecture contre le bloc généré.
+  2. **Deux citations sans source.** Dans l'Ishikawa, « Conventional Commits » était attribué à l'audit et « une PR par changement » à la Definition of Done. Ni l'un ni l'autre n'y figure : citations corrigées (`PLAN_EQUIPE.md`, l. 153).
+  3. **Graphique ambigu.** Deux barres s'appelaient « operations.py » : les étiquettes utilisent maintenant le chemin court (`routers/…`, `services/…`).
+  4. **Erreur d'encodage.** Le script échouait sous la console Windows (cp1252) : sortie forcée en UTF-8.
+
 ## L — Ala Eddine Guidara
 
 ### 04-05/12/2026 — Chronométrage v0 : tentative de Codex, rejetée
