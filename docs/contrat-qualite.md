@@ -16,20 +16,23 @@ Sous-caractéristiques de la Fiabilité dans ISO/IEC 25010:2023 : absence de dé
 
 | Sous-caractéristique | Mesure | Outil / commande | v0 | Seuil v1 |
 |---|---|---|---|---|
-| Absence de défaillance | Note de fiabilité SonarQube | SonarQube local 26.11 (`infra/analyse/compose.sonarqube.yaml`), `scripts/mesurer.sh … sonar` | **C** (16 bugs) — `docs/mesures/v0/sonar/mesures.txt` | **A** (0 bug) |
-| Disponibilité | Endpoint de santé et smoke test après démarrage | `curl -f http://localhost:8000/health` dans le job CI `conteneurs-smoke` et dans `scripts/deploy.sh` | **0** endpoint ; **0 %** des démarrages vérifiés | `/health` répond 200 ; **100 %** des démarrages vérifiés |
+| Absence de défaillance | Note de fiabilité SonarQube | SonarQube local 26.11 (`infra/analyse/compose.sonarqube.yaml`), `scripts/mesurer.sh … sonar` | **C** (16 bugs : 10 frontend, 6 backend) — `docs/mesures/v0/sonar/mesures.txt` | **A** (0 bug) |
+| Absence de défaillance | Bugs Sonar dans `server/` | SonarQube local 26.11 : `api/issues/search?componentKeys=oliveguard&types=BUG&languages=py&resolved=false` (tout le Python est dans `server/`) | **6** : `python:S7499` ×6, appels HTTP synchrones dans des fonctions `async` — `analysis.py` l. 202, `treatments.py` l. 59 et 570, `weather.py` l. 23, 26 et 84 (`problemes-facettes.json` ; liste vérifiée par `git grep -n "http_requests\." v0-baseline -- 'server/*.py'`) | **0** |
+| Disponibilité | Endpoint de santé et smoke test après démarrage | `curl -f http://localhost:8000/health` dans le job CI `conteneurs-smoke` (à créer) et dans `scripts/deploy.sh` (à créer) | **0** endpoint ; **0 %** des démarrages vérifiés | `/health` répond 200 ; **100 %** des démarrages vérifiés |
 | Disponibilité | Services « healthy » au démarrage | `docker compose up -d --wait` | **0/3** (aucun conteneur, aucun healthcheck) | **3/3** healthy |
-| Tolérance aux pannes | Services externes (Firebase, Cloudinary, Sentinel Hub, OpenWeather, Gemini) dont la coupure ne provoque ni plantage ni erreur 500 | tests en mode `EXTERNAL_APIS=mock` (avec K) | à mesurer | **5/5** |
-| Récupérabilité | Temps de retour à l'état sain après un déploiement en échec | `scripts/deploy.sh` (rollback), chronométré | aucun mécanisme de retour arrière | **≤ 2 min** |
-| Récupérabilité / analysabilité | Appels `print()` dans le code serveur ; modules utilisant `logging` | `git grep -c "print(" v0-baseline -- 'server/*.py'` ; `git grep -l "import logging" v0-baseline -- 'server/*.py'` | **75** `print()` ; **0** module `logging` | **0** `print()` ; journalisation par `logging` (fichiers partagés avec K) |
+| Tolérance aux pannes | Services externes (Firebase, Cloudinary, Sentinel Hub, OpenWeather, Gemini) dont la coupure ne provoque ni plantage ni erreur 500 | v0 : coupure réseau de chacun des 5 services, API lancée à la main ; v1 : tests en mode `EXTERNAL_APIS=mock` (à créer, avec K) | à mesurer **avant le 09/12** | **5/5** |
+| Récupérabilité | Temps de retour à l'état sain après un déploiement en échec | `scripts/deploy.sh` (à créer, rollback), chronométré | aucun mécanisme de retour arrière | **≤ 2 min** |
+| Récupérabilité | Appels `print()` dans le code serveur ; modules utilisant `logging` | `git grep -c "print(" v0-baseline -- 'server/*.py'` ; `git grep -l "import logging" v0-baseline -- 'server/*.py'` | **75** `print()` ; **0** module `logging` | **0** `print()` ; journalisation par `logging` (fichiers partagés avec K) |
 | *Indicateur DevOps hors ISO* | Étapes manuelles et durée pour démarrer l'application | protocole de `docs/mesures/v0/conteneurs/demarrage-manuel.md` | **16 étapes** ; **1 h 29 min** (52 min de temps actif) | **≤ 3 étapes** (clone, `.env`, `docker compose up`) |
-| *Indicateur DevOps hors ISO* | Taille de l'image Docker du backend | `docker image ls` | à mesurer (image naïve mono-stage) | **↓ ≥ 40 %** par rapport à l'image naïve |
+| *Indicateur DevOps hors ISO* | Taille de l'image Docker du backend | `docker image ls` | à mesurer **avant le 09/12** (image naïve mono-stage, `infra/mesure-v0/Dockerfile.naif`, à créer) | **↓ ≥ 40 %** par rapport à l'image naïve |
 
 Notes :
 
 - **Ligne écartée : les « appels HTTP sans timeout ».** Les 7 appels HTTP directs du backend v0 (météo, notifications Expo) ont déjà un `timeout=` (`git grep -n "timeout=" v0-baseline -- 'server/*.py'`). v0 respecte donc ce seuil, et la ligne ne prouverait rien.
-- **Origine des 16 bugs Sonar, à confirmer.** La règle `typescript:S6853` (libellés de formulaires : `Login.tsx`, `Signup.tsx`, `Settings.tsx`) apparaît exactement 16 fois (`docs/mesures/v0/sonar/problemes-facettes.json`). Si cela se confirme, les bugs viennent du frontend, et le responsable de leur correction reste à désigner.
-- **Valeurs « à mesurer ».** Elles seront complétées avant la mi-parcours (image naïve), puis avec les tests d'intégration de K (tolérance aux pannes).
+- **Origine des 16 bugs Sonar.** Ils viennent des règles de type BUG (type lu avec `api/rules/show` de SonarCloud, car `problemes-facettes.json` ne l'enregistre pas) : `typescript:S9383` ×9 (promesses non gérées) et `typescript:S3923` ×1 (branches identiques), soit 10 bugs frontend, corrigés par M ; `python:S7499` ×6, backend, corrigés par L (ligne ci-dessus). La version précédente de cette note attribuait les 16 bugs à `typescript:S6853`, une règle de type CODE_SMELL qui n'entre pas dans le compteur `bugs` : c'était une erreur, signalée par A en relecture de la PR #13.
+- **Le 7ᵉ appel HTTP n'est pas un bug Sonar.** `services/notifications.py` l. 65 est dans une fonction synchrone (`def`), où un appel bloquant ne gêne pas la boucle `async`.
+- **« Récupérabilité » et non « analysabilité » pour `print()` / `logging`.** L'analysabilité est une sous-caractéristique de la Maintenabilité (section de K). Ici, les journaux servent à diagnostiquer une panne et à remettre le service en état. La section de K ne mesure ni `print()` ni `logging` : pas de double comptage.
+- **Valeurs « à mesurer ».** La taille de l'image naïve et la tolérance aux pannes de v0 (coupure réseau de chacun des 5 services) seront mesurées avant la mi-parcours du 09/12.
 
 ## 2. Maintenabilité backend — K (Khouloud Hammadi)
 
