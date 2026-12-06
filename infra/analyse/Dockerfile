@@ -21,6 +21,7 @@ ARG CHROME_SHA256=6cd5523dce2a8fe69e1578f36602afcee2ddda3d89ca8030abe25d60929353
 # - curl : mesurer.sh attend vite preview avec curl ; git : extraction du tag ; unzip : archive de Chrome ;
 # - bibliothèques : dépendances de Chrome (chrome-linux64/deb.deps), sans les outils de bureau (wget, xdg-utils) ;
 # - safe.directory : le dépôt monté appartient à un autre utilisateur ; autorisé dans /etc/gitconfig de l'image.
+# - curl --proto/--proto-redir =https : HTTPS imposé, y compris après une redirection (SonarQube docker:S6506).
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       ca-certificates curl fonts-liberation git \
@@ -29,7 +30,7 @@ RUN apt-get update \
       libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 unzip \
  && rm -rf /var/lib/apt/lists/* \
  && git config --system --add safe.directory '*' \
- && curl -fsSL -o /tmp/chrome.zip \
+ && curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL -o /tmp/chrome.zip \
       "https://storage.googleapis.com/chrome-for-testing-public/${CHROME_VERSION}/linux64/chrome-linux64.zip" \
  && echo "${CHROME_SHA256}  /tmp/chrome.zip" | sha256sum -c - \
  && unzip -q /tmp/chrome.zip -d /opt \
