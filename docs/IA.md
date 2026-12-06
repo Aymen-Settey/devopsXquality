@@ -58,6 +58,25 @@
 - **Erreurs rattrapées :**
   1. **Seuil déjà atteint par v0.** Le plan proposait « 0 appel sans timeout » avec la valeur v0 « 6/6 ». La vérification a donné 7 appels HTTP directs, tous avec `timeout=` : v0 respecte déjà le seuil, la ligne a été écartée.
   2. **Bugs Sonar attribués au backend.** Le plan rangeait les 16 bugs Sonar dans la fiabilité de l'API. Les facettes montrent une règle frontend (`typescript:S6853`, libellés de formulaires) présente exactement 16 fois : l'origine est signalée comme à confirmer, et le responsable de la correction reste à désigner.
+### 06/12/2026 — Contrat qualité : section « Maintenabilité backend »
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** rédiger ma section du contrat qualité (`docs/contrat-qualite.md`, §2) dans le format de la section Fiabilité de L (PR #13) : 5 lignes avec la sous-caractéristique ISO 25010, la mesure, l'outil, la valeur v0 et son fichier source, le seuil v1 et sa justification.
+- **Conservé :** les lignes et seuils que j'avais demandés : CC max 53 → ≤ 15, fonctions de CCN > 15 dans les points chauds → 0, couverture des points chauds 0 % → ≥ 60 %, MI de `treatments.py` C → ≥ B. Toutes les valeurs v0 ont été revérifiées dans les rapports archivés. Le nombre de 9 fonctions de CCN > 15 dans les points chauds et la longueur maximale de 135 NLOC ont été recalculés depuis `lizard.csv`.
+- **Proposé par l'IA, à valider en équipe :** le seuil NLOC ≤ 60. v0 vaut 135 et compte 17 fonctions au-dessus de 60 (`lizard.csv`).
+- **Modifié par rapport à ma demande :** la ligne « duplication ≤ 3 % » a été déplacée dans les lignes écartées, car v0 vaut déjà 0,9 % (`sonar/mesures.txt`) et respecte donc le seuil. Le v0 de la couverture est justifié par un constat vérifiable, en plus du 0,0 % de Sonar : aucun test v0 n'importe les modules points chauds (`git grep`).
+- **Point d'attention :** le contrat n'existe pas encore sur `develop`. Ma branche part donc de celle de L (`docs/contrat-qualite-fiabilite`, PR #13), et ma PR est à fusionner après la sienne.
+
+### 06/12/2026 — Contrat qualité : périmètre des lignes CC max et NLOC max (mise à jour de la PR #14)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** mettre à jour ma branche avec `develop` (PR #13 de L fusionnée), puis restreindre les lignes « CC max ≤ 15 » et « NLOC max ≤ 60 » aux 5 fichiers points chauds, comme je l'ai décidé, en cohérence avec `docs/analyse/pareto-backend.md` (PR #19).
+- **Constat :** le merge de `origin/develop` s'est fait sans conflit (commit 20cc160). La section Fiabilité est identique à celle de `develop` : le seul écart est ma section 2.
+- **Valeurs v0 recalculées sur les 5 fichiers** depuis `lizard.csv` et `radon-cc.json` : 47 fonctions ; CC max 53 (inchangée) ; NLOC max 135 (inchangée) ; 11 fonctions de plus de 60 NLOC (contre 17 dans tout `server/`) ; 6 de plus de 100.
+- **Ajouté :** une note qui liste les fichiers laissés en l'état (`ml/tree_segmentation.py`, `services/flight_planner.py`, `anomaly.py`), avec leurs raisons et un renvoi au Pareto.
+- **Point signalé par l'IA :** la restriction exclut aussi 3 fonctions de plus de 60 NLOC qui ne figuraient pas dans la liste des fichiers laissés en l'état, car leur CCN est ≤ 15 : `services/orthomosaic.py` `inspect_and_preview` (106), `routers/alerts.py` `check_alerts` (78) et `routers/users.py` `update_user_role` (68). Elles sont nommées dans la note, plutôt que de disparaître sans le dire.
+- **Ordre :** mon entrée du 06/12 avait été placée avant celle du 05/12 de L ; elle a été remise dans l'ordre chronologique, sans changer le contenu.
+
 ## L — Ala Eddine Guidara
 
 ### 04-05/12/2026 — Chronométrage v0 : tentative de Codex, rejetée
