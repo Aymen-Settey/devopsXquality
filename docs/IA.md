@@ -49,7 +49,7 @@
 - **Vérifications :** reconstruction de l'image (409 Mo, `docker image ls`), puis 9 rapports backend sur 9 IDENTIQUE à v0, deux fois de suite dans le même dossier ; refus d'écrire dans `docs/mesures/v0` toujours actif.
 - **Erreur de l'IA rattrapée :** le passage en non-root a cassé la première relance : `Permission denied` sur `contexte.md`, car le dossier `docs/mesures/conteneur/v0-baseline` avait été créé par l'ancienne image en root. Corrigé : `analyser.sh` vérifie maintenant que le dossier de sortie est modifiable et donne un message clair ; le dossier généré a été supprimé et recréé.
 
-### 05/12/2026 — Contrat qualité : section Fiabilité
+### 06/12/2026 — Conteneur d'analyse, étape 2 : frontend et sécurité
 
 - **Outil :** Claude Code (modèle Claude), dans VS Code.
 - **Tâche :** rédaction de la section Fiabilité de `docs/contrat-qualite.md` à partir de mon plan de travail, des mesures v0 (`docs/mesures/v0/sonar/`) et du code du tag `v0-baseline`.
@@ -79,6 +79,45 @@
   2. **Deux citations sans source.** Dans l'Ishikawa, « Conventional Commits » était attribué à l'audit et « une PR par changement » à la Definition of Done. Ni l'un ni l'autre n'y figure : citations corrigées (`PLAN_EQUIPE.md`, l. 153).
   3. **Graphique ambigu.** Deux barres s'appelaient « operations.py » : les étiquettes utilisent maintenant le chemin court (`routers/…`, `services/…`).
   4. **Erreur d'encodage.** Le script échouait sous la console Windows (cp1252) : sortie forcée en UTF-8.
+- **Tâche :** ajouter au conteneur d'analyse les étapes `frontend` et `securite` de `scripts/mesurer.sh`, sans modifier ce script : Node 22.12.0, npm 10.8.3, Chrome for Testing figé, Lighthouse 12.8.2 et pa11y 9.1.1 préchargés, client Docker et socket pour Trivy, dossier partagé (B5) avec contrôle préalable, `APP_PYTHON` en liste figée (B4), contrôles anti-silence.
+- **Conservé :** le plan validé. Seuls mes fichiers ont été modifiés : `infra/analyse/Dockerfile`, `analyser.sh`, `README.md`, `compose.analyse.yaml`, et deux nouveaux fichiers, `lanceur-chrome` et `python-liste-figee`.
+- **Modifié par rapport au plan :**
+  - **Dossier partagé.** Le plan prévoyait `/tmp/oliveguard-analyse`, au même chemin chez l'hôte et dans le conteneur. Mais sous Docker Desktop, ce dossier est créé par root avec les droits 755, donc illisible en écriture pour l'utilisateur non-root. Remplacé par le volume nommé `oliveguard-analyse-partage`, monté au chemin où le démon le range : Docker y recopie le propriétaire (UID 1000) du dossier de l'image. Testé avant d'être adopté.
+  - **Socket Docker.** Il appartient à `root:root` avec les droits 660. L'utilisateur reste « analyse » (UID 1000) et reçoit seulement le groupe du socket (`group_add`, variable `DOCKER_GID`, `0` sous Docker Desktop) : pas de retour en root.
+- **Vérifications (06/12/2026) :**
+  - image de 2,14 Go (`docker image ls`) ;
+  - mesure `ETAPES="backend frontend securite"` terminée en 4 min, avec 18 contrôles anti-silence sur 18 réussis et **9 rapports backend sur 9 IDENTIQUE** à v0 ;
+  - tests négatifs : un mauvais groupe de socket arrête la mesure au contrôle préalable ; des rapports corrompus (Trivy `FATAL`, npm audit en erreur, axe non JSON) donnent 4 contrôles en échec et le code 1 ; un `requirements.txt` non figé est refusé par `python-liste-figee`.
+- **Erreurs de l'IA rattrapées :**
+  1. **Chrome ne démarrait pas sous Lighthouse** (« waiting for dynamic debugging port »), alors qu'il démarrait à la main. La cause vient de mon choix de placer `TMPDIR` dans le volume partagé : le chemin de la socket `SingletonSocket` de Chrome atteignait environ 119 caractères, au-delà de la limite de 107. L'hypothèse a été vérifiée par un essai qui reproduit l'échec. Corrigé par `lanceur-chrome`, qui garde `TMPDIR=/tmp` pour Chrome seulement.
+  2. **Taille de l'image sous-estimée** dans le plan (1,2 à 1,5 Go, contre 2,14 Go mesurés) : corrigé dans le README, avec la répartition relevée par `docker history`.
+  3. **Test de nettoyage du volume faussé par Git Bash** (`/v` converti en `V:/`) : relancé avec `MSYS_NO_PATHCONV=1`.
+
+### 06/12/2026 — Conteneur d'analyse, étape 2 : correction de l'alerte SonarQube Cloud (PR #18)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Constat (API publique SonarQube Cloud, 06/12/2026) :** 1 problème et 0 hotspot. Il s'agit de `docker:S6506` (MAJOR, vulnérabilité) dans `infra/analyse/Dockerfile` : `curl -L` suit les redirections sans imposer HTTPS, et pourrait donc finir sur une adresse en HTTP.
+- **Corrigé :** `curl --proto '=https' --proto-redir '=https' --tlsv1.2` pour le téléchargement de Chrome for Testing. Le risque réel était faible, car l'archive était déjà vérifiée par son empreinte SHA-256 : un fichier modifié aurait fait échouer le build. Mais la correction ne coûte rien et ferme aussi la fuite d'information possible sur une redirection en HTTP. Je ne l'ai donc pas classé en faux positif.
+- **Vérifications :** reconstruction sans cache (`--no-cache`), pour réellement refaire le téléchargement ; la nouvelle commande apparaît dans `docker history`. Mesure `ETAPES="backend frontend securite"` : code 0, 18 contrôles anti-silence sur 18 réussis, 9 rapports backend sur 9 IDENTIQUE à v0.
+
+### 06/12/2026 — Contrat qualité : section « Maintenabilité backend »
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** rédiger ma section du contrat qualité (`docs/contrat-qualite.md`, §2) dans le format de la section Fiabilité de L (PR #13) : 5 lignes avec la sous-caractéristique ISO 25010, la mesure, l'outil, la valeur v0 et son fichier source, le seuil v1 et sa justification.
+- **Conservé :** les lignes et seuils que j'avais demandés : CC max 53 → ≤ 15, fonctions de CCN > 15 dans les points chauds → 0, couverture des points chauds 0 % → ≥ 60 %, MI de `treatments.py` C → ≥ B. Toutes les valeurs v0 ont été revérifiées dans les rapports archivés. Le nombre de 9 fonctions de CCN > 15 dans les points chauds et la longueur maximale de 135 NLOC ont été recalculés depuis `lizard.csv`.
+- **Proposé par l'IA, à valider en équipe :** le seuil NLOC ≤ 60. v0 vaut 135 et compte 17 fonctions au-dessus de 60 (`lizard.csv`).
+- **Modifié par rapport à ma demande :** la ligne « duplication ≤ 3 % » a été déplacée dans les lignes écartées, car v0 vaut déjà 0,9 % (`sonar/mesures.txt`) et respecte donc le seuil. Le v0 de la couverture est justifié par un constat vérifiable, en plus du 0,0 % de Sonar : aucun test v0 n'importe les modules points chauds (`git grep`).
+- **Point d'attention :** le contrat n'existe pas encore sur `develop`. Ma branche part donc de celle de L (`docs/contrat-qualite-fiabilite`, PR #13), et ma PR est à fusionner après la sienne.
+
+### 06/12/2026 — Contrat qualité : périmètre des lignes CC max et NLOC max (mise à jour de la PR #14)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** mettre à jour ma branche avec `develop` (PR #13 de L fusionnée), puis restreindre les lignes « CC max ≤ 15 » et « NLOC max ≤ 60 » aux 5 fichiers points chauds, comme je l'ai décidé, en cohérence avec `docs/analyse/pareto-backend.md` (PR #19).
+- **Constat :** le merge de `origin/develop` s'est fait sans conflit (commit 20cc160). La section Fiabilité est identique à celle de `develop` : le seul écart est ma section 2.
+- **Valeurs v0 recalculées sur les 5 fichiers** depuis `lizard.csv` et `radon-cc.json` : 47 fonctions ; CC max 53 (inchangée) ; NLOC max 135 (inchangée) ; 11 fonctions de plus de 60 NLOC (contre 17 dans tout `server/`) ; 6 de plus de 100.
+- **Ajouté :** une note qui liste les fichiers laissés en l'état (`ml/tree_segmentation.py`, `services/flight_planner.py`, `anomaly.py`), avec leurs raisons et un renvoi au Pareto.
+- **Point signalé par l'IA :** la restriction exclut aussi 3 fonctions de plus de 60 NLOC qui ne figuraient pas dans la liste des fichiers laissés en l'état, car leur CCN est ≤ 15 : `services/orthomosaic.py` `inspect_and_preview` (106), `routers/alerts.py` `check_alerts` (78) et `routers/users.py` `update_user_role` (68). Elles sont nommées dans la note, plutôt que de disparaître sans le dire.
+- **Ordre :** mon entrée du 06/12 avait été placée avant celle du 05/12 de L ; elle a été remise dans l'ordre chronologique, sans changer le contenu.
 
 ## L — Ala Eddine Guidara
 
@@ -98,3 +137,13 @@
   1. **Commandes enchaînées après un échec.** Au premier clonage (échec SSL), Claude Code a enchaîné `git switch` et `git log` sans vérifier le résultat du clone : ces commandes se sont exécutées dans un autre dépôt Git présent sur le Bureau. Sans effet (le tag n'existait pas), mais détecté dans la sortie, et la suite a été faite commande par commande.
   2. **Arrêt de processus trop large évité.** Pour arrêter le backend, la première règle (« chemin contenant `oliveguard-v0` ») ne reconnaissait pas le processus réel, lancé par l'interpréteur Python de base. La ligne de commande et le processus parent ont été vérifiés avant l'arrêt, pour ne pas tuer un autre programme Python. Le port 3000, occupé par une autre application, n'a pas été touché.
   3. **Durée pip sous-estimée.** Le troisième essai `pip install` (89 s) a réutilisé des paquets déjà téléchargés : la limite est indiquée dans le document, et la durée en Python 3.12 (téléchargement complet, 25 min) est donnée à part.
+
+### 05/12/2026 — Contrat qualité : section Fiabilité
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** rédaction de la section Fiabilité de `docs/contrat-qualite.md` à partir de mon plan de travail, des mesures v0 (`docs/mesures/v0/sonar/`) et du code du tag `v0-baseline`.
+- **Conservé :** les sous-caractéristiques et les seuils du plan, après avoir vérifié chaque valeur v0 par une commande (`git grep` sur `v0-baseline`, lecture de `mesures.txt` et de `problemes-facettes.json`).
+- **Modifié :** la ligne Sonar porte sur la note de fiabilité (C → A), une mesure qui échoue en v0, plutôt que sur « 0 bug BLOCKER/HIGH », dont la valeur v0 n'est pas encore connue.
+- **Erreurs rattrapées :**
+  1. **Seuil déjà atteint par v0.** Le plan proposait « 0 appel sans timeout » avec la valeur v0 « 6/6 ». La vérification a donné 7 appels HTTP directs, tous avec `timeout=` : v0 respecte déjà le seuil, la ligne a été écartée.
+  2. **Bugs Sonar attribués au backend.** Le plan rangeait les 16 bugs Sonar dans la fiabilité de l'API. Les facettes montrent une règle frontend (`typescript:S6853`, libellés de formulaires) présente exactement 16 fois : l'origine est signalée comme à confirmer, et le responsable de la correction reste à désigner.

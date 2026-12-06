@@ -12,6 +12,7 @@ export interface DiseasePrediction {
   confidence: number;
   severity: 'Low' | 'Medium' | 'High' | 'None';
   description: string;
+  imageUrl?: string;
 }
 
 export interface AnalysisRecord {

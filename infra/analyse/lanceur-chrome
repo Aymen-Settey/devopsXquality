@@ -1,0 +1,8 @@
+#!/bin/sh
+# Lanceur de Chrome pour Lighthouse (CHROME_PATH) et pa11y (PUPPETEER_EXECUTABLE_PATH), conteneur d'analyse (K).
+# - TMPDIR=/tmp : analyser.sh place TMPDIR dans le dossier partagé, dont le chemin est long. Chrome y crée sa
+#   socket « SingletonSocket », et un chemin de socket Unix est limité à 107 caractères : Chrome ne démarre pas.
+# - --no-sandbox : le bac à sable de Chrome a besoin de droits que le conteneur n'a pas (utilisateur non-root,
+#   profil seccomp de Docker). Lighthouse le reçoit déjà de mesurer.sh ; pa11y ne permet pas de le passer
+#   sans fichier de configuration.
+TMPDIR=/tmp exec /opt/chrome-linux64/chrome --no-sandbox "$@"

@@ -8,19 +8,37 @@ services:
   analyse:
     build:
       context: infra/analyse
-    image: oliveguard-analyse:etape1-backend
+    image: oliveguard-analyse:etape2
     environment:
       TAG: ${TAG:-v0-baseline}
-      ETAPES: ${ETAPES:-backend}
+      ETAPES: ${ETAPES:-backend frontend securite}
+    # Le socket Docker appartient au groupe root (0) sous Docker Desktop. L'utilisateur reste « analyse »
+    # (UID 1000) ; on lui ajoute seulement ce groupe. Sous Linux : DOCKER_GID=$(stat -c %g /var/run/docker.sock)
+    group_add:
+      - "${DOCKER_GID:-0}"
+    # Chrome (Lighthouse, pa11y) a besoin de plus de mémoire partagée que les 64 Mo par défaut
+    shm_size: 1gb
     volumes:
       # Dépôt en lecture seule : le conteneur en fait un clone de travail, il n'écrit jamais dedans
       - type: bind
         source: .
         target: /depot
         read_only: true
-      # Seul dossier en écriture. Par défaut hors de docs/mesures/v0 (jamais écrasé)
+      # Dossier de résultats. Par défaut hors de docs/mesures/v0 (jamais écrasé)
       - type: bind
         source: ${SORTIE:-./docs/mesures/conteneur}
         target: /resultats
         bind:
           create_host_path: true
+      # Client Docker → démon de l'hôte : Trivy tourne dans un conteneur frère (voir README, « Limites »)
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+      # Dossier partagé avec les conteneurs frères, monté au chemin où le démon range le volume (blocage B5)
+      - type: volume
+        source: partage
+        target: /var/lib/docker/volumes/oliveguard-analyse-partage/_data
+
+volumes:
+  partage:
+    name: oliveguard-analyse-partage
