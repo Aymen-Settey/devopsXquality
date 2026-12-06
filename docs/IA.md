@@ -67,3 +67,21 @@
 - **Erreurs rattrapées :**
   1. **Seuil déjà atteint par v0.** Le plan proposait « 0 appel sans timeout » avec la valeur v0 « 6/6 ». La vérification a donné 7 appels HTTP directs, tous avec `timeout=` : v0 respecte déjà le seuil, la ligne a été écartée.
   2. **Bugs Sonar attribués au backend.** Le plan rangeait les 16 bugs Sonar dans la fiabilité de l'API. Les facettes montrent une règle frontend (`typescript:S6853`, libellés de formulaires) présente exactement 16 fois : l'origine est signalée comme à confirmer, et le responsable de la correction reste à désigner.
+## L — Ala Eddine Guidara
+
+### 04-05/12/2026 — Chronométrage v0 : tentative de Codex, rejetée
+
+- **Outil :** Codex (agent d'IA, bac à sable). **Tâche :** première version de `demarrage-manuel.md` (commits `856a002`, `e7a5d03`). **Rejeté en totalité**, refait le 05/12.
+- **Erreur rattrapée :** Codex a attribué à v0 un échec de `npm install` (`Exit handler never called!`) qui venait de son bac à sable ; refait sur le poste, `npm install` réussit en 16 s.
+
+### 05/12/2026 — Chronométrage de l'installation v0 (D-02) : mesure retenue
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** relire le travail de Codex, puis refaire la mesure. Claude Code a lancé les commandes du README v0 sur mon poste. J'ai fait les actions manuelles : libérer de l'espace disque, activer le MFA Google, créer un projet Firebase et sa clé, accepter l'installation de Python 3.12. Il a ensuite rédigé `demarrage-manuel.md` et `pip-freeze-installation-manuelle.txt`.
+- **Conservé :** le protocole (dossier neuf, README suivi à la lettre, heures relevées par les commandes), le tableau des 16 étapes et les totaux, après vérification des sommes.
+- **Modifié :** les erreurs séparées entre « v0 » et « poste », pour ne pas imputer à D-02 l'antivirus Avast ou le disque plein ; la section « Limites » qui précise que les commandes ont été lancées par l'agent, ce qui fait de 52 min une borne basse.
+- **Rejeté :** l'idée de suivre le guide d'installation interne (il décrit `develop`, pas v0) et l'ajout de l'index torch CPU (absent du README v0).
+- **Erreurs de l'IA rattrapées :**
+  1. **Commandes enchaînées après un échec.** Au premier clonage (échec SSL), Claude Code a enchaîné `git switch` et `git log` sans vérifier le résultat du clone : ces commandes se sont exécutées dans un autre dépôt Git présent sur le Bureau. Sans effet (le tag n'existait pas), mais détecté dans la sortie, et la suite a été faite commande par commande.
+  2. **Arrêt de processus trop large évité.** Pour arrêter le backend, la première règle (« chemin contenant `oliveguard-v0` ») ne reconnaissait pas le processus réel, lancé par l'interpréteur Python de base. La ligne de commande et le processus parent ont été vérifiés avant l'arrêt, pour ne pas tuer un autre programme Python. Le port 3000, occupé par une autre application, n'a pas été touché.
+  3. **Durée pip sous-estimée.** Le troisième essai `pip install` (89 s) a réutilisé des paquets déjà téléchargés : la limite est indiquée dans le document, et la durée en Python 3.12 (téléchargement complet, 25 min) est donnée à part.
