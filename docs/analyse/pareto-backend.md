@@ -138,7 +138,7 @@ xychart-beta
 
 Sources : MI dans `docs/mesures/v0/backend/radon-mi.txt` ; excès et nombre de fonctions dans le bloc généré ci-dessus ; itérations dans `docs/PRD.fr.md`, §10.
 
-L'ancien dépôt n'est plus disponible, et sa fréquence de modification aurait de toute façon peu de sens : 8 commits sur 3 jours, dont un lot unique de 158 fichiers et 28 309 lignes (`docs/mesures/v0/dora.md`). Comme indicateur de remplacement, j'utilise les itérations récentes décrites dans le PRD (§10).
+L'ancien dépôt est disponible, mais son historique ne permet pas de mesurer une fréquence de modification : 8 commits sur 3 jours, dont un lot unique de 158 fichiers et 28 309 lignes (`docs/mesures/v0/dora.md`). Les fichiers les plus modifiés (3 fois) y sont `server/adminsdk.json`, `.gitignore`, `README.md` et `pages/Dashboard.tsx` : des commits d'import et de retrait de secrets, pas l'évolution du code. Comme indicateur de remplacement, j'utilise les itérations récentes décrites dans le PRD (§10).
 - **v0.9 (suivi des traitements).** L'archivage, la confirmation manuelle de fin de plan, la complétion d'étape avec GPS et la révision des plans IA correspondent aux routes de `routers/treatments.py`. Le calcul de distance GPS (`haversine_meters`, l. 347) a même été ajouté **dans** `update_treatment_step`, la fonction de CC 53.
 - **v1.0 (module UAV).** Le cycle de vie des missions et le téléversement d'artefacts correspondent à `routers/uav.py`.
 
@@ -149,7 +149,7 @@ Les points chauds sont donc désignés par la **complexité mesurée**, et le PR
 - **`ml/tree_segmentation.py`** (`segment_crowns`, CCN 23). C'est un traitement d'images du module de vision. Le modifier sans jeu d'images de référence risquerait de changer les résultats du modèle, ce qui sort du périmètre « zéro fonctionnalité ». Son MI est en A (59,07).
 - **`anomaly.py`** (`compute_parcel_health`, CCN 16) : 1 point au-dessus du seuil, soit 0,6 % de l'excès, avec un MI en A (72,31).
 
-**Conséquence à trancher pour le contrat qualité.** Les lignes « CC max ≤ 15 » et « NLOC max ≤ 60 » de `docs/contrat-qualite.md` (§2) portent sur **tout `server/`**. Laisser ces 3 fichiers en l'état rendrait la cible « CC max ≤ 15 » impossible à atteindre (CCN 23 dans deux d'entre eux). Il faut donc soit restreindre ces deux lignes aux fichiers traités, soit traiter aussi ces fichiers.
+**Conséquence pour le contrat qualité (tranché).** Sur tout `server/`, laisser ces 3 fichiers en l'état rendrait la cible « CC max ≤ 15 » impossible à atteindre (CCN 23 dans deux d'entre eux). Les lignes « CC max ≤ 15 » et « NLOC max ≤ 60 » de `docs/contrat-qualite.md` (§2) portent donc sur les **5 points chauds**, et non sur tout `server/`.
 
 ## Conclusion
 
