@@ -149,3 +149,14 @@
 - **Vérifications faites :** type de chaque règle des facettes v0 lu avec l'API publique `api/rules/show` de SonarCloud : 3 règles de type BUG, `typescript:S9383` ×9, `typescript:S3923` ×1, `python:S7499` ×6 = 16 ; tout le Python de v0 est sous `server/` (`git ls-tree`) ; les 7 appels `http_requests` de v0 relus : 6 dans des fonctions `async def`, 1 dans une fonction synchrone (`notifications.py`) ; `conteneurs-smoke`, `scripts/deploy.sh` et le mode `EXTERNAL_APIS=mock` absents de `develop`.
 - **Modifié :** note sur l'origine des 16 bugs corrigée ; ligne « Bugs Sonar dans `server/` : 6 → 0 » ajoutée ; « analysabilité » retiré de la ligne `print()` / `logging` ; dates ajoutées aux valeurs « à mesurer » ; « (à créer) » ajouté aux outils qui n'existent pas encore.
 - **Leçon retenue :** une égalité de nombres (16 = 16) ne prouve pas une origine ; vérifier la définition de la métrique (ici, le type de la règle) avant de conclure.
+
+### 06-07/12/2026 — Image Docker naïve du backend v0 (taille de référence)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** écrire `infra/mesure-v0/Dockerfile.naif` (README v0 suivi à la lettre), construire l'image sur le code du tag `v0-baseline`, mesurer sa taille et son contenu, tester son démarrage, rédiger `docs/mesures/v0/conteneurs/image-naive.md` et `pip-freeze-image-naive.txt`, compléter la ligne du contrat.
+- **Conservé :** la recette en 6 lignes, après ma validation, chaque choix justifié par le README ou par une mesure v0 (Python 3.12) ; les tailles, relevées par `docker image ls`, `docker image inspect` et `du` dans le conteneur.
+- **Modifié :** la colonne de mesure précisée dans le contrat (CONTENT SIZE), et le seuil converti en valeur absolue (≤ 5,21 Go).
+- **Erreurs de l'IA rattrapées :**
+  1. **Mauvaise colonne de taille.** Après le premier `docker run`, `docker image ls` est passé de 8,69 Go à 23,5 Go pour la même image. La première lecture aurait mélangé taille compressée et taille décompressée. Vérifié avec le format tableau (colonnes DISK USAGE et CONTENT SIZE) : seule CONTENT SIZE est stable, c'est elle qui est retenue.
+  2. **Écart inexpliqué non accepté.** La taille mesurée dans le conteneur (≈ 13,7 Gio) ne correspondait pas à 8,69 Go. La recherche de l'écart a montré 3,8 Go de cache pip laissé dans l'image et la différence compressé / décompressé ; les deux sont documentés.
+  3. **Seuil arrondi vers le haut.** Le premier texte donnait « ≤ 5,22 Go » ; 8 694 291 696 × 0,6 ≈ 5,2166 Go, donc 5,22 Go n'atteindrait pas −40 %. Corrigé en ≤ 5,21 Go.
