@@ -140,4 +140,12 @@
 - **Modifié :** la ligne Sonar porte sur la note de fiabilité (C → A), une mesure qui échoue en v0, plutôt que sur « 0 bug BLOCKER/HIGH », dont la valeur v0 n'est pas encore connue.
 - **Erreurs rattrapées :**
   1. **Seuil déjà atteint par v0.** Le plan proposait « 0 appel sans timeout » avec la valeur v0 « 6/6 ». La vérification a donné 7 appels HTTP directs, tous avec `timeout=` : v0 respecte déjà le seuil, la ligne a été écartée.
-  2. **Bugs Sonar attribués au backend.** Le plan rangeait les 16 bugs Sonar dans la fiabilité de l'API. Les facettes montrent une règle frontend (`typescript:S6853`, libellés de formulaires) présente exactement 16 fois : l'origine est signalée comme à confirmer, et le responsable de la correction reste à désigner.
+- **Erreur de l'IA non rattrapée :** les 16 bugs Sonar ont été attribués à la règle frontend `typescript:S6853`, parce qu'elle apparaît exactement 16 fois dans les facettes. Le type de la règle n'a pas été vérifié : c'est un CODE_SMELL, qui n'entre pas dans le compteur `bugs`. Présenté à tort comme une « erreur rattrapée » dans la première version de cette entrée. Relevé par A en relecture de la PR #13, corrigé dans l'entrée suivante.
+
+### 06/12/2026 — Contrat qualité : suivi de la relecture de la PR #13
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** appliquer les retours de A sur la section Fiabilité de `docs/contrat-qualite.md`.
+- **Vérifications faites :** type de chaque règle des facettes v0 lu avec l'API publique `api/rules/show` de SonarCloud : 3 règles de type BUG, `typescript:S9383` ×9, `typescript:S3923` ×1, `python:S7499` ×6 = 16 ; tout le Python de v0 est sous `server/` (`git ls-tree`) ; les 7 appels `http_requests` de v0 relus : 6 dans des fonctions `async def`, 1 dans une fonction synchrone (`notifications.py`) ; `conteneurs-smoke`, `scripts/deploy.sh` et le mode `EXTERNAL_APIS=mock` absents de `develop`.
+- **Modifié :** note sur l'origine des 16 bugs corrigée ; ligne « Bugs Sonar dans `server/` : 6 → 0 » ajoutée ; « analysabilité » retiré de la ligne `print()` / `logging` ; dates ajoutées aux valeurs « à mesurer » ; « (à créer) » ajouté aux outils qui n'existent pas encore.
+- **Leçon retenue :** une égalité de nombres (16 = 16) ne prouve pas une origine ; vérifier la définition de la métrique (ici, le type de la règle) avant de conclure.
