@@ -1,0 +1,13 @@
+# Faux positifs Gitleaks déclarés (analyse de la CI du 06/12/2026).
+# Format : empreinte Gitleaks = commit:fichier:règle:ligne. Chaque entrée est justifiée.
+
+# docs/mesures/v0/interpretation/maintenabilite-backend.md (curl-auth-user) : commande curl avec variable d'environnement, aucune valeur de secret
+90dbe3f3f9f40f32ed2d40e36a8f5043eb9b1f42:docs/mesures/v0/interpretation/maintenabilite-backend.md:curl-auth-user:106
+# docs/mesures/v0/sonar/problemes-facettes.json (generic-api-key) : identifiant de problème Sonar, pas un secret
+01478f4a6b009460bb8ac183551c715f65dc2f29:docs/mesures/v0/sonar/problemes-facettes.json:generic-api-key:1
+# scripts/mesurer.sh (curl-auth-user) : commande curl avec variable d'environnement, aucune valeur de secret
+89232e1e2d473952aa66f41770ec5b146dd0d5fa:scripts/mesurer.sh:curl-auth-user:252
+# scripts/mesurer.sh (curl-auth-user) : commande curl avec variable d'environnement, aucune valeur de secret
+89232e1e2d473952aa66f41770ec5b146dd0d5fa:scripts/mesurer.sh:curl-auth-user:253
+# docs/mesures/v0/securite/pip-audit.json (jwt) : jeton d'exemple cité dans un avis de vulnérabilité
+01478f4a6b009460bb8ac183551c715f65dc2f29:docs/mesures/v0/securite/pip-audit.json:jwt:1

@@ -184,6 +184,26 @@ jobs:
             lizard-ts.txt
           retention-days: 7
 
+  secrets:
+    # DevSecOps : détection de secrets commités (Gitleaks, même version que la mesure v0).
+    # Rapporté mais NON bloquant pour l'instant (comme les autres contrôles avant S6) : passer exit-code à 1 pour bloquer.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Historique complet : un secret supprimé d'un commit récent reste dans l'historique.
+          fetch-depth: 0
+      - name: Analyse Gitleaks (historique complet)
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.24.2             detect --source /repo --redact --no-banner --exit-code 0             --report-format json --report-path /repo/gitleaks-rapport.json
+          nb=$(python3 -c "import json;print(len(json.load(open('gitleaks-rapport.json'))))")
+          echo "### Gitleaks : ${nb} secret(s) détecté(s) dans l'historique" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gitleaks-rapport
+          path: gitleaks-rapport.json
+          retention-days: 7
+
   sonar:
     # Analyse SonarQube Cloud (ISO 5055 : fiabilité, sécurité, maintenabilité) avec la couverture backend.
     # Paramètres dans sonar-project.properties. Quality Gate rapporté mais NON bloquant avant S6.
