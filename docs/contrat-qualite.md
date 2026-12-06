@@ -107,4 +107,36 @@ Notes :
 
 ## 4. Accessibilité, performance web et qualité à l'usage — A (Aymen Settey)
 
-*À compléter par A.*
+Pourquoi ces caractéristiques : le public visé (agriculteurs, oléiculteurs) n'est pas forcément à l'aise avec le numérique et utilise l'application sur le terrain (`docs/fiche-de-cadrage.md`). Une page lente ou un champ de formulaire mal étiqueté y coûte plus cher qu'ailleurs.
+
+Caractéristiques retenues :
+- **Capacité d'interaction** (ISO/IEC 25010:2023) : inclusivité, le nom que la version 2023 donne à l'ancienne accessibilité.
+- **Efficacité de performance** (ISO/IEC 25010:2023) : comportement temporel, utilisation des ressources.
+- **Qualité à l'usage** : efficacité, efficience et satisfaction, au sens de l'ISO 9241-11:2018. Dans la version 2023, ce modèle ne fait plus partie de l'ISO/IEC 25010 ; il est décrit dans une norme séparée, l'ISO/IEC 25019:2023.
+
+| Sous-caractéristique | Mesure | Outil / commande | v0 | Seuil v1 |
+|---|---|---|---|---|
+| Inclusivité | Score Lighthouse « accessibilité » (médiane de 3 passages), **chaque** page publique | Lighthouse 12.8.2 (`scripts/mesurer.sh … frontend`) | `/login` **95** · `/signup` 100 — `docs/mesures/v0/frontend/lighthouse-mediane.csv` | **100** sur chaque page |
+| Inclusivité | Violations axe-core | pa11y 9.1.1 (axe) | **1** (`color-contrast`, texte « Protected by OliveGuard Security », `/login`) — `frontend/axe-login.json` | **0** |
+| Inclusivité | Champs de formulaire sans étiquette associée (règle `typescript:S6853`), tout le frontend | SonarQube local 26.11 (`scripts/mesurer.sh … sonar`) | **16** (`Treatments.tsx` 11, `Signup.tsx` 3, `Login.tsx` 2) — `docs/mesures/v0/sonar/problemes-facettes.json` ; répartition par fichier : SonarQube Cloud, branche `develop`, 06/12/2026 | **0** |
+| Comportement temporel | Score Lighthouse « performance » (mobile, médiane de 3 passages), chaque page publique | Lighthouse 12.8.2 dans le conteneur d'analyse (`compose.analyse.yaml`, `ETAPES=frontend`) | médianes de **53 à 60** selon la mesure ; passages isolés de 46 à 69 (détail dans les notes) | **≥ 80** sur chaque page |
+| Utilisation des ressources | Taille du plus gros fichier JavaScript livré, compressé (gzip) | `scripts/mesurer.sh … frontend` (`frontend/bundle.csv`) | **429 339 octets** : toute l'application dans **un seul** fichier (1 615 000 octets non compressés) — `frontend/bundle.csv` | **≤ 215 000 octets** (moitié de v0) |
+| Satisfaction | Score SUS moyen (échelle française F-SUS, 10 items) | Questionnaire animé (`docs/usage/questionnaire.md`), ≥ 5 participants | à mesurer (clôture le 08/12) | **≥ 68** |
+| Efficacité, efficience | Taux de réussite et temps médian par tâche (T1 à T4) | Même questionnaire, section 2 (chronométrée par l'animateur) | à mesurer (clôture le 08/12) | fixé le 08/12 à partir de v0, **avant** toute mesure v1 |
+
+Pourquoi ces seuils :
+
+- **Accessibilité 100 sur chaque page, et non ≥ 90.** v0 obtient déjà 95 et 100 : un seuil à 90 serait respecté par v0 et ne prouverait rien (`docs/PLAN_EQUIPE.md`). On exige le score sur **chaque** page, car une moyenne cacherait le 95 de `/login`.
+- **0 violation axe.** axe-core est conçu pour ne signaler que des violations certaines (ici un contraste de texte insuffisant) : il n'y a pas de raison d'en tolérer.
+- **0 champ sans étiquette (`S6853`).** Un champ sans étiquette associée n'est pas annoncé par un lecteur d'écran. 11 des 16 sont dans `Treatments.tsx`, une page connectée que Lighthouse ne peut pas mesurer sans compte (voir les notes) : cette ligne complète donc les deux premières.
+- **Performance ≥ 80.** C'est le seuil du plan d'équipe. Il reste au-dessus du meilleur passage isolé de v0 (69), donc la variation d'un passage à l'autre ne suffit pas à le franchir : seule une vraie amélioration le peut. 90 (la zone verte de Lighthouse) a été écarté : avec un seul fichier JS de 429 Ko, l'écart à combler serait trop grand pour le temps du projet.
+- **Plus gros fichier JS ≤ 215 000 octets gzip.** En v0, la page de connexion télécharge toute l'application, carte (Leaflet) et graphiques (Recharts) compris. Charger les pages à la demande (découpage par route, `docs/PLAN_EQUIPE.md`) doit au moins diviser par deux le plus gros fichier. La mesure est déterministe : le même code donne le même nombre d'octets sur tout poste.
+- **SUS ≥ 68.** 68 est la moyenne de référence de l'échelle SUS (Sauro, 2011) : en dessous, l'utilisabilité perçue est inférieure à celle de la plupart des systèmes évalués. Si v0 dépasse déjà 68, le seuil devient v0 + 10 points, pour respecter la règle « v0 rate chaque seuil ».
+- **Tâches : seuil fixé après la mesure v0.** Le temps d'une tâche dépend du protocole (consigne, poste, participants) : un seuil choisi avant de connaître v0 serait arbitraire. Il est donc fixé le 08/12 et versionné par un commit, avant la mesure v1.
+
+Notes :
+
+- **Performance : même poste, même jour.** Le conteneur d'analyse fige les versions (Lighthouse 12.8.2, Chrome for Testing 158), mais pas la puissance du poste. Le 06/12, pour le même code v0, deux mesures dans le conteneur sur le poste de A donnent des médianes de **60 et 55** (`/login`) et **55 et 58** (`/signup`), avec des passages isolés de **46 à 69** (`docs/mesures/reproductibilite/perf-v0-poste-A-2026-12-06/`). Sur le poste de K, le conteneur donnait 63 puis 70 (`infra/analyse/README.md`, « Limites »), et la mesure archivée sous Windows 54 et 53. v0 et v1 sont donc mesurés **le même jour, sur le même poste, dans le conteneur**, et la comparaison porte sur la médiane de deux mesures de 3 passages. Les scores d'accessibilité, les violations axe et la taille du bundle, eux, sont identiques dans toutes ces mesures.
+- **Lignes écartées.** SEO (82) : le référencement n'est pas une caractéristique de qualité de l'ISO/IEC 25010, et les pages utiles sont derrière la connexion. Bonnes pratiques Lighthouse (96) : un agrégat hétérogène, déjà élevé en v0.
+- **Périmètre de Lighthouse et d'axe.** Ils ne mesurent que les pages publiques (`/login`, `/signup`). Les pages connectées le seront sur l'environnement de staging (S5), avec les mêmes seuils.
+- **Qualité à l'usage, petit échantillon.** Avec 5 participants, l'intervalle de confiance du SUS est large : la comparaison v0/v1 sera donnée avec cet intervalle, et lue comme une tendance, pas comme une preuve statistique. La mesure v0 est faite sur `v0-baseline`, la mesure v1 sur staging, avec le même formulaire (`docs/usage/creer-formulaire.gs`).
