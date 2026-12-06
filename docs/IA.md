@@ -1,3 +1,48 @@
+## A — Aymen Settey
+
+Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les commits et les push sont faits à la main par A ; aucune valeur de secret n'est transmise à l'IA.
+
+### 27/11–01/12/2026 — Audit DevOps, fiche de cadrage, mesures v0, DORA, émulateur
+
+- **Tâche :** rédaction de `audit-devops.md` et `fiche-de-cadrage.md` ; script `scripts/mesurer.sh` (outils à versions figées) et archive `docs/mesures/v0/` ; métriques DORA de l'ancien dépôt ; conteneur Firebase Emulator Suite.
+- **Conservé :** le protocole de mesure (tag `v0-baseline`, versions figées, valeurs archivées avec leur commande).
+- **Erreurs de l'IA rattrapées :**
+  1. **Lizard ignorait les `.tsx`** (`-l typescript` seul) : la complexité du frontend était sous-comptée. Ajout de `-l tsx`.
+  2. **Gitleaks a annoncé 0 fuite sur un dossier vide** : le chemin de l'ancien dépôt n'existait pas, et Docker a monté un dossier vide à la place. `mesurer.sh` vérifie maintenant ce chemin avant de lancer Gitleaks (l. 193).
+  3. **Clé Gemini « dans le bundle »**, déduite de la lecture de `vite.config.ts`. La mesure l'infirme (0 fichier JS) : constat corrigé (commit `20d83d3`).
+
+### 03–04/12/2026 — Pipeline CI et SonarQube Cloud
+
+- **Tâche :** squelette CI (build, tests, analyse, artefact), job `sonar` avec la couverture backend, `sonar-project.properties` ; scan Gitleaks de tout l'historique avant de rendre le dépôt public (0 secret réel, 4 faux positifs).
+- **Erreurs de l'IA rattrapées :**
+  1. **Action tierce référencée par une étiquette** (`sonarqube-scan-action@v6`, déplaçable et périmée) : Quality Gate rouge (sécurité C). Épinglée sur le SHA complet de v8.5.1 (commit `5a090cd`).
+  2. **YAML invalide** : un ` : ` dans un `run:` sur une ligne. Passé en bloc `run: |`.
+  3. **Propriété mal nommée** : `sourceEncoding` au lieu de `sonar.sourceEncoding`.
+
+### 04/12/2026 — Questionnaire de qualité à l'usage
+
+- **Tâche :** `docs/usage/questionnaire.md` (protocole animé, tâches T1–T4, échelle SUS) et `creer-formulaire.gs` (création du formulaire Google par script).
+- **Conservé :** les 10 items de la version française validée F-SUS, repris mot pour mot et vérifiés contre la source.
+- **Rejeté :** le remplissage automatique du formulaire par l'IA ; le script est lancé à la main.
+
+### 05–06/12/2026 — Relectures des PR #13 à #19
+
+- **Tâche :** brouillons des commentaires de relecture.
+- **Conservé :** seulement ce qui a été revérifié par une commande : `tsc` lancé sur `develop` et sur la branche (#15), type des règles Sonar lu avec `api/rules/show` (#13 : les 16 bugs ne viennent pas de `S6853`), lignes de `.gitleaksignore` relues dans l'historique (#16), chiffres recalculés depuis `lizard.csv` et `radon-cc.txt` (#14, #19).
+
+### 06/12/2026 — Réparation de `IA.md` et exclusions de couverture Sonar
+
+- **Tâche :** après deux résolutions de conflit, l'entrée de L était dupliquée dans la section de K, et une entrée de K coupée en deux : contenu remis en ordre, sans changer le texte (PR #25, #27). `scripts/` et `infra/` exclus de la couverture Sonar, mais toujours analysés.
+
+### 06/12/2026 — Contrat qualité, section 4
+
+- **Tâche :** rédaction de la section, et deux mesures de v0 dans le conteneur d'analyse (`docs/mesures/reproductibilite/`).
+- **Conservé :** les seuils du plan d'équipe (accessibilité 100, axe 0, performance ≥ 80, SUS ≥ 68).
+- **Erreurs de l'IA rattrapées :**
+  1. **Fichiers de `S6853`** repris de la note de L (`Settings.tsx`) : l'API SonarQube Cloud donne `Treatments.tsx` 11, `Signup.tsx` 3, `Login.tsx` 2.
+  2. **Justification non sourcée** (« téléphone et réseau mobile ») absente de la fiche de cadrage : retirée.
+  3. **« 53 à 60 selon le passage »** : ce sont des médianes ; les passages isolés vont de 46 à 69. Corrigé.
+
 ## K — Khouloud Hammadi
 
 ### 04/12/2026 — Interprétation v0 de la maintenabilité du backend
