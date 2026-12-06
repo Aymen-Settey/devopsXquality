@@ -151,7 +151,7 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - run: npm ci --no-audit --no-fund
-      - name: Vérification des types TypeScript (rapport, non bloquant en S2)
+      - name: Vérification des types TypeScript (bloquant)
         run: |
           set +e
           npx tsc --noEmit > tsc.txt 2>&1
@@ -159,7 +159,9 @@ jobs:
           nb=$(grep -c "error TS" tsc.txt)
           echo "### TypeScript : ${nb} erreur(s) de typage (tsc --noEmit, code ${code})" >> "$GITHUB_STEP_SUMMARY"
           cat tsc.txt
+          exit $code
       - name: Complexité Python et TypeScript (Radon, Lizard ; mêmes versions que les mesures v0)
+        if: always()
         run: |
           pip install radon==6.0.1 lizard==1.26.1
           radon cc server -s -a --total-average > radon-cc.txt
@@ -172,6 +174,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       # L'analyse Sonar a son propre job (« sonar ») : elle a besoin de la couverture produite par test-backend.
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
           name: analyse-statique
           path: |
