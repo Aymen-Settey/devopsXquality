@@ -52,6 +52,33 @@
 ### 06/12/2026 — Conteneur d'analyse, étape 2 : frontend et sécurité
 
 - **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** rédaction de la section Fiabilité de `docs/contrat-qualite.md` à partir de mon plan de travail, des mesures v0 (`docs/mesures/v0/sonar/`) et du code du tag `v0-baseline`.
+- **Conservé :** les sous-caractéristiques et les seuils du plan, après avoir vérifié chaque valeur v0 par une commande (`git grep` sur `v0-baseline`, lecture de `mesures.txt` et de `problemes-facettes.json`).
+- **Modifié :** la ligne Sonar porte sur la note de fiabilité (C → A), une mesure qui échoue en v0, plutôt que sur « 0 bug BLOCKER/HIGH », dont la valeur v0 n'est pas encore connue.
+- **Erreurs rattrapées :**
+  1. **Seuil déjà atteint par v0.** Le plan proposait « 0 appel sans timeout » avec la valeur v0 « 6/6 ». La vérification a donné 7 appels HTTP directs, tous avec `timeout=` : v0 respecte déjà le seuil, la ligne a été écartée.
+  2. **Bugs Sonar attribués au backend.** Le plan rangeait les 16 bugs Sonar dans la fiabilité de l'API. Les facettes montrent une règle frontend (`typescript:S6853`, libellés de formulaires) présente exactement 16 fois : l'origine est signalée comme à confirmer, et le responsable de la correction reste à désigner.
+
+### 06/12/2026 — Analyze : Pareto, points chauds, Ishikawa et plan d'action (maintenabilité backend)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :**
+  - script `scripts/pareto_backend.py` (bibliothèque standard), qui lit uniquement les rapports archivés de v0 ;
+  - `docs/analyse/pareto-backend.md` (Pareto par fichier et par type de défaut, points chauds) ;
+  - `docs/analyse/ishikawa-backend.md` (6M, 2 défauts) ;
+  - `docs/analyse/plan-action-backend.md` (5 lignes, cibles du contrat).
+- **Conservé :** les indicateurs que j'avais demandés : excès de CCN par fichier, types de défaut, rang Radon comme gravité, ligne des 80 %, graphiques Mermaid. Tous les chiffres du bloc généré viennent du script, et `--verifier` contrôle que le document correspond toujours aux rapports.
+- **Modifié par rapport à ma demande :**
+  - **Problèmes Sonar Python.** Ils figurent bien dans le Pareto (b), comme demandé. Mais l'API publique de SonarQube Cloud montre que les 17 problèmes (mêmes nombres que l'archive : 10, 6, 1) relèvent de la sécurité (`S2245`, `S8392`) et de la fiabilité (`S7499`), pas de la maintenabilité. Un Pareto (c), limité à la maintenabilité, a donc été ajouté, et ces problèmes sont renvoyés à M et à L.
+  - **Fréquence de modification.** L'ancien dépôt n'est plus disponible : la colonne « Modifications » a été retirée. Indicateur de remplacement : les itérations du PRD (§10), reliées aux fichiers par `git grep` sur `v0-baseline`. La v0.9 correspond à `routers/treatments.py` ; le calcul GPS `haversine_meters` (l. 347) se trouve dans `update_treatment_step`, la fonction de CC 53. La v1.0 correspond à `routers/uav.py`. Les points chauds restent désignés par la complexité mesurée, et le PRD les confirme qualitativement.
+- **Proposé par l'IA, à valider :**
+  - laisser en l'état `ml/tree_segmentation.py`, `services/flight_planner.py` et `anomaly.py` ;
+  - en conséquence, restreindre ou maintenir les lignes « CC max » et « NLOC max » du contrat, qui portent sur tout `server/`.
+- **Erreurs de l'IA rattrapées :**
+  1. **Rangs E mal comptés.** J'avais écrit « 3 des 4 rangs E » dans le texte, alors que le Pareto (a) n'en compte que 3 en tout. Corrigé après relecture contre le bloc généré.
+  2. **Deux citations sans source.** Dans l'Ishikawa, « Conventional Commits » était attribué à l'audit et « une PR par changement » à la Definition of Done. Ni l'un ni l'autre n'y figure : citations corrigées (`PLAN_EQUIPE.md`, l. 153).
+  3. **Graphique ambigu.** Deux barres s'appelaient « operations.py » : les étiquettes utilisent maintenant le chemin court (`routers/…`, `services/…`).
+  4. **Erreur d'encodage.** Le script échouait sous la console Windows (cp1252) : sortie forcée en UTF-8.
 - **Tâche :** ajouter au conteneur d'analyse les étapes `frontend` et `securite` de `scripts/mesurer.sh`, sans modifier ce script : Node 22.12.0, npm 10.8.3, Chrome for Testing figé, Lighthouse 12.8.2 et pa11y 9.1.1 préchargés, client Docker et socket pour Trivy, dossier partagé (B5) avec contrôle préalable, `APP_PYTHON` en liste figée (B4), contrôles anti-silence.
 - **Conservé :** le plan validé. Seuls mes fichiers ont été modifiés : `infra/analyse/Dockerfile`, `analyser.sh`, `README.md`, `compose.analyse.yaml`, et deux nouveaux fichiers, `lanceur-chrome` et `python-liste-figee`.
 - **Modifié par rapport au plan :**
