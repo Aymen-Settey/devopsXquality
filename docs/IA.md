@@ -49,6 +49,15 @@
 - **Vérifications :** reconstruction de l'image (409 Mo, `docker image ls`), puis 9 rapports backend sur 9 IDENTIQUE à v0, deux fois de suite dans le même dossier ; refus d'écrire dans `docs/mesures/v0` toujours actif.
 - **Erreur de l'IA rattrapée :** le passage en non-root a cassé la première relance : `Permission denied` sur `contexte.md`, car le dossier `docs/mesures/conteneur/v0-baseline` avait été créé par l'ancienne image en root. Corrigé : `analyser.sh` vérifie maintenant que le dossier de sortie est modifiable et donne un message clair ; le dossier généré a été supprimé et recréé.
 
+### 06/12/2026 — Contrat qualité : section « Maintenabilité backend »
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** rédiger ma section du contrat qualité (`docs/contrat-qualite.md`, §2) dans le format de la section Fiabilité de L (PR #13) : 5 lignes avec la sous-caractéristique ISO 25010, la mesure, l'outil, la valeur v0 et son fichier source, le seuil v1 et sa justification.
+- **Conservé :** les lignes et seuils que j'avais demandés : CC max 53 → ≤ 15, fonctions de CCN > 15 dans les points chauds → 0, couverture des points chauds 0 % → ≥ 60 %, MI de `treatments.py` C → ≥ B. Toutes les valeurs v0 ont été revérifiées dans les rapports archivés. Le nombre de 9 fonctions de CCN > 15 dans les points chauds et la longueur maximale de 135 NLOC ont été recalculés depuis `lizard.csv`.
+- **Proposé par l'IA, à valider en équipe :** le seuil NLOC ≤ 60. v0 vaut 135 et compte 17 fonctions au-dessus de 60 (`lizard.csv`).
+- **Modifié par rapport à ma demande :** la ligne « duplication ≤ 3 % » a été déplacée dans les lignes écartées, car v0 vaut déjà 0,9 % (`sonar/mesures.txt`) et respecte donc le seuil. Le v0 de la couverture est justifié par un constat vérifiable, en plus du 0,0 % de Sonar : aucun test v0 n'importe les modules points chauds (`git grep`).
+- **Point d'attention :** le contrat n'existe pas encore sur `develop`. Ma branche part donc de celle de L (`docs/contrat-qualite-fiabilite`, PR #13), et ma PR est à fusionner après la sienne.
+
 ### 05/12/2026 — Contrat qualité : section Fiabilité
 
 - **Outil :** Claude Code (modèle Claude), dans VS Code.
