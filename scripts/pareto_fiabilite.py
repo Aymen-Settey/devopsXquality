@@ -10,6 +10,9 @@ Le type BUG de chaque règle n'est pas enregistré dans problemes-facettes.json 
 (voir la note « Origine des 16 bugs Sonar » de docs/contrat-qualite.md). Le script s'arrête si la
 somme de ces règles ne redonne pas le compteur « bugs » de mesures.txt.
 
+Le calcul des pourcentages cumulés, la ligne des 80 % et les graphiques réutilisent les fonctions
+`cumuler`, `graphique` et `pct` de scripts/pareto_backend.py (Pareto de K), pour un rendu identique.
+
 Produit deux Pareto en Markdown (tableaux + graphiques Mermaid xychart-beta) :
   (a) bugs Sonar de fiabilité, par règle ;
   (b) erreurs renvoyées brutes au client (`detail=str(e)`), par fichier du backend.
@@ -28,6 +31,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+# Fonctions communes reprises du Pareto de K, sans les recopier. `python -I` n'ajoute pas le
+# dossier du script au chemin d'import : on l'ajoute explicitement (chemin fixe du dépôt).
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pareto_backend import cumuler, graphique, pct  # noqa: E402
+
 RACINE = Path(__file__).resolve().parents[1]
 V0 = RACINE / "docs" / "mesures" / "v0"
 SONAR_FACETTES = V0 / "sonar" / "problemes-facettes.json"
@@ -43,13 +51,8 @@ REGLES_BUG = {
     "python:S7499": ("backend", "Appel HTTP synchrone dans une fonction async"),
 }
 
-SEUIL_PARETO = 80.0
 DEBUT = "<!-- DÉBUT du bloc généré par scripts/pareto_fiabilite.py : ne pas modifier à la main -->"
 FIN = "<!-- FIN du bloc généré -->"
-
-
-def pct(x):
-    return f"{x:.1f}".replace(".", ",")
 
 
 def lire_regles_sonar():
@@ -85,40 +88,6 @@ def compter_erreurs_brutes():
     if not comptes:
         raise SystemExit(f"aucune occurrence de {MOTIF_ERREUR_BRUTE} dans {TAG}")
     return comptes
-
-
-def cumuler(lignes, cle):
-    """Ajoute à chaque ligne sa part, son pourcentage cumulé et la marque du seuil de 80 %."""
-    total = sum(l[cle] for l in lignes)
-    cumul, marque_posee = 0, False
-    for l in lignes:
-        avant = 100 * cumul / total
-        cumul += l[cle]
-        l["part"] = 100 * l[cle] / total
-        l["cumul"] = 100 * cumul / total
-        # Les 80 % : les lignes nécessaires pour atteindre 80 % du total (« vital few »)
-        l["dans_80"] = avant < SEUIL_PARETO
-        if l["cumul"] >= SEUIL_PARETO and not marque_posee:
-            l["marque"], marque_posee = " ← 80 %", True
-        else:
-            l["marque"] = ""
-    return total
-
-
-def graphique(titre, etiquettes, parts, cumuls):
-    def nombres(valeurs):
-        return ", ".join(f"{v:.1f}" for v in valeurs)
-    return "\n".join([
-        "```mermaid",
-        "xychart-beta",
-        f'    title "{titre}"',
-        "    x-axis [" + ", ".join(f'"{e}"' for e in etiquettes) + "]",
-        '    y-axis "% du total" 0 --> 100',
-        f"    bar [{nombres(parts)}]",
-        f"    line [{nombres(cumuls)}]",
-        f"    line [{nombres([SEUIL_PARETO] * len(etiquettes))}]",
-        "```",
-    ])
 
 
 def pareto_bugs(regles, bugs):
@@ -206,13 +175,13 @@ def bloc_genere():
     return "\n".join(lignes) + "\n"
 
 
-def bloc_du_document():
-    texte = DOCUMENT.read_text(encoding="utf-8")
+def remplacer_bloc(texte, bloc):
+    """Texte du document où le bloc entre les marqueurs est remplacé par `bloc`."""
     if texte.count(DEBUT) != 1 or texte.count(FIN) != 1:
         raise SystemExit(f"marqueurs du bloc généré absents ou en double dans {DOCUMENT}")
-    debut = texte.index(DEBUT)
-    fin = texte.index(FIN) + len(FIN) + 1
-    return texte, debut, fin
+    avant, reste = texte.split(DEBUT)
+    _, apres = reste.split(FIN, 1)
+    return avant + bloc.rstrip("\n") + apres
 
 
 def main():
@@ -221,18 +190,19 @@ def main():
     bloc = bloc_genere()
     if mode == "":
         sys.stdout.write(bloc)
-    elif mode == "--ecrire":
-        texte, debut, fin = bloc_du_document()
-        DOCUMENT.write_text(texte[:debut] + bloc + texte[fin:], encoding="utf-8", newline="\n")
-        print(f"Bloc généré mis à jour dans {DOCUMENT.relative_to(RACINE)}")
-    elif mode == "--verifier":
-        texte, debut, fin = bloc_du_document()
-        if texte[debut:fin] != bloc:
-            print("DIFFÉRENT : le bloc du document ne correspond plus aux sources (relancer avec --ecrire).")
-            sys.exit(1)
-        print("IDENTIQUE : le bloc du document correspond aux sources.")
-    else:
+        return
+    if mode not in ("--ecrire", "--verifier"):
         sys.exit(__doc__)
+    texte = DOCUMENT.read_text(encoding="utf-8")
+    attendu = remplacer_bloc(texte, bloc)
+    if mode == "--ecrire":
+        DOCUMENT.write_text(attendu, encoding="utf-8", newline="\n")
+        print(f"Bloc généré mis à jour dans {DOCUMENT.relative_to(RACINE)}")
+    elif attendu != texte:
+        print("DIFFÉRENT : le bloc du document ne correspond plus aux sources (relancer avec --ecrire).")
+        sys.exit(1)
+    else:
+        print("IDENTIQUE : le bloc du document correspond aux sources.")
 
 
 if __name__ == "__main__":
