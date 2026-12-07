@@ -194,3 +194,13 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
 - **Vérifications faites :** type de chaque règle des facettes v0 lu avec l'API publique `api/rules/show` de SonarCloud : 3 règles de type BUG, `typescript:S9383` ×9, `typescript:S3923` ×1, `python:S7499` ×6 = 16 ; tout le Python de v0 est sous `server/` (`git ls-tree`) ; les 7 appels `http_requests` de v0 relus : 6 dans des fonctions `async def`, 1 dans une fonction synchrone (`notifications.py`) ; `conteneurs-smoke`, `scripts/deploy.sh` et le mode `EXTERNAL_APIS=mock` absents de `develop`.
 - **Modifié :** note sur l'origine des 16 bugs corrigée ; ligne « Bugs Sonar dans `server/` : 6 → 0 » ajoutée ; « analysabilité » retiré de la ligne `print()` / `logging` ; dates ajoutées aux valeurs « à mesurer » ; « (à créer) » ajouté aux outils qui n'existent pas encore.
 - **Leçon retenue :** une égalité de nombres (16 = 16) ne prouve pas une origine ; vérifier la définition de la métrique (ici, le type de la règle) avant de conclure.
+
+### 07/12/2026 — Interprétation v0 de la Fiabilité
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** rédaction de `docs/mesures/v0/interpretation/fiabilite.md` à partir des mesures archivées (Sonar, chronométrage, image naïve, tolérance aux pannes, DORA de A) et de comptages `git grep` sur `v0-baseline`, sur le modèle de `maintenabilite-backend.md` (K).
+- **Conservé :** la structure (synthèse, familles de métriques, détail par métrique, points chauds, liens, limites) et les chiffres, chacun revérifié par une commande avant rédaction (`print()` par fichier, `detail=str(e)`, levées d'erreur 500, routes, services appelés par router).
+- **Modifié :** les comptages « hors famille » (`print()`, erreurs brutes) présentés comme métriques de produit directes plutôt que rangés de force dans une des trois familles ; `seed.py` exclu du total « code servi ».
+- **Erreurs de l'IA rattrapées :**
+  1. **Services appelés par `weather.py`.** Le premier tableau des points chauds indiquait « OpenWeather » seul ; la vérification par fichier a montré que la route appelle aussi Firebase. Corrigé.
+  2. **Sous-total faux.** La ligne « autres fichiers » annonçait 12 `print()` ; le comptage donne 11. Corrigé, et les totaux du tableau recalculés par script (59, 47, 6).
