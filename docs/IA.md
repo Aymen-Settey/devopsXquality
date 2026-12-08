@@ -194,3 +194,14 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
 - **Vérifications faites :** type de chaque règle des facettes v0 lu avec l'API publique `api/rules/show` de SonarCloud : 3 règles de type BUG, `typescript:S9383` ×9, `typescript:S3923` ×1, `python:S7499` ×6 = 16 ; tout le Python de v0 est sous `server/` (`git ls-tree`) ; les 7 appels `http_requests` de v0 relus : 6 dans des fonctions `async def`, 1 dans une fonction synchrone (`notifications.py`) ; `conteneurs-smoke`, `scripts/deploy.sh` et le mode `EXTERNAL_APIS=mock` absents de `develop`.
 - **Modifié :** note sur l'origine des 16 bugs corrigée ; ligne « Bugs Sonar dans `server/` : 6 → 0 » ajoutée ; « analysabilité » retiré de la ligne `print()` / `logging` ; dates ajoutées aux valeurs « à mesurer » ; « (à créer) » ajouté aux outils qui n'existent pas encore.
 - **Leçon retenue :** une égalité de nombres (16 = 16) ne prouve pas une origine ; vérifier la définition de la métrique (ici, le type de la règle) avant de conclure.
+
+### 07/12/2026 — Tolérance aux pannes des services externes, v0
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** protocole de coupure des 5 services, script `infra/mesure-v0/tolerance-pannes.sh`, données de test `tolerance-pannes-donnees.py`, exécution sur l'image naïve v0, rédaction de `docs/mesures/v0/fiabilite/tolerance-pannes.md`, mise à jour du contrat.
+- **Conservé :** le protocole (hôtes coupés, routes, critère), validé avant la mesure ; les résultats, relus dans les réponses et les journaux de chaque cas ; le nettoyage des données de test (Firestore et Cloudinary), vérifié.
+- **Rejeté :** l'idée de préparer un utilisateur et un jeton Firebase : la lecture de `auth.py` et `config.py` a montré que l'authentification est désactivée par défaut en v0.
+- **Erreurs de l'IA rattrapées :**
+  1. **Masquage des secrets tronqué.** La première version de la fonction de masquage coupait tout texte à 300 caractères, y compris les journaux complets. Corrigée avant la première exécution ; masquage testé sur une vraie clé sans l'afficher, puis 0 valeur du `.env` dans le fichier archivé.
+  2. **Absence de réponse mal enregistrée.** Sur la coupure de Firebase, `curl` n'a rien reçu en 90 s et n'a pas créé le fichier de réponse : le script a signalé une erreur. Corrigé (fichier créé avant l'appel), et le cas relancé avec un délai de 300 s pour mesurer la durée réelle (500 après 290 s) plutôt que d'interpréter le silence.
+  3. **Référence non vérifiée pour Gemini.** Les réponses 200 avec et sans coupure semblaient identiques ; les journaux ont montré que la référence était elle-même en mode secours (`gemini-2.0-flash` retiré, 404). Le verdict a été confirmé par le journal de la coupure (`Connection refused`, puis plan local), et la limite est écrite dans le document.
