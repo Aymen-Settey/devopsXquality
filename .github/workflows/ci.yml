@@ -227,7 +227,7 @@ jobs:
         if: env.SONAR_TOKEN != ''
         # Action tierce épinglée sur un SHA de commit complet (règle Sonar githubactions : une étiquette
         # comme @v8 peut être déplacée par son auteur). Le commentaire de version permet à Dependabot de la mettre à jour.
-        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
       - name: Lien vers le tableau de bord
         if: env.SONAR_TOKEN != ''
         run: |
