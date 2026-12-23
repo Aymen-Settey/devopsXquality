@@ -265,11 +265,13 @@ jobs:
           curl -fsS http://localhost:8000/health | tee /dev/stderr | grep -q '"status":"ok"'
           curl -fsS -o /dev/null http://localhost:3000
           test "$(docker inspect -f '{{.State.ExitCode}}' "$(docker compose ps -a -q seed)")" = "0"
-          jeton=$(curl -fsS -X POST "http://localhost:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-api-key" \
+          # Réponses enregistrées dans des fichiers puis lues avec jq (aucune réponse n'est exécutée).
+          curl -fsS -o connexion.json -X POST "http://localhost:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-api-key" \
             -H "Content-Type: application/json" \
-            -d '{"email":"aymen@gmail.tn","password":"oliveguard-demo","returnSecureToken":true}')
-          uid=$(echo "$jeton" | python3 -c "import json,sys; print(json.load(sys.stdin)['localId'])")
-          alertes=$(curl -fsS "http://localhost:8000/alerts?userId=$uid" | python3 -c "import json,sys; print(len(json.load(sys.stdin)['alerts']))")
+            -d '{"email":"aymen@gmail.tn","password":"oliveguard-demo","returnSecureToken":true}'
+          uid=$(jq -r '.localId' connexion.json)
+          curl -fsS -o alertes.json "http://localhost:8000/alerts?userId=$uid"
+          alertes=$(jq '.alerts | length' alertes.json)
           test "$alertes" -gt 0
           {
             echo "### Démarrage vérifié (compose.yaml)"
