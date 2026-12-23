@@ -239,3 +239,10 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
 - **Décision (L) :** cible atteinte sans multi-stage ; le Dockerfile reste mono-stage, et la décision est écrite dans la mesure.
 - **Erreur rattrapée :** `docker image inspect --format '{{.Size}}'`, prévu par le protocole v0, donne ici 6,44 Go, soit DISK USAGE et non CONTENT SIZE. La valeur exacte de CONTENT SIZE a été lue dans l'API du moteur Docker (`GET /images/json?manifests=1`, champ `Size.Content`), et cet écart est noté dans le protocole.
 - **Limite :** mesure intermédiaire, à refaire sur `v1-final` ; la durée du `pip install` (641 s contre 3 617 s) dépend du réseau et n'est pas une mesure du contrat.
+
+### 23/12/2026 — Job CI `conteneurs-smoke` (démarrage vérifié)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** ligne « Démarrage jamais vérifié » du plan d'action Fiabilité : job `conteneurs-smoke` ajouté à `.github/workflows/ci.yml` (fichier de A ; seul ce job est ajouté, les autres ne changent pas). Il construit les images de `compose.yaml`, lance `docker compose up --wait`, vérifie `/health`, le frontend, la fin du seed (code 0) et une lecture de l'API avec le compte de démonstration, publie la durée de démarrage dans le résumé, affiche les journaux en cas d'échec et arrête la pile.
+- **Vérifications faites :** les commandes de l'étape « Vérifications » ont été exécutées sur la pile locale (`/health`, frontend, seed, 7 alertes lues) ; l'exécution du job lui-même est vérifiée par la CI de la PR.
+- **Limite :** le job fait échouer le pipeline, mais il ne bloque la fusion que s'il est ajouté aux contrôles requis de la protection de `develop`, réglage que seul A peut faire.
