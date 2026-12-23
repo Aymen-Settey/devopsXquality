@@ -1,0 +1,102 @@
+# OliveGuard en local, sans identifiants cloud : frontend + API + base Firebase locale.
+#
+#   docker compose up --build        puis ouvrir http://localhost:3000
+#
+# La base est la Firebase Emulator Suite (Firestore + Auth), comme dans compose.emulator.yaml.
+# Aucun secret n'est nécessaire : l'API reçoit une clé de compte de service jetable, générée
+# au démarrage du conteneur (server/docker-entrypoint.sh), qui n'est valable que pour l'émulateur.
+# Cloudinary, Sentinel Hub, OpenWeather et Gemini restent des services cloud : sans clé dans
+# server/.env, les fonctions qui les appellent échouent (mesure v0 de tolérance aux pannes).
+#
+# Les ports sont publiés sur le poste parce que le navigateur appelle directement l'API
+# (http://localhost:8000, écrit en dur dans le frontend) et les émulateurs (9099, 8080).
+
+name: oliveguard
+
+x-projet: &projet
+  # Identifiant de projet commun aux trois services. Le préfixe « demo- » indique à Firebase
+  # un projet de démonstration : l'émulateur refuse alors tout accès au cloud.
+  FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-demo-oliveguard}
+
+services:
+  firebase-emulator:
+    build: ./infra/firebase-emulator
+    environment:
+      <<: *projet
+    ports:
+      - "4000:4000"   # Emulator UI
+      - "4400:4400"   # hub
+      - "4500:4500"   # logs
+      - "8080:8080"   # Firestore
+      - "9099:9099"   # Auth
+    volumes:
+      - emulator-data:/data
+      - ./firestore.rules:/app/firestore.rules:ro
+    # SIGINT laisse le temps à l'émulateur d'exporter les données dans le volume
+    stop_signal: SIGINT
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8080').then(()=>process.exit(0)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  backend:
+    build: ./server
+    # Clés facultatives des services cloud (Cloudinary, Sentinel Hub, OpenWeather, Gemini).
+    env_file:
+      - path: ./server/.env
+        required: false
+    environment:
+      <<: *projet
+      # firebase-admin se connecte aux émulateurs dès que ces deux variables existent.
+      FIRESTORE_EMULATOR_HOST: firebase-emulator:8080
+      FIREBASE_AUTH_EMULATOR_HOST: firebase-emulator:9099
+      # Vide : la clé jetable est générée au démarrage (prioritaire sur server/.env).
+      FIREBASE_SERVICE_ACCOUNT_PATH: ""
+    ports:
+      - "8000:8000"
+    volumes:
+      - uav-uploads:/app/uploads
+    depends_on:
+      firebase-emulator:
+        condition: service_healthy
+    # Pas encore d'endpoint /health en v0 : on vérifie que FastAPI répond (page /docs).
+    # À remplacer par GET /health quand il existera.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/docs', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      # Le chargement de TensorFlow et du modèle prend du temps au premier démarrage.
+      start_period: 120s
+
+  frontend:
+    build:
+      context: .
+      dockerfile: infra/frontend/Dockerfile
+    environment:
+      # Configuration web Firebase de démonstration : aucune valeur réelle n'est nécessaire avec
+      # l'émulateur, mais le SDK refuse une clé d'API vide.
+      VITE_FIREBASE_API_KEY: demo-api-key
+      VITE_FIREBASE_AUTH_DOMAIN: ${FIREBASE_PROJECT_ID:-demo-oliveguard}.firebaseapp.com
+      VITE_FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-demo-oliveguard}
+      VITE_FIREBASE_STORAGE_BUCKET: ${FIREBASE_PROJECT_ID:-demo-oliveguard}.appspot.com
+      VITE_FIREBASE_MESSAGING_SENDER_ID: "0"
+      VITE_FIREBASE_APP_ID: demo-app-id
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 15s
+
+volumes:
+  emulator-data:
+  uav-uploads:
