@@ -25,7 +25,13 @@ cd devopsXquality
 docker compose up --build
 ```
 
-Puis ouvrir **http://localhost:3000**.
+Puis ouvrir **http://localhost:3000** et se connecter avec le **compte de démonstration** :
+
+| E-mail | Mot de passe |
+|---|---|
+| `aymen@gmail.tn` | `oliveguard-demo` |
+
+Ce compte n'existe que dans l'émulateur local. Il est déjà rempli : 3 parcelles, 15 analyses, 30 jours d'indices de végétation par parcelle, 7 alertes, 3 plans de traitement, 8 journaux de traitement et 2 inspections drone. Les données viennent de `server/seed.py` (script de v0, inchangé), lancé par le service `seed` au premier démarrage. Aux démarrages suivants, il ne les duplique pas. On peut aussi créer son propre compte depuis la page d'inscription : il sera vide.
 
 Le premier build est long, car il télécharge TensorFlow et PyTorch. Les lancements suivants réutilisent les images. Compose démarre les services dans l'ordre et attend que chacun soit prêt (`healthy`) avant le suivant : émulateur Firebase, puis API, puis frontend.
 
@@ -36,6 +42,7 @@ Le premier build est long, car il télécharge TensorFlow et PyTorch. Les lancem
 | `frontend` | http://localhost:3000 | Application web (Vite, mode `emulator`) |
 | `backend` | http://localhost:8000/docs | API FastAPI et documentation interactive |
 | `firebase-emulator` | http://localhost:4000 | Interface de l'émulateur : comptes (Authentication) et données (Firestore) |
+| `seed` | — | Tâche ponctuelle : crée le compte de démonstration et ses données, puis s'arrête (`Exited (0)` dans `docker compose ps -a`) |
 
 **Vérifier qu'on est bien sur l'émulateur :** le bandeau « Running in emulator mode » s'affiche en bas de l'application, et les comptes créés apparaissent dans l'onglet Authentication de http://localhost:4000.
 
@@ -45,7 +52,7 @@ Le premier build est long, car il télécharge TensorFlow et PyTorch. Les lancem
 docker compose ps                 # état des services (healthy / starting / unhealthy)
 docker compose logs -f backend    # journaux de l'API
 docker compose down               # arrêt ; les comptes et les données restent dans le volume
-docker compose down -v            # arrêt et suppression des données de l'émulateur
+docker compose down -v            # arrêt et suppression des données ; le seed les recrée au prochain up
 ```
 
 ## En cas d'échec du build

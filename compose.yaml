@@ -44,6 +44,8 @@ services:
 
   backend:
     build: ./server
+    # Nom fixe : l'image est réutilisée par le service seed.
+    image: oliveguard-backend:local
     # Clés facultatives des services cloud (Cloudinary, Sentinel Hub, OpenWeather, Gemini).
     env_file:
       - path: ./server/.env
@@ -72,6 +74,25 @@ services:
       # Le chargement de TensorFlow et du modèle prend du temps au premier démarrage.
       start_period: 120s
 
+  # Données de démonstration (parcelles, analyses, alertes, plans de traitement…) pour le compte
+  # aymen@gmail.tn / oliveguard-demo. Tâche ponctuelle : elle s'arrête une fois les données écrites,
+  # et ne les duplique pas aux démarrages suivants (infra/seed/seed-demo.py).
+  seed:
+    image: oliveguard-backend:local
+    pull_policy: never
+    environment:
+      <<: *projet
+      FIRESTORE_EMULATOR_HOST: firebase-emulator:8080
+      FIREBASE_AUTH_EMULATOR_HOST: firebase-emulator:9099
+      FIREBASE_SERVICE_ACCOUNT_PATH: ""
+    volumes:
+      - ./infra/seed:/seed:ro
+    command: ["python", "/seed/seed-demo.py"]
+    depends_on:
+      firebase-emulator:
+        condition: service_healthy
+    restart: "no"
+
   frontend:
     build:
       context: .
@@ -90,6 +111,8 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+      seed:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3000').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 5s
