@@ -40,7 +40,7 @@ Le premier build est long, car il télécharge TensorFlow et PyTorch. Les lancem
 | Service | Adresse | Rôle |
 |---|---|---|
 | `frontend` | http://localhost:3000 | Application web (Vite, mode `emulator`) |
-| `backend` | http://localhost:8000/docs | API FastAPI et documentation interactive |
+| `backend` | http://localhost:8000/docs | API FastAPI et documentation interactive ; état de santé : http://localhost:8000/health |
 | `firebase-emulator` | http://localhost:4000 | Interface de l'émulateur : comptes (Authentication) et données (Firestore) |
 | `seed` | — | Tâche ponctuelle : crée le compte de démonstration et ses données, puis s'arrête (`Exited (0)` dans `docker compose ps -a`) |
 
@@ -50,6 +50,7 @@ Le premier build est long, car il télécharge TensorFlow et PyTorch. Les lancem
 
 ```bash
 docker compose ps                 # état des services (healthy / starting / unhealthy)
+curl http://localhost:8000/health # 200 {"status": "ok"} ; 503 si l'API ne joint pas Firestore
 docker compose logs -f backend    # journaux de l'API
 docker compose down               # arrêt ; les comptes et les données restent dans le volume
 docker compose down -v            # arrêt et suppression des données ; le seed les recrée au prochain up
@@ -62,5 +63,4 @@ docker compose down -v            # arrêt et suppression des données ; le seed
 ## Limites connues
 
 - **Services cloud.** Cloudinary (images analysées), Sentinel Hub (satellite), OpenWeather (météo) et Gemini (recommandations) restent des services cloud. Sans leurs clés, les fonctions qui les appellent échouent. Seul Gemini a une réponse de secours (mesure v0 de tolérance aux pannes : 1/5). Pour les activer, copier `server/.env.example` en `server/.env` et remplir les clés : Compose le lit s'il existe.
-- **Aucun endpoint `/health` en v0.** Le contrôle de santé de l'API vérifie pour l'instant que FastAPI répond (`/docs`). Il sera remplacé par `GET /health` (plan d'action Fiabilité).
 - **Clé jetable.** `server/config.py` exige une clé de compte de service, même avec l'émulateur. Le conteneur de l'API en génère une au démarrage (`server/docker-entrypoint.sh`) : une paire RSA aléatoire, sans lien avec un projet Firebase réel, dans `/tmp` du conteneur. Elle n'est jamais dans l'image ni dans Git.

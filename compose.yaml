@@ -64,10 +64,9 @@ services:
     depends_on:
       firebase-emulator:
         condition: service_healthy
-    # Pas encore d'endpoint /health en v0 : on vérifie que FastAPI répond (page /docs).
-    # À remplacer par GET /health quand il existera.
+    # GET /health : 200 si l'API répond et joint Firestore, 503 sinon (server/routers/health.py).
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/docs', timeout=3)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
       interval: 10s
       timeout: 5s
       retries: 30
