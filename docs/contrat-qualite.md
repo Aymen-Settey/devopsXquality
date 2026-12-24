@@ -24,7 +24,7 @@ Sous-caractéristiques de la Fiabilité dans ISO/IEC 25010:2023 : absence de dé
 | Récupérabilité | Temps de retour à l'état sain après un déploiement en échec | `scripts/deploy.sh` (à créer, rollback), chronométré | aucun mécanisme de retour arrière | **≤ 2 min** |
 | Récupérabilité | Appels `print()` dans le code serveur ; modules utilisant `logging` | `git grep -c "print(" v0-baseline -- 'server/*.py'` ; `git grep -l "import logging" v0-baseline -- 'server/*.py'` | **75** `print()` ; **0** module `logging` | **0** `print()` ; journalisation par `logging` (fichiers partagés avec K) |
 | *Indicateur DevOps hors ISO* | Étapes manuelles et durée pour démarrer l'application | protocole de `docs/mesures/v0/conteneurs/demarrage-manuel.md` | **16 étapes** ; **1 h 29 min** (52 min de temps actif) | **≤ 3 étapes** (clone, `.env`, `docker compose up`) |
-| *Indicateur DevOps hors ISO* | Taille de l'image Docker du backend | `docker image ls` | à mesurer **avant le 09/12** (image naïve mono-stage, `infra/mesure-v0/Dockerfile.naif`, à créer) | **↓ ≥ 40 %** par rapport à l'image naïve |
+| *Indicateur DevOps hors ISO* | Taille de l'image Docker du backend | `docker image ls`, colonne **CONTENT SIZE** (Docker 29, stockage containerd) | **8,69 Go** : image naïve mono-stage (`infra/mesure-v0/Dockerfile.naif`) — `docs/mesures/v0/conteneurs/image-naive.md` | **↓ ≥ 40 %** par rapport à l'image naïve, soit **≤ 5,21 Go** |
 
 Notes :
 
@@ -32,7 +32,8 @@ Notes :
 - **Origine des 16 bugs Sonar.** Ils viennent des règles de type BUG (type lu avec `api/rules/show` de SonarCloud, car `problemes-facettes.json` ne l'enregistre pas) : `typescript:S9383` ×9 (promesses non gérées) et `typescript:S3923` ×1 (branches identiques), soit 10 bugs frontend, corrigés par M ; `python:S7499` ×6, backend, corrigés par L (ligne ci-dessus). La version précédente de cette note attribuait les 16 bugs à `typescript:S6853`, une règle de type CODE_SMELL qui n'entre pas dans le compteur `bugs` : c'était une erreur, signalée par A en relecture de la PR #13.
 - **Le 7ᵉ appel HTTP n'est pas un bug Sonar.** `services/notifications.py` l. 65 est dans une fonction synchrone (`def`), où un appel bloquant ne gêne pas la boucle `async`.
 - **« Récupérabilité » et non « analysabilité » pour `print()` / `logging`.** L'analysabilité est une sous-caractéristique de la Maintenabilité (section de K). Ici, les journaux servent à diagnostiquer une panne et à remettre le service en état. La section de K ne mesure ni `print()` ni `logging` : pas de double comptage.
-- **Valeurs « à mesurer ».** La taille de l'image naïve et la tolérance aux pannes de v0 (coupure réseau de chacun des 5 services) seront mesurées avant la mi-parcours du 09/12.
+- **Valeurs « à mesurer ».** La tolérance aux pannes de v0 (coupure réseau de chacun des 5 services) sera mesurée avant la mi-parcours du 09/12. La taille de l'image naïve est mesurée (07/12/2026) : 8,69 Go.
+- **Taille d'image : colonne CONTENT SIZE.** Avec Docker 29, `docker image ls` affiche aussi DISK USAGE, qui change selon que l'image a déjà été lancée (8,69 Go après le build, 23,5 Go après un premier `docker run`). Seule CONTENT SIZE (couches compressées) est stable ; v1 sera mesurée avec la même colonne.
 
 ## 2. Maintenabilité backend — K (Khouloud Hammadi)
 
