@@ -236,6 +236,6 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
 
 - **Outil :** Claude Code (modèle Claude), dans VS Code. Claude Code a lancé le build et les commandes de mesure sur mon poste, puis rédigé `docs/mesures/v1/conteneurs/image-backend.md` et `pip-freeze-image-v1.txt`.
 - **Protocole :** celui de la mesure v0 (`image-naive.md`) : `git archive` du commit `f664f0e`, `docker build --no-cache`, colonne CONTENT SIZE. Résultat : 1 487 469 317 octets (1,49 Go) contre 8 694 291 696 en v0, soit −82,9 % ; cible du contrat (≤ 5,21 Go) atteinte.
-- **Décision (L) :** cible atteinte sans multi-stage ; le Dockerfile reste mono-stage, et la décision est écrite dans la mesure.
+- **Correction après relecture (A, PR #45) :** la première version écrivait une décision de garder le Dockerfile mono-stage. Elle est retirée : le multi-stage est exigé par l'énoncé (§ 4.4) et par le barème (critère Conteneurisation). Il suit dans une PR dédiée, avec une nouvelle mesure ; cette mesure reste intermédiaire.
 - **Erreur rattrapée :** `docker image inspect --format '{{.Size}}'`, prévu par le protocole v0, donne ici 6,44 Go, soit DISK USAGE et non CONTENT SIZE. La valeur exacte de CONTENT SIZE a été lue dans l'API du moteur Docker (`GET /images/json?manifests=1`, champ `Size.Content`), et cet écart est noté dans le protocole.
 - **Limite :** mesure intermédiaire, à refaire sur `v1-final` ; la durée du `pip install` (641 s contre 3 617 s) dépend du réseau et n'est pas une mesure du contrat.

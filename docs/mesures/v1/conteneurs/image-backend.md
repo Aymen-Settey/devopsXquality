@@ -11,7 +11,7 @@
 | DISK USAGE (`docker image ls`) | 8,69 Go après le build, 23,5 Go après le premier `docker run` | 6,44 Go (6 438 517 509 octets), après le build et après un `docker run` | non comparable (voir § 5) |
 | Durée du `pip install` dans le build | 3 617 s | 641 s | dépend du réseau (voir § 5) |
 
-**Lecture.** La cible est atteinte **sans Dockerfile multi-stage**, prévu dans le plan d'action : les trois causes trouvées en v0 sont supprimées par l'image `slim`, PyTorch CPU et `pip --no-cache-dir`. Le multi-stage ne retirerait plus que `pip` et ses outils de l'image finale (quelques dizaines de Mo). Décision de L (23/12) : garder le Dockerfile mono-stage, plus simple.
+**Lecture.** La cible de taille est atteinte : les trois causes trouvées en v0 sont supprimées par l'image `slim`, PyTorch CPU et `pip --no-cache-dir`. Le `server/Dockerfile` mesuré ici est encore **mono-stage**. Le Dockerfile multi-stage, exigé par l'énoncé (§ 4.4) et prévu dans le plan d'action (ligne « Image backend trop lourde »), suit dans une PR dédiée, pour `server/Dockerfile` et `infra/frontend/Dockerfile`, avec une nouvelle mesure de la taille selon le même protocole. La valeur de ce document reste la mesure intermédiaire.
 
 ## 2. D'où vient le poids, et ce qui a disparu
 
