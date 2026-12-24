@@ -195,6 +195,56 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
 - **Modifié :** note sur l'origine des 16 bugs corrigée ; ligne « Bugs Sonar dans `server/` : 6 → 0 » ajoutée ; « analysabilité » retiré de la ligne `print()` / `logging` ; dates ajoutées aux valeurs « à mesurer » ; « (à créer) » ajouté aux outils qui n'existent pas encore.
 - **Leçon retenue :** une égalité de nombres (16 = 16) ne prouve pas une origine ; vérifier la définition de la métrique (ici, le type de la règle) avant de conclure.
 
+### 08/12/2026 — Modèles de configuration `.env.example` et `server/.env.example`
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** compléter `.env.example` (frontend) et créer `server/.env.example` (backend), à partir des seules variables lues par le code (`git grep` de `getenv`, `_env_bool` et `import.meta.env`), sans lire les fichiers `.env` réels.
+- **Vérifications faites :** comparaison automatique dans les deux sens entre le code et les modèles (backend : 29 variables lues, 29 dans le modèle, aucune manquante ni inventée ; frontend : 8 variables, plus les 2 de l'émulateur laissées dans `.env.emulator`) ; chaque valeur par défaut du modèle identique à celle du code ; aucune valeur secrète ; `git check-ignore` : les deux modèles sont versionnables, `.env` et `server/.env` restent ignorés. Variables du backend identiques entre `v0-baseline` et `develop`.
+- **Conservé :** les 6 variables `VITE_FIREBASE_*` existantes ; la valeur `adminsdk.json` du README pour `FIREBASE_SERVICE_ACCOUNT_PATH`.
+- **Modifié :** les valeurs non secrètes sont les valeurs par défaut du code (copier le modèle ne change pas le comportement) ; `API_REQUIRE_AUTH=false` est annoncé comme un risque (défaut du code, alors que le README de v0 recommande `true`).
+- **Erreurs de l'IA rattrapées :**
+  1. **`VITE_API_BASE_URL`.** L'explication de la tâche la présentait comme « l'adresse de l'API ». Le code ne s'en sert que pour l'affichage dans la page Paramètres ; l'adresse appelée est écrite en dur (`services/apiService.ts` l. 16, `pages/Analysis.tsx` l. 248). Le modèle le dit explicitement.
+  2. **`GEMINI_API_KEY` côté frontend.** L'explication prévoyait de l'ajouter au `.env.example` du frontend, parce que `vite.config.ts` la lit. Ce serait le piège D-01 de l'audit (clé injectée dans le code du navigateur) : elle n'est pas listée, et le modèle met en garde contre son ajout.
+### 07/12/2026 — Analyze : Pareto, Ishikawa et plan d'action de la Fiabilité
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** rédaction de `docs/analyse/pareto-fiabilite.md`, `ishikawa-fiabilite.md` et `plan-action-fiabilite.md`, et du script `scripts/pareto_fiabilite.py`, sur le modèle de l'analyse de K (PR #19), à partir des mesures archivées, du code du tag `v0-baseline` et des rapports de mes mesures (chronométrage, image naïve, tolérance aux pannes).
+- **Vérifications faites :** les 47 `detail=str(e)` par fichier (`git grep -c` sur `v0-baseline`) ; les 3 règles de type BUG relues sur SonarQube Cloud (mêmes nombres que l'archive : 9, 6, 1 ; fichiers et sévérités) ; les routes coupées par `tolerance-pannes.sh` rattachées à leur fichier (`git grep` des décorateurs `@router`) ; les 7 `timeout=` des appels HTTP directs ; les 16 dépendances sans version de `requirements.txt` ; chaque fait de l'Ishikawa relu dans sa source. `pareto_fiabilite.py --verifier` → IDENTIQUE.
+- **Conservé :** la structure de l'équipe (script `--ecrire` / `--verifier`, graphiques Mermaid, 6M, tableau « fait vérifiable / pratique DevOps corrective », causes racines, plan d'action sans `PA-xx`).
+- **Modifié :** un second défaut ajouté à l'Ishikawa (propagation des pannes, 1/5), en plus du défaut demandé par le plan d'équipe (démarrage sur poste vierge) ; la cible « 0 `detail=str(e)` » marquée comme proposition, absente du contrat ; après rendu des 4 diagrammes (Mermaid 11, Edge), étiquettes courtes sous le graphique (b) (`treatments` au lieu de `routers/treatments.py`), car les noms complets se chevauchaient, et retours à la ligne forcés dans 3 cases de l'Ishikawa ; après l'échec de la Quality Gate de la PR #35 (duplication du nouveau code : 25 %, seuil 3 %), `pct`, `cumuler` et `graphique` sont importées de `scripts/pareto_backend.py` au lieu d'être recopiées, et l'écriture du bloc est réécrite (même résultat : `--verifier` → IDENTIQUE, document inchangé par `--ecrire`).
+- **Erreurs de l'IA rattrapées :**
+  1. **« Aucun délai d'attente ».** La première idée de cause disait que les appels externes n'avaient pas de délai. La vérification a montré que les 7 appels HTTP directs ont un `timeout=` de 5 à 10 s : la cause a été réécrite (bibliothèques Firestore et `sentinelhub` appelées avec leurs délais par défaut).
+  2. **Catégories et cause non vérifiée.** La première esquisse orale de l'Ishikawa utilisait « Machine » au lieu de « Moyens » (catégories de l'équipe) et une cause « pas de version figée » non encore vérifiée ; elle a été vérifiée (16 dépendances sans version) avant d'être écrite.
+  3. **Arrondi.** La part de `S9383` avait été annoncée à 56,3 % à l'oral ; le script donne 56,2 % (9/16 = 56,25 %, arrondi au pair de Python). Le document reprend la valeur du script.
+### 07/12/2026 — Interprétation v0 de la Fiabilité
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** rédaction de `docs/mesures/v0/interpretation/fiabilite.md` à partir des mesures archivées (Sonar, chronométrage, image naïve, tolérance aux pannes, DORA de A) et de comptages `git grep` sur `v0-baseline`, sur le modèle de `maintenabilite-backend.md` (K).
+- **Conservé :** la structure (synthèse, familles de métriques, détail par métrique, points chauds, liens, limites) et les chiffres, chacun revérifié par une commande avant rédaction (`print()` par fichier, `detail=str(e)`, levées d'erreur 500, routes, services appelés par router).
+- **Modifié :** les comptages « hors famille » (`print()`, erreurs brutes) présentés comme métriques de produit directes plutôt que rangés de force dans une des trois familles ; `seed.py` exclu du total « code servi ».
+- **Erreurs de l'IA rattrapées :**
+  1. **Services appelés par `weather.py`.** Le premier tableau des points chauds indiquait « OpenWeather » seul ; la vérification par fichier a montré que la route appelle aussi Firebase. Corrigé.
+  2. **Sous-total faux.** La ligne « autres fichiers » annonçait 12 `print()` ; le comptage donne 11. Corrigé, et les totaux du tableau recalculés par script (59, 47, 6).
+### 07/12/2026 — Tolérance aux pannes des services externes, v0
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** protocole de coupure des 5 services, script `infra/mesure-v0/tolerance-pannes.sh`, données de test `tolerance-pannes-donnees.py`, exécution sur l'image naïve v0, rédaction de `docs/mesures/v0/fiabilite/tolerance-pannes.md`, mise à jour du contrat.
+- **Conservé :** le protocole (hôtes coupés, routes, critère), validé avant la mesure ; les résultats, relus dans les réponses et les journaux de chaque cas ; le nettoyage des données de test (Firestore et Cloudinary), vérifié.
+- **Rejeté :** l'idée de préparer un utilisateur et un jeton Firebase : la lecture de `auth.py` et `config.py` a montré que l'authentification est désactivée par défaut en v0.
+- **Erreurs de l'IA rattrapées :**
+  1. **Masquage des secrets tronqué.** La première version de la fonction de masquage coupait tout texte à 300 caractères, y compris les journaux complets. Corrigée avant la première exécution ; masquage testé sur une vraie clé sans l'afficher, puis 0 valeur du `.env` dans le fichier archivé.
+  2. **Absence de réponse mal enregistrée.** Sur la coupure de Firebase, `curl` n'a rien reçu en 90 s et n'a pas créé le fichier de réponse : le script a signalé une erreur. Corrigé (fichier créé avant l'appel), et le cas relancé avec un délai de 300 s pour mesurer la durée réelle (500 après 290 s) plutôt que d'interpréter le silence.
+  3. **Référence non vérifiée pour Gemini.** Les réponses 200 avec et sans coupure semblaient identiques ; les journaux ont montré que la référence était elle-même en mode secours (`gemini-2.0-flash` retiré, 404). Le verdict a été confirmé par le journal de la coupure (`Connection refused`, puis plan local), et la limite est écrite dans le document.
+### 06-07/12/2026 — Image Docker naïve du backend v0 (taille de référence)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** écrire `infra/mesure-v0/Dockerfile.naif` (README v0 suivi à la lettre), construire l'image sur le code du tag `v0-baseline`, mesurer sa taille et son contenu, tester son démarrage, rédiger `docs/mesures/v0/conteneurs/image-naive.md` et `pip-freeze-image-naive.txt`, compléter la ligne du contrat.
+- **Conservé :** la recette en 6 lignes, après ma validation, chaque choix justifié par le README ou par une mesure v0 (Python 3.12) ; les tailles, relevées par `docker image ls`, `docker image inspect` et `du` dans le conteneur.
+- **Modifié :** la colonne de mesure précisée dans le contrat (CONTENT SIZE), et le seuil converti en valeur absolue (≤ 5,21 Go).
+- **Erreurs de l'IA rattrapées :**
+  1. **Mauvaise colonne de taille.** Après le premier `docker run`, `docker image ls` est passé de 8,69 Go à 23,5 Go pour la même image. La première lecture aurait mélangé taille compressée et taille décompressée. Vérifié avec le format tableau (colonnes DISK USAGE et CONTENT SIZE) : seule CONTENT SIZE est stable, c'est elle qui est retenue.
+  2. **Écart inexpliqué non accepté.** La taille mesurée dans le conteneur (≈ 13,7 Gio) ne correspondait pas à 8,69 Go. La recherche de l'écart a montré 3,8 Go de cache pip laissé dans l'image et la différence compressé / décompressé ; les deux sont documentés.
+  3. **Seuil arrondi vers le haut.** Le premier texte donnait « ≤ 5,22 Go » ; 8 694 291 696 × 0,6 ≈ 5,2166 Go, donc 5,22 Go n'atteindrait pas −40 %. Corrigé en ≤ 5,21 Go.
 ### 22/12/2026 — `compose.yaml` : installation en 3 étapes sans identifiants cloud
 
 - **Outil :** Claude Code (modèle Claude), dans VS Code.
