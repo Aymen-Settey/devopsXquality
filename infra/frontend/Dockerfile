@@ -6,7 +6,8 @@
 #
 # Mode emulator : .env.emulator fait utiliser au navigateur la Firebase Emulator Suite
 # (localhost:9099 et localhost:8080) au lieu du projet cloud. La configuration web Firebase de
-# démonstration vient de compose.yaml (build.args) : Vite l'écrit dans les fichiers au build.
+# démonstration vient de .env.emulator et de compose.yaml (build.args) : Vite l'écrit dans les
+# fichiers au build.
 #
 # Contexte de build : la racine du dépôt.
 
@@ -33,8 +34,8 @@ COPY --chown=node:node pages ./pages
 COPY --chown=node:node services ./services
 COPY --chown=node:node utils ./utils
 
-# Configuration web Firebase de démonstration (aucune valeur réelle) : le SDK refuse une clé vide.
-ARG VITE_FIREBASE_API_KEY=demo-api-key
+# Configuration web Firebase de démonstration (aucune valeur réelle). La clé d'API de démonstration
+# est dans .env.emulator et non dans un ARG : un ARG reste lisible dans l'historique de l'image.
 ARG VITE_FIREBASE_AUTH_DOMAIN=demo-oliveguard.firebaseapp.com
 ARG VITE_FIREBASE_PROJECT_ID=demo-oliveguard
 ARG VITE_FIREBASE_STORAGE_BUCKET=demo-oliveguard.appspot.com

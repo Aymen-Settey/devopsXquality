@@ -96,10 +96,9 @@ services:
     build:
       context: .
       dockerfile: infra/frontend/Dockerfile
-      # Configuration web Firebase de démonstration : aucune valeur réelle n'est nécessaire avec
-      # l'émulateur, mais le SDK refuse une clé d'API vide. Vite l'écrit dans les fichiers au build.
+      # Configuration web Firebase de démonstration, sans valeur réelle ; Vite l'écrit dans les
+      # fichiers au build. La clé d'API de démonstration est dans .env.emulator.
       args:
-        VITE_FIREBASE_API_KEY: demo-api-key
         VITE_FIREBASE_AUTH_DOMAIN: ${FIREBASE_PROJECT_ID:-demo-oliveguard}.firebaseapp.com
         VITE_FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-demo-oliveguard}
         VITE_FIREBASE_STORAGE_BUCKET: ${FIREBASE_PROJECT_ID:-demo-oliveguard}.appspot.com
