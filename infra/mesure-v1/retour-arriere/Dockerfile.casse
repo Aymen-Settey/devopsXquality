@@ -2,4 +2,6 @@
 # l'API s'arrête dès le démarrage (code 1), comme une version qui plante au lancement.
 ARG VERSION_SAINE=oliveguard-backend:v1-test
 FROM ${VERSION_SAINE}
+# Même utilisateur non root que l'image de base (server/Dockerfile).
+USER oliveguard
 CMD ["python", "-c", "import sys; print('version cassée : arrêt au démarrage'); sys.exit(1)"]
