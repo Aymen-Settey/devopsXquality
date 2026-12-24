@@ -6,8 +6,12 @@ Shared configuration lives in ``config.py``; helpers in ``utils.py``,
 """
 
 from config import app
+from services import firestore_tolerance
 
 from routers import analysis, weather, satellite, alerts, operations, users, treatments, uav, bench, health
+
+# Firebase unreachable: neutral 503 instead of a raw 500 (services/firestore_tolerance.py).
+firestore_tolerance.register_handlers(app)
 
 app.include_router(health.router)
 app.include_router(analysis.router)
