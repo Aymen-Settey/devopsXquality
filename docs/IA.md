@@ -195,6 +195,16 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
 - **Modifié :** note sur l'origine des 16 bugs corrigée ; ligne « Bugs Sonar dans `server/` : 6 → 0 » ajoutée ; « analysabilité » retiré de la ligne `print()` / `logging` ; dates ajoutées aux valeurs « à mesurer » ; « (à créer) » ajouté aux outils qui n'existent pas encore.
 - **Leçon retenue :** une égalité de nombres (16 = 16) ne prouve pas une origine ; vérifier la définition de la métrique (ici, le type de la règle) avant de conclure.
 
+### 08/12/2026 — Modèles de configuration `.env.example` et `server/.env.example`
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** compléter `.env.example` (frontend) et créer `server/.env.example` (backend), à partir des seules variables lues par le code (`git grep` de `getenv`, `_env_bool` et `import.meta.env`), sans lire les fichiers `.env` réels.
+- **Vérifications faites :** comparaison automatique dans les deux sens entre le code et les modèles (backend : 29 variables lues, 29 dans le modèle, aucune manquante ni inventée ; frontend : 8 variables, plus les 2 de l'émulateur laissées dans `.env.emulator`) ; chaque valeur par défaut du modèle identique à celle du code ; aucune valeur secrète ; `git check-ignore` : les deux modèles sont versionnables, `.env` et `server/.env` restent ignorés. Variables du backend identiques entre `v0-baseline` et `develop`.
+- **Conservé :** les 6 variables `VITE_FIREBASE_*` existantes ; la valeur `adminsdk.json` du README pour `FIREBASE_SERVICE_ACCOUNT_PATH`.
+- **Modifié :** les valeurs non secrètes sont les valeurs par défaut du code (copier le modèle ne change pas le comportement) ; `API_REQUIRE_AUTH=false` est annoncé comme un risque (défaut du code, alors que le README de v0 recommande `true`).
+- **Erreurs de l'IA rattrapées :**
+  1. **`VITE_API_BASE_URL`.** L'explication de la tâche la présentait comme « l'adresse de l'API ». Le code ne s'en sert que pour l'affichage dans la page Paramètres ; l'adresse appelée est écrite en dur (`services/apiService.ts` l. 16, `pages/Analysis.tsx` l. 248). Le modèle le dit explicitement.
+  2. **`GEMINI_API_KEY` côté frontend.** L'explication prévoyait de l'ajouter au `.env.example` du frontend, parce que `vite.config.ts` la lit. Ce serait le piège D-01 de l'audit (clé injectée dans le code du navigateur) : elle n'est pas listée, et le modèle met en garde contre son ajout.
 ### 07/12/2026 — Analyze : Pareto, Ishikawa et plan d'action de la Fiabilité
 
 - **Outil :** Claude Code (modèle Claude), dans VS Code.
