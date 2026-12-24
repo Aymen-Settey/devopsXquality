@@ -1,0 +1,20 @@
+# Secrets : jamais dans l'image (ils sont aussi ignorés par Git)
+.env
+.env.*
+!.env.example
+adminsdk.json
+*adminsdk*.json
+*service-account*.json
+
+# Fichiers inutiles à l'exécution
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+tests/
+uploads/
+Dockerfile
+.dockerignore
