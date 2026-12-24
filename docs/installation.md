@@ -56,6 +56,22 @@ docker compose down               # arrêt ; les comptes et les données restent
 docker compose down -v            # arrêt et suppression des données ; le seed les recrée au prochain up
 ```
 
+## Staging : déploiement d'une version taguée
+
+La machine de staging ne construit rien : elle lance des images déjà construites et taguées (`infra/compose.staging.yaml`), avec le même compte de démonstration.
+
+```bash
+scripts/deploy.sh v1.2.0
+```
+
+- Le script démarre la version, attend que tous les services soient « healthy » (60 s au plus, variable `WAIT_TIMEOUT`), puis vérifie `/health`, le frontend et le seed.
+- En cas d'échec, il revient seul à la dernière version saine et sort avec le code 1.
+- Images : `oliveguard-backend`, `oliveguard-frontend` et `oliveguard-firebase-emulator`, au tag demandé. `IMAGE_REGISTRY` (vide par défaut) donne le préfixe d'un registre, terminé par « / ».
+- La dernière version saine et l'historique des déploiements sont dans `~/.oliveguard-staging/` (variable `STAGING_STATE_DIR`).
+- Arrêter d'abord la pile locale (`docker compose down`) : les deux publient les mêmes ports.
+
+Mesure du retour arrière : `docs/mesures/v1/fiabilite/retour-arriere.md`.
+
 ## En cas d'échec du build
 
 **`CERTIFICATE_VERIFY_FAILED` pendant `pip install` ou `npm ci`.** Un antivirus ou un proxy qui inspecte le HTTPS remplace les certificats des sites par les siens, et les conteneurs ne lui font pas confiance. C'est le cas d'Avast avec l'option « Analyse HTTPS » du Bouclier Web. Il faut désactiver cette option le temps du build, ou utiliser un réseau sans inspection. Vérification sous Windows : si l'émetteur du certificat de https://pypi.org dans le navigateur est l'antivirus et non une autorité publique, c'est cette cause.
