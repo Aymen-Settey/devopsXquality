@@ -1,0 +1,21 @@
+# Contexte de build du frontend (infra/frontend/Dockerfile) : la racine du dépôt.
+
+# Secrets : jamais dans l'image (ils sont aussi ignorés par Git)
+.env
+.env.local
+.env.*.local
+server/.env
+*adminsdk*.json
+*service-account*.json
+
+# Inutiles pour le frontend
+node_modules/
+dist/
+server/
+infra/
+docs/
+scripts/
+.git/
+.github/
+.venv/
+*.log
