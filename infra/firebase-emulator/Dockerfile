@@ -11,6 +11,13 @@ RUN apt-get update \
 # Version figée pour un build reproductible (dernière 13.x, compatible Java 17)
 RUN npm install -g firebase-tools@13.35.1
 
+# Émulateurs Firestore et UI téléchargés au build, pas au démarrage : sinon chaque nouveau
+# conteneur les retélécharge, et l'émulateur ne démarre pas sans accès à storage.googleapis.com
+# (constaté le 23/12 : « Failed to make request to …/cloud-firestore-emulator-v1.19.8.jar »).
+# L'émulateur Auth est intégré à firebase-tools : rien à télécharger.
+RUN firebase setup:emulators:firestore \
+ && firebase setup:emulators:ui
+
 WORKDIR /app
 COPY firebase.json entrypoint.sh ./
 RUN chmod +x entrypoint.sh
