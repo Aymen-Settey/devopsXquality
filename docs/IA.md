@@ -1,3 +1,48 @@
+## A — Aymen Settey
+
+Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les commits et les push sont faits à la main par A ; aucune valeur de secret n'est transmise à l'IA.
+
+### 27/11–01/12/2026 — Audit DevOps, fiche de cadrage, mesures v0, DORA, émulateur
+
+- **Tâche :** rédaction de `audit-devops.md` et `fiche-de-cadrage.md` ; script `scripts/mesurer.sh` (outils à versions figées) et archive `docs/mesures/v0/` ; métriques DORA de l'ancien dépôt ; conteneur Firebase Emulator Suite.
+- **Conservé :** le protocole de mesure (tag `v0-baseline`, versions figées, valeurs archivées avec leur commande).
+- **Erreurs de l'IA rattrapées :**
+  1. **Lizard ignorait les `.tsx`** (`-l typescript` seul) : la complexité du frontend était sous-comptée. Ajout de `-l tsx`.
+  2. **Gitleaks a annoncé 0 fuite sur un dossier vide** : le chemin de l'ancien dépôt n'existait pas, et Docker a monté un dossier vide à la place. `mesurer.sh` vérifie maintenant ce chemin avant de lancer Gitleaks (l. 193).
+  3. **Clé Gemini « dans le bundle »**, déduite de la lecture de `vite.config.ts`. La mesure l'infirme (0 fichier JS) : constat corrigé (commit `20d83d3`).
+
+### 03–04/12/2026 — Pipeline CI et SonarQube Cloud
+
+- **Tâche :** squelette CI (build, tests, analyse, artefact), job `sonar` avec la couverture backend, `sonar-project.properties` ; scan Gitleaks de tout l'historique avant de rendre le dépôt public (0 secret réel, 4 faux positifs).
+- **Erreurs de l'IA rattrapées :**
+  1. **Action tierce référencée par une étiquette** (`sonarqube-scan-action@v6`, déplaçable et périmée) : Quality Gate rouge (sécurité C). Épinglée sur le SHA complet de v8.5.1 (commit `5a090cd`).
+  2. **YAML invalide** : un ` : ` dans un `run:` sur une ligne. Passé en bloc `run: |`.
+  3. **Propriété mal nommée** : `sourceEncoding` au lieu de `sonar.sourceEncoding`.
+
+### 04/12/2026 — Questionnaire de qualité à l'usage
+
+- **Tâche :** `docs/usage/questionnaire.md` (protocole animé, tâches T1–T4, échelle SUS) et `creer-formulaire.gs` (création du formulaire Google par script).
+- **Conservé :** les 10 items de la version française validée F-SUS, repris mot pour mot et vérifiés contre la source.
+- **Rejeté :** le remplissage automatique du formulaire par l'IA ; le script est lancé à la main.
+
+### 05–06/12/2026 — Relectures des PR #13 à #19
+
+- **Tâche :** brouillons des commentaires de relecture.
+- **Conservé :** seulement ce qui a été revérifié par une commande : `tsc` lancé sur `develop` et sur la branche (#15), type des règles Sonar lu avec `api/rules/show` (#13 : les 16 bugs ne viennent pas de `S6853`), lignes de `.gitleaksignore` relues dans l'historique (#16), chiffres recalculés depuis `lizard.csv` et `radon-cc.txt` (#14, #19).
+
+### 06/12/2026 — Réparation de `IA.md` et exclusions de couverture Sonar
+
+- **Tâche :** après deux résolutions de conflit, l'entrée de L était dupliquée dans la section de K, et une entrée de K coupée en deux : contenu remis en ordre, sans changer le texte (PR #25, #27). `scripts/` et `infra/` exclus de la couverture Sonar, mais toujours analysés.
+
+### 06/12/2026 — Contrat qualité, section 4
+
+- **Tâche :** rédaction de la section, et deux mesures de v0 dans le conteneur d'analyse (`docs/mesures/reproductibilite/`).
+- **Conservé :** les seuils du plan d'équipe (accessibilité 100, axe 0, performance ≥ 80, SUS ≥ 68).
+- **Erreurs de l'IA rattrapées :**
+  1. **Fichiers de `S6853`** repris de la note de L (`Settings.tsx`) : l'API SonarQube Cloud donne `Treatments.tsx` 11, `Signup.tsx` 3, `Login.tsx` 2.
+  2. **Justification non sourcée** (« téléphone et réseau mobile ») absente de la fiche de cadrage : retirée.
+  3. **« 53 à 60 selon le passage »** : ce sont des médianes ; les passages isolés vont de 46 à 69. Corrigé.
+
 ## K — Khouloud Hammadi
 
 ### 04/12/2026 — Interprétation v0 de la maintenabilité du backend
@@ -160,3 +205,39 @@
   1. **Mauvaise colonne de taille.** Après le premier `docker run`, `docker image ls` est passé de 8,69 Go à 23,5 Go pour la même image. La première lecture aurait mélangé taille compressée et taille décompressée. Vérifié avec le format tableau (colonnes DISK USAGE et CONTENT SIZE) : seule CONTENT SIZE est stable, c'est elle qui est retenue.
   2. **Écart inexpliqué non accepté.** La taille mesurée dans le conteneur (≈ 13,7 Gio) ne correspondait pas à 8,69 Go. La recherche de l'écart a montré 3,8 Go de cache pip laissé dans l'image et la différence compressé / décompressé ; les deux sont documentés.
   3. **Seuil arrondi vers le haut.** Le premier texte donnait « ≤ 5,22 Go » ; 8 694 291 696 × 0,6 ≈ 5,2166 Go, donc 5,22 Go n'atteindrait pas −40 %. Corrigé en ≤ 5,21 Go.
+### 22/12/2026 — `compose.yaml` : installation en 3 étapes sans identifiants cloud
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** à partir de `compose.emulator.yaml` (spike de A), écrire `compose.yaml` (émulateur Firebase, API, frontend, avec healthchecks et `depends_on: service_healthy`), `server/Dockerfile`, `server/docker-entrypoint.sh`, `infra/frontend/Dockerfile`, les deux `.dockerignore` et `docs/installation.md`. Claude Code a construit les images et testé la pile sur mon poste.
+- **Vérifications faites :** les 3 services `healthy` ; compte créé sur l'émulateur Auth, puis lectures (`/alerts`, `/treatment-plans`, `/operations/history`, préférences) et écriture (`PUT /users/{id}/preferences`) de l'API relues dans l'émulateur Firestore ; jeton de l'émulateur vérifié avec la clé jetable ; compte conservé après `docker compose down` puis `up` ; aucun `.env` ni `adminsdk.json` dans l'image (`ls -a /app`) ; frontend servi avec `VITE_USE_EMULATOR=true`.
+- **Choix retenu :** aucune modification du code applicatif. `server/config.py` exige une clé de compte de service même avec l'émulateur ; au lieu de le modifier, le conteneur génère au démarrage une clé RSA jetable, sans lien avec un projet réel, dans `/tmp`.
+- **Erreurs rattrapées :**
+  1. **Bibliothèque système manquante.** La première image `python:3.12-slim` construisait, mais l'API s'arrêtait au démarrage (`ImportError: libexpat.so.1`, importé par `rasterio`). Détecté par le test de démarrage, `libexpat1` ajouté au Dockerfile.
+  2. **Échec SSL du build attribué à la bonne cause.** `pip` échouait avec `CERTIFICATE_VERIFY_FAILED`. Le certificat reçu par le poste était signé par « Avast Web/Mail Shield Root » (analyse HTTPS de l'antivirus). Claude Code n'a pas contourné la vérification des certificats dans le Dockerfile ; j'ai désactivé l'analyse HTTPS d'Avast le temps du build. La cause est notée dans `docs/installation.md`.
+- **Suivi de l'analyse Sonar de la PR #41 (23/12) :** note de sécurité D sur le nouveau code, 11 problèmes dans les deux Dockerfiles. Corrigés : utilisateur non root (`oliveguard`, `node`), fichiers copiés nommés un par un au lieu de `COPY . .`, `npm ci --ignore-scripts`, Vite lancé depuis `node_modules` au lieu de `npx`, dépendances Python figées avec leurs empreintes (`server/requirements.lock`, généré par `uv pip compile --generate-hashes`), `pip --only-binary :all: --require-hashes`. Une exception documentée : `antlr4-python3-runtime` 4.9.3 (imposé par `omegaconf`, dépendance de `deepforest`) n'existe qu'en sources, ce que le premier build a révélé. Tests refaits après correction : 3/3 `healthy`, API exécutée par `uid=10001`, code en lecture seule, écriture possible seulement dans `/app/uploads`, lectures et écriture de l'API dans l'émulateur, jeton vérifié.
+- **Données de démonstration (23/12) :** service `seed` dans `compose.yaml` et `infra/seed/seed-demo.py`, qui crée le compte attendu par `server/seed.py` puis lance ce script v0 sans le modifier, seulement si le compte n'a aucune parcelle. Le script refuse de s'exécuter sans les variables de l'émulateur. Vérifié depuis une base vide (`docker compose down -v`) : connexion avec le compte de démonstration, 3 parcelles, 7 alertes et 3 plans lus par l'API ; après `down` puis `up`, mêmes nombres (pas de doublon).
+- **Défaut trouvé par ce test :** l'émulateur téléchargeait son moteur Firestore à chaque nouveau conteneur et ne démarrait pas sans accès à `storage.googleapis.com`. Les émulateurs Firestore et UI sont maintenant téléchargés au build (`infra/firebase-emulator/Dockerfile`, fichier du spike de A) ; vérifié : plus aucun téléchargement au démarrage.
+- **Limite :** la taille de l'image et la durée du build ne sont pas encore des mesures « après » du contrat : elles le seront avec le Dockerfile multi-stage, selon le protocole de `docs/mesures/v0/conteneurs/image-naive.md`.
+
+### 23/12/2026 — `GET /health` (contrôle de santé de l'API)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Première modification du code applicatif, avec mon accord (le gel de la référence est levé depuis le 03/12, `PLAN_EQUIPE.md`).
+- **Tâche :** `server/routers/health.py` (nouveau fichier), une ligne dans `server/main.py` pour l'activer, `server/tests/test_health.py`, et le healthcheck de `compose.yaml` qui interroge `/health` au lieu de `/docs`. Aucun fichier des points chauds de K n'est touché.
+- **Choix retenus :** `/health` vérifie aussi que Firestore répond, avec un délai de 2 s et sans nouvelle tentative, pour répondre vite même en panne ; fonction `def` et non `async`, pour que l'appel bloquant à Firestore ne fige pas l'API (cause des bugs Sonar `S7499`) ; la réponse 503 ne contient jamais le texte de l'exception, seulement journalisé côté serveur (leçon des 47 `detail=str(e)`).
+- **Vérifications faites :** 2 nouveaux tests (200 quand Firestore répond ; 503 sans le texte de l'exception quand il échoue) et toute la suite backend : 11 tests réussis. Sur la pile compose : `/health` répond 200 ; émulateur arrêté : 503 en 2,0 s, cause dans le journal ; émulateur relancé : de nouveau 200. Les 4 services démarrent avec le nouveau healthcheck.
+- **Erreur rattrapée :** dans la première version du test, `from routers import health` réutilisait le module déjà importé par le test précédent, avec l'ancien faux Firestore. Remplacé par `importlib.import_module` après retrait du module de `sys.modules`.
+
+### 23/12/2026 — Tolérance aux pannes : Sentinel Hub
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Modification du code applicatif avec mon accord ; aucun fichier des points chauds de K (`server/satellite.py`, `server/routers/satellite.py`).
+- **Tâche :** ligne « Une panne d'un service externe atteint l'utilisateur » du plan d'action Fiabilité, pour Sentinel Hub. Délais courts (2 tentatives, 20 s par requête, au lieu de 4 tentatives et 120 s), erreur `SentinelHubUnavailable` qui ne garde que le type de l'erreur d'origine, mode dégradé sur `GET /ndvi-timeseries` (données déjà enregistrées dans Firestore, `degraded: true`), 503 avec un message neutre sur `ndvi-map`, `sync-satellite` et `ndvi-timeseries` sans données en cache. Les 3 routes passent de `async def` à `def` : l'appel bloquant à Sentinel Hub ne fige plus toute l'API.
+- **Vérifications faites :** 6 nouveaux tests (`server/tests/test_satellite_tolerance.py`) et toute la suite backend : 17 tests réussis. Sur la pile compose, Sentinel Hub coupé comme dans `tolerance-pannes.md` (hôtes redirigés vers `127.0.0.1`) : `ndvi-timeseries` 200 en mode dégradé (30 jours en cache) en 1,1 s ; sans cache, `ndvi-map` et `sync-satellite` : 503 en 1,0 à 1,1 s ; aucun 500 ; `/health` reste à 200. En v0 : 500 après 66 s.
+- **Limite :** mesure faite sur la pile compose, pas avec `infra/mesure-v0/tolerance-pannes.sh` (PR #32). La re-mesure officielle du critère 1/5 → 5/5 se fera avec ce script sur l'image v1.
+
+### 23/12/2026 — Tolérance aux pannes : OpenWeather
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Modification du code applicatif avec mon accord ; aucun fichier des points chauds de K (`server/routers/weather.py`, nouveau `server/services/openweather.py`).
+- **Tâche :** ligne « Une panne d'un service externe atteint l'utilisateur » du plan d'action Fiabilité, pour OpenWeather. Client commun `services/openweather.py` : clé envoyée en paramètre (plus dans l'URL), délai de 5 s, toute erreur (réseau, délai, code HTTP, réponse sans les champs attendus, clé absente) devient `WeatherUnavailable`, qui ne garde que le type de l'erreur. `GET /weather` et `POST /weather/check-alerts` répondent 503 avec un message neutre. Les 2 routes passent de `async def` à `def` : cela supprime les 3 bugs Sonar `python:S7499` de ce fichier.
+- **Vérifications faites :** 6 nouveaux tests (`server/tests/test_weather_tolerance.py`) et toute la suite backend : 23 tests réussis. Sur la pile compose, OpenWeather coupé comme dans `tolerance-pannes.md` (hôte redirigé vers `127.0.0.1`), avec une fausse clé : les 2 routes répondent 503 en 0,02 s ; la clé n'apparaît ni dans les réponses ni dans le journal du conteneur ; `/health` reste à 200. En v0 : 500, avec la clé dans le message d'erreur.
+- **Erreur rattrapée :** avec l'analyse HTTPS d'Avast réactivée, le conteneur de test ne pouvait plus installer `pytest`. Les 3 paquets de test ont été téléchargés par Windows (qui fait confiance au certificat d'Avast) puis installés hors ligne dans le conteneur, sans désactiver la vérification des certificats.
+- **Reste à faire :** `routers/analysis.py` et `routers/treatments.py` (points chauds de K) appellent aussi OpenWeather avec l'ancienne méthode ; à basculer sur `services/openweather.py` avec K.
