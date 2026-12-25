@@ -419,6 +419,54 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
   - dans le premier jet du service, j'avais sorti le test de chaleur de la boucle et changé l'ordre des clés de la réponse JSON. J'ai rétabli le code d'origine avant la comparaison ;
   - dans un contrôle, un `| tail` a de nouveau masqué un code de sortie. Le résultat a été lu sur le nombre d'écarts, pas sur ce code.
 
+### 25/12/2026 — Refonte de `services/operations.py` et `routers/operations.py` (PA-19, PA-20, PA-22, PA-23)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Plan validé par K avant toute modification.
+- **Point de départ** (`docs/mesures/v0/backend/lizard.csv` l. 46, 103, 105 ; fichiers inchangés depuis `v0-baseline`) :
+  - `compute_operation_metrics` : CCN 34, NLOC 63 ;
+  - `process_operation_job` : CCN 26, NLOC 131 ;
+  - `run_due_operation_schedules` : CCN 20, NLOC 107 ;
+  - couverture 0 %.
+- **Commit 1, tests sans code modifié :** nouveau fichier `server/tests/test_operations.py`, 96 cas.
+  - **Faux utilisés :** Firestore (celui de `test_treatments.py`, avec `set` et les transactions en plus), `auth`, `services.grove_ops`, `firebase_admin.firestore.transactional` et les threads. Aucun réseau.
+  - **Résultat :** couverture **0 % → 99 %** pour le routeur et **0 % → 100 %** pour le service, 328 tests réussis.
+- **Anomalie trouvée par les tests, non corrigée ici :** `GET /jobs/operations/{job_id}` est déclaré avant `GET /jobs/operations/schedules` et `GET /jobs/operations/metrics`. Ces 2 routes ne sont jamais atteintes : elles répondent 404 « Operation job not found. ». Un test fixe ce comportement actuel ; la correction est laissée à une branche `fix/` séparée, sur décision de K.
+- **Commit 2, refonte :**
+  - nouveau module voisin `server/services/operation_rules.py` : 29 fonctions pures, sans horloge (l'heure est passée en paramètre) ;
+  - dans `services/operations.py`, 3 fonctions d'entrée-sortie : `_utc_now`, `_run_action` et `_retry_or_dead_letter` ;
+  - dans le routeur, 1 fonction d'entrée-sortie : `_run_claimed_schedule` ;
+  - 39 cas purs dans `server/tests/test_operation_rules.py`.
+- **Équivalence vérifiée** par un script hors dépôt qui compare l'ancienne et la nouvelle version sur **26 688 scénarios** : 23 328 pour `process_operation_job`, 1 200 jeux de tâches pour les métriques, 2 160 pour `run-due`. Résultat : **0 écart**.
+  - **Comparé :** résultat ou exception, réponse HTTP, écritures Firestore dans l'ordre, état final de la base, audits, limites de débit, appels `grove_ops`, nouvelles tentatives programmées, sortie console, et nombre d'appels à `datetime.now()` (horloge figée).
+  - **Contrôle du script :** 3 modifications volontaires produisent 240, 88 et 146 écarts.
+- **Commit 3, CI :** job `test-backend` seulement.
+  - Seuils de couverture à 60 % et étape Lizard étendus aux 3 fichiers `routers/operations.py`, `services/operations.py` et `services/operation_rules.py`.
+  - Seuil global relevé de 48 à **65** (65,20 % mesuré).
+  - Vérifié en exécutant les étapes de `ci.yml` avec `bash -e` :
+    - code actuel → toutes les étapes passent ;
+    - sans les 2 fichiers de tests → les deux seuils échouent (global 49 % < 65, routeur 17 % < 60) ;
+    - anciens fichiers → Lizard échoue (3 alertes).
+- **Mesures** (image `oliveguard-analyse:etape2`, radon 6.0.1, lizard 1.26.1) :
+
+  | | Avant (= v0) | Après | Cible |
+  |---|---|---|---|
+  | `compute_operation_metrics` : CC radon / CCN / NLOC | E (34) / 34 / 63 | **A (3) / 3 / 8** | ≤ 15 / ≤ 60 |
+  | `process_operation_job` : CC radon / CCN / NLOC | D (26) / 26 / 131 | **A (5) / 5 / 20** | ≤ 15 / ≤ 60 |
+  | `run_due_operation_schedules` : CC radon / CCN / NLOC | C (20) / 20 / 107 | **B (9) / 9 / 43** | ≤ 15 / ≤ 60 |
+  | Routeur : CCN max / NLOC max | 20 / 107 | 14 / 60 (fonctions non modifiées) | ≤ 15 / ≤ 60 |
+  | Service : CCN max / NLOC max | 34 / 131 | 15 / 40 (fonctions non modifiées) | ≤ 15 / ≤ 60 |
+  | `operation_rules.py` : CCN max / NLOC max | — | 11 / 20 | ≤ 15 / ≤ 60 |
+  | MI routeur / service / règles | B (9,89) / B (18,98) / — | B (11,31) / **A (33,38)** / A (39,00) | ≥ B |
+  | Alertes `-C 15 -T nloc=60` | 3 (code 1) | **0 (code 0)** | 0 |
+  | Couverture routeur / service / règles | 0 % / 0 % / — | 99 % / 100 % / 100 % | ≥ 60 % |
+  | Couverture globale (hors `tests/`) | 48,47 % | 65,20 % | seuil CI : 65 % |
+
+- **Tests :** **367 réussis, 0 échec**. `test_operations.py` est inchangé entre les commits 1 et 2.
+- **Erreurs de l'IA rattrapées :**
+  - plusieurs tests de `run-due` lisaient le « dernier audit », alors que les tâches de fond lancées par `TestClient` ajoutent les leurs après la réponse. Ils cherchent désormais l'audit de l'action concernée ;
+  - un premier découpage aurait déplacé l'affectation de l'utilisateur dans une fonction auxiliaire, ce qui aurait changé l'utilisateur noté dans l'audit d'erreur (`anonymous` au lieu de la valeur lue). Le code d'origine a été conservé dans la route ;
+  - le premier lancement de la comparaison a échoué à cause de `time`, absent de `sh`, sans qu'aucune comparaison ait tourné. Elle a été relancée.
+
 ## L — Ala Eddine Guidara
 
 ### 04-05/12/2026 — Chronométrage v0 : tentative de Codex, rejetée

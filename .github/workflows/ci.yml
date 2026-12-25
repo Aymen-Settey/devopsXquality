@@ -106,17 +106,17 @@ jobs:
       # PA-23 : seuils de couverture bloquants (contrat qualité, § 2). Ils relisent le fichier
       # .coverage produit par l'étape précédente.
       # - Seuil global : server/ hors tests/ (même périmètre que Sonar, qui exclut server/tests/**),
-      #   fixé juste sous la valeur mesurée le 25/12/2026 (48,47 %, seuil 48) pour bloquer toute régression.
+      #   fixé juste sous la valeur mesurée le 25/12/2026 (65,20 %, seuil 65) pour bloquer toute régression.
       #   À relever à chaque gain de couverture.
-      # - Points chauds refondus (routers/ et services/ treatments.py et analysis.py) : ≥ 60 % pour
-      #   chaque fichier (un --include par fichier : avec plusieurs fichiers ensemble, coverage
-      #   vérifierait leur total commun, pas chacun d'eux).
+      # - Points chauds refondus (routers/ et services/ treatments.py, analysis.py et operations.py,
+      #   plus services/operation_rules.py) : ≥ 60 % pour chaque fichier (un --include par fichier :
+      #   avec plusieurs fichiers ensemble, coverage vérifierait leur total commun, pas chacun d'eux).
       # - Complexité des points chauds refondus : aucune fonction de CCN > 15 ni de NLOC > 60
       #   (contrat, § 2). -T nloc=60 et non -L 60 : -L limite la longueur, commentaires et lignes
       #   vides compris, alors que le contrat porte sur le NLOC. Lizard sort en erreur dès une alerte.
       - name: Seuil de couverture global (PA-23)
         working-directory: server
-        run: python -m coverage report --omit="tests/*" --fail-under=48
+        run: python -m coverage report --omit="tests/*" --fail-under=65
       - name: Seuil de couverture des points chauds refondus (PA-23)
         working-directory: server
         run: |
@@ -124,12 +124,16 @@ jobs:
           python -m coverage report --include=services/treatments.py --fail-under=60
           python -m coverage report --include=routers/analysis.py --fail-under=60
           python -m coverage report --include=services/analysis.py --fail-under=60
+          python -m coverage report --include=routers/operations.py --fail-under=60
+          python -m coverage report --include=services/operations.py --fail-under=60
+          python -m coverage report --include=services/operation_rules.py --fail-under=60
       - name: Complexité des points chauds refondus (PA-23)
         working-directory: server
         run: >
           lizard -l python -C 15 -T nloc=60 -w
           routers/treatments.py services/treatments.py
           routers/analysis.py services/analysis.py
+          routers/operations.py services/operations.py services/operation_rules.py
       - name: Résumé de la couverture
         if: always()
         working-directory: server
