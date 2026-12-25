@@ -264,6 +264,34 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
   - La couverture du routeur baisse d'un point (84 → 83 %) : des lignes couvertes sont parties dans le service, couvert à 100 %.
 - **Erreur de l'IA rattrapée :** j'avais estimé la CCN de la route à environ 14, mais le premier jet mesurait **17**, au-dessus de la cible. Deux branches ont été retirées sans changer le comportement : `distance_field` dans le service, et l'appel direct à `to_dict()`. Résultat : 15. Le chiffre retenu est celui mesuré par radon et lizard, pas l'estimation.
 
+### 25/12/2026 — PA-22 (fin) : tests d'intégration du backend
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** au moins 2 tests d'intégration conformes à l'énoncé (§ 4.2 : « chargement du contexte applicatif, ou appel d'un contrôleur de bout en bout »), dans `server/tests/test_integration.py`. Aucun code applicatif modifié.
+- **Méthode :**
+  - **Application réelle.** Le test charge la vraie application depuis `main.py` : le vrai `config.py` et les 10 routers.
+  - **Frontière Firestore.** Seules les frontières externes sont remplacées. `firebase_admin.credentials.Certificate`, `initialize_app` et `firestore.client` sont remplacés par `monkeypatch` et renvoient le faux Firestore de `test_treatments.py`, importé et non recopié.
+  - **Frontière du modèle ML.** `ml.model` devient un module factice.
+  - **Aucun réseau.** `socket.connect` fait échouer le test en cas de connexion.
+  - **Isolation.** Les modules du projet sont mis de côté, puis restaurés après chaque test.
+- **Test 1 :** l'application complète démarre. Son schéma OpenAPI contient les 13 routes de traitements, `/health` et `/bench`, et une route de traitements répond à travers l'application.
+- **Test 2, parcours de bout en bout :**
+  1. création d'un plan de 2 étapes (`confirm`) ;
+  2. refus de terminer la 2ᵉ étape avant la 1ʳᵉ (400) ;
+  3. fin de la 1ʳᵉ étape avec position GPS (`distanceFromScan` ≈ 1 112 m) ;
+  4. relecture du plan (étape 1 terminée, étape 2 non) ;
+  5. relecture du journal créé automatiquement (planId, stepId, type spray, produit) ;
+  6. lecture de la chronologie du verger, qui contient bien l'étape et le traitement.
+- **Résultat** (conteneur `python:3.12-slim` + `requirements.lock`, volume `oliveguard-pip-cache`, FastAPI 0.168.4) : **108 réussis, 0 échec**. Même résultat en lançant les fichiers dans l'ordre inverse, ce qui vérifie l'isolation de `sys.modules`.
+- **État de PA-22** pour `routers/treatments.py` :
+  - ≥ 5 tests unitaires : fait ;
+  - ≥ 2 tests d'intégration : fait ;
+  - couverture : 83 %, pour une cible ≥ 60 % ;
+  - reste à faire : le test contre l'émulateur Firebase, à lancer comme service dans le job CI (PA-23), et les 4 autres points chauds.
+- **Erreurs rattrapées :**
+  1. **Téléchargement caché.** Importer `main.py` charge `ml/model.py`, qui appelle `EfficientNetB0(weights="imagenet")` et télécharge donc des poids sur le réseau. Je l'ai repéré en lisant le code avant le premier lancement, et `ml.model` a été remplacé par un module factice.
+  2. **Routes introuvables.** Mon premier test cherchait les routes dans `app.routes`. Avec FastAPI 0.168.4, les routes ajoutées par `include_router` n'y figurent plus directement : le test échouait alors que les routes répondaient (le test 2 passait). La vérification passe maintenant par le schéma OpenAPI public.
+
 ## L — Ala Eddine Guidara
 
 ### 04-05/12/2026 — Chronométrage v0 : tentative de Codex, rejetée
