@@ -43,6 +43,24 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
   2. **Justification non sourcée** (« téléphone et réseau mobile ») absente de la fiche de cadrage : retirée.
   3. **« 53 à 60 selon le passage »** : ce sont des médianes ; les passages isolés vont de 46 à 69. Corrigé.
 
+### 24/12/2026 — Relecture des PR ouvertes et plan d'action consolidé
+
+- **Tâche :** 11 relectures de PR rédigées par l'IA et publiées depuis mon compte, après mon accord ; `docs/analyse/plan-action.md`, qui réunit les lignes de K, de L, de M et les miennes (32 lignes).
+- **Conservé :** les défauts et les cibles des plans de K et de L, repris sans changement ; les valeurs v0, relues dans les rapports archivés.
+- **Erreurs de l'IA rattrapées :**
+  1. **`Web:S5725` mal attribuée** : le plan disait que cette vulnérabilité disparaîtrait avec Tailwind (PA-09). L'API SonarQube Cloud désigne la ligne de Leaflet : corrigée à part (PA-28).
+  2. **PA-30 mal décrite** (« erreurs ignorées ») : la lecture du code montre que les 9 fonctions attrapent déjà leurs erreurs. Défaut reformulé.
+
+### 25/12/2026 — Sécurité, tests frontend et phase Analyze (lignes reprises de M)
+
+- **Tâche :** corrections PA-24 à PA-28 et PA-30, tests Vitest (PA-32), contrôles de sécurité bloquants dans `ci.yml` ; Pareto et Ishikawa « sécurité et frontend » et « interaction », avec `scripts/pareto_interface_securite.py` ; calcul du SUS (`scripts/analyser_usage.py`) ; `interpretation/securite.md` ; cibles ajoutées au contrat (§ 1, 3, 4 et 5).
+- **Décidé par moi :** retirer les deux paquets npm inutilisés ; compter les 5 participants dans le SUS ; ne garder dans le contrat que les cibles utiles à la soutenance ; reprendre les lignes de Malek pour tenir le délai.
+- **Vérifications :** `npm audit`, `pip-audit`, Trivy, Gitleaks, `tsc`, build et 75 tests exécutés sur mon poste ; pages `/login` et `/signup` ouvertes dans un navigateur ; test négatif : longitude et latitude inversées exprès dans `geo.ts`, 2 tests échouent ; Pareto comparés aux sources par `--verifier`.
+- **Rejeté :** la mise à jour de `transformers` vers 5.25.0. Elle corrige une faille, mais fait revenir `deepforest` de 2.1.0 à 1.5.2 (exception documentée dans `docs/mesures/v1/securite/dependances.md`).
+- **Erreurs de l'IA rattrapées :**
+  1. **« Aucun message de succès dans l'application »** : `git grep` en trouve un dans `History.tsx`. Limité à `Analysis.tsx` et `Treatments.tsx`.
+  2. **« Un Pareto des failles npm n'a pas d'intérêt car il y a une faille par paquet »** : `npm audit` compte des paquets, pas des failles. Explication corrigée.
+
 ## K — Khouloud Hammadi
 
 ### 04/12/2026 — Interprétation v0 de la maintenabilité du backend
