@@ -83,7 +83,7 @@ export const Treatments: React.FC = () => {
   const [completionErrors, setCompletionErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, []);
 
   const loadData = async () => {
@@ -610,7 +610,7 @@ export const Treatments: React.FC = () => {
 
                                   {/* Delete step X button */}
                                   <button
-                                    onClick={(e) => { e.stopPropagation(); handleDeleteStep(plan.id, step.id, step.title); }}
+                                    onClick={(e) => { e.stopPropagation(); void handleDeleteStep(plan.id, step.id, step.title); }}
                                     className="flex-shrink-0 mt-0.5 p-1 rounded text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
                                     title="Delete this step"
                                   >
