@@ -668,3 +668,139 @@ def test_liste_des_journaux_filtree_par_utilisateur_et_verger(load):
     assert [l["id"] for l in tous] == ["l2", "l3", "l1"]
     assert [l["id"] for l in verger] == ["l3", "l1"]
     assert verger[1]["createdAt"] == _jour(1).isoformat()
+
+
+# ---------------------------------------------------------------------------
+# ai_generate_treatment_plan : branche Gemini (faux module google.genai, sans réseau)
+# ---------------------------------------------------------------------------
+
+def _installer_gemini(monkeypatch, treatments, texte=None, erreur=None):
+    """Remplace google.genai par un faux client et donne une clé Gemini au routeur.
+
+    Renvoie la liste des appels (clé, modèle, prompt) faits au faux client.
+    """
+    import google
+
+    appels = []
+
+    class _Modeles:
+        def __init__(self, cle):
+            self._cle = cle
+
+        def generate_content(self, model, contents):
+            appels.append({"cle": self._cle, "modele": model, "prompt": contents})
+            if erreur is not None:
+                raise erreur
+            return types.SimpleNamespace(text=texte)
+
+    faux = types.ModuleType("google.genai")
+    faux.Client = lambda api_key: types.SimpleNamespace(models=_Modeles(api_key))
+    monkeypatch.setitem(sys.modules, "google.genai", faux)
+    monkeypatch.setattr(google, "genai", faux, raising=False)
+    monkeypatch.setattr(treatments, "GEMINI_API_KEY", "cle-gemini-de-test")
+    return appels
+
+
+ETAPES_GEMINI = '[{"title": "Cuivre", "description": "Pulvériser", "dayOffset": 0, "priority": "low"}]'
+FORM_PLAN = {"userId": "u1", "groveId": "g1", "diseaseName": "Peacock Spot", "confidence": "0.87", "severity": "High"}
+
+
+@pytest.mark.parametrize(
+    "texte",
+    [f"Voici le plan :\n```json\n{ETAPES_GEMINI}\n```\nBonne récolte.", f"```\n{ETAPES_GEMINI}\n```", f"  {ETAPES_GEMINI}  "],
+    ids=["bloc-json", "bloc-simple", "json-brut"],
+)
+def test_gemini_reponse_valide_renvoyee_telle_quelle(load, monkeypatch, texte):
+    client, treatments = load(_FakeDb({"groves/g1": {"name": "Oliveraie Nord", "areaHectares": 2.5}}))
+    appels = _installer_gemini(monkeypatch, treatments, texte=texte)
+
+    r = client.post("/treatment-plans/ai-generate", data=FORM_PLAN)
+
+    assert r.status_code == 200
+    # Étapes de Gemini sans modification : ni priorité recalculée, ni notes, ni surface ajoutée.
+    assert r.json()["steps"] == [{"title": "Cuivre", "description": "Pulvériser", "dayOffset": 0, "priority": "low"}]
+    assert r.json()["context"]["groveName"] == "Oliveraie Nord"
+    assert len(appels) == 1
+    assert appels[0]["cle"] == "cle-gemini-de-test"
+    assert appels[0]["modele"] == "gemini-2.0-flash"
+
+
+def test_gemini_prompt_contient_le_contexte_du_verger(load, monkeypatch):
+    docs = {"groves/g1": {"name": "Oliveraie Nord", "areaHectares": 2.5}}
+    for i in range(1, 7):  # 6 analyses : seules les 5 plus récentes doivent figurer
+        docs[f"analysis_history/a{i}"] = {"groveId": "g1", "diseaseName": f"Maladie{i}", "timestamp": f"2026-12-0{i}T08:00:00"}
+    docs["analysis_history/autre"] = {"groveId": "g2", "diseaseName": "HorsVerger", "timestamp": "2026-12-09"}
+    docs["treatment_logs/l1"] = {"groveId": "g1", "product": "Cuivre", "date": "2026-12-03T10:00:00"}
+    docs["groves/g1/vi_timeseries/v1"] = {"date": "2026-12-01", "ndvi": {"mean": 0.58}}
+    docs["groves/g1/vi_timeseries/v2"] = {"date": "2026-12-05", "ndvi": {"mean": 0.61234}}
+    client, treatments = load(_FakeDb(docs), openweather_key="cle-meteo")
+    monkeypatch.setattr(treatments.http_requests, "get", lambda url, timeout: _WeatherResponse({
+        "main": {"temp": 38, "humidity": 85}, "wind": {"speed": 3}, "weather": [{"description": "clear sky"}]}))
+    appels = _installer_gemini(monkeypatch, treatments, texte=ETAPES_GEMINI)
+
+    r = client.post("/treatment-plans/ai-generate", data=dict(FORM_PLAN, latitude="36.8", longitude="10.1"))
+
+    assert r.status_code == 200
+    prompt = appels[0]["prompt"]
+    assert "Disease: Peacock Spot (87% confidence, High severity)" in prompt
+    assert "Location: Oliveraie Nord (2.5 ha)" in prompt
+    assert "Weather: 38\u00b0C, 85% humidity, 3 m/s wind, clear sky" in prompt
+    assert ("Recent scans: Maladie6 (2026-12-06), Maladie5 (2026-12-05), Maladie4 (2026-12-04), "
+            "Maladie3 (2026-12-03), Maladie2 (2026-12-02)") in prompt
+    assert "Maladie1" not in prompt and "HorsVerger" not in prompt
+    assert "Recent treatments: Cuivre on 2026-12-03" in prompt
+    assert "NDVI trend (recent\u2192old): 0.612 \u2192 0.580" in prompt
+    assert "Include product quantities appropriate for 2.5 hectares" in prompt
+
+
+@pytest.mark.parametrize(
+    "texte, erreur",
+    [("ceci n'est pas du JSON", None), (None, RuntimeError("quota dépassé")), ("[]", None)],
+    ids=["json-invalide", "erreur-api", "liste-vide"],
+)
+def test_gemini_en_echec_repli_sur_le_calendrier(load, monkeypatch, texte, erreur):
+    client, treatments = load(_FakeDb({"groves/g1": {"name": "Oliveraie Nord"}}))
+    appels = _installer_gemini(monkeypatch, treatments, texte=texte, erreur=erreur)
+
+    r = client.post("/treatment-plans/ai-generate", data=FORM_PLAN)
+
+    assert r.status_code == 200
+    assert len(appels) == 1  # Gemini a bien été sollicité avant le repli
+    modele = treatments.TREATMENT_SCHEDULES["Peacock Spot"]
+    assert [s["title"] for s in r.json()["steps"]] == [s["title"] for s in modele]
+    assert [s["priority"] for s in r.json()["steps"]] == ["high" if s["dayOffset"] == 0 else "medium" for s in modele]
+
+
+def test_historique_et_meteo_en_erreur_toleres(load, monkeypatch):
+    db = _FakeDb({"groves/g1": {"name": "Oliveraie Nord"}}, failing={"analysis_history", "treatment_logs", "vi_timeseries"})
+    client, treatments = load(db, openweather_key="cle-meteo")
+
+    def meteo_en_panne(url, timeout):
+        raise ConnectionError("OpenWeather indisponible")
+
+    monkeypatch.setattr(treatments.http_requests, "get", meteo_en_panne)
+    appels = _installer_gemini(monkeypatch, treatments, texte=ETAPES_GEMINI)
+
+    r = client.post("/treatment-plans/ai-generate", data=dict(FORM_PLAN, latitude="36.8", longitude="10.1"))
+
+    assert r.status_code == 200
+    assert r.json()["context"]["weather"] is None
+    prompt = appels[0]["prompt"]
+    assert "- No previous scans" in prompt
+    assert "- No previous treatments" in prompt
+    assert "- No NDVI data available" in prompt
+    assert "Weather:" not in prompt
+
+
+def test_lecture_du_verger_en_erreur_renvoie_500(load):
+    class _DbVergerEnPanne(_FakeDb):
+        def collection(self, name):
+            if name == "groves":
+                raise RuntimeError("Firestore indisponible")
+            return super().collection(name)
+
+    client, _ = load(_DbVergerEnPanne())
+
+    r = client.post("/treatment-plans/ai-generate", data=FORM_PLAN)
+
+    assert r.status_code == 500
