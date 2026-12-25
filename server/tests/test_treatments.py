@@ -30,10 +30,11 @@ sys.path.insert(0, str(SERVER_DIR))
 # ---------------------------------------------------------------------------
 
 class _Snap:
-    def __init__(self, doc_id, data):
+    def __init__(self, doc_id, data, reference=None):
         self.id = doc_id
         self.exists = data is not None
         self._data = data
+        self.reference = reference
 
     def to_dict(self):
         return dict(self._data) if self._data is not None else None
@@ -46,7 +47,11 @@ class _DocRef:
         self.id = path[-1]
 
     def get(self):
-        return _Snap(self.id, self._db.docs.get(self.path))
+        return _Snap(self.id, self._db.docs.get(self.path), self)
+
+    def delete(self):
+        self._db.deletes.append(self.path)
+        self._db.docs.pop(self.path, None)
 
     def update(self, data):
         self._db.updates.append((self.path, dict(data)))
@@ -81,8 +86,8 @@ class _Query:
         if self._path[-1] in self._db.failing:
             raise RuntimeError(f"collection {self._path[-1]} indisponible")
         snaps = [
-            _Snap(path[-1], data)
-            for path, data in self._db.docs.items()
+            _Snap(path[-1], data, _DocRef(self._db, path))
+            for path, data in list(self._db.docs.items())
             if path[:-1] == self._path and all(data.get(f) == v for f, v in self._filters)
         ]
         if self._order:
@@ -103,6 +108,7 @@ class _FakeDb:
         self.failing = set(failing)
         self.updates = []
         self.adds = []
+        self.deletes = []
         self.ids = itertools.count(1)
 
     def collection(self, name):
@@ -430,3 +436,243 @@ def test_chronologie_tolere_une_erreur_ndvi(load):
 
     assert r.status_code == 200
     assert [e["type"] for e in r.json()["events"]] == ["alert", "treatment", "plan_step", "detection"]
+
+
+# ---------------------------------------------------------------------------
+# Routes simples : confirm, get, delete, complete, archive, unarchive, treatment-logs
+# ---------------------------------------------------------------------------
+
+def test_confirmation_enregistre_le_plan_et_ses_etapes(load):
+    db = _FakeDb({"groves/g1": {"name": "Oliveraie Nord"}})
+    client, _ = load(db)
+    etapes = '[{"title": "Cuivre", "description": "d0", "dayOffset": 0}, {"description": "d1"}]'
+
+    r = client.post(
+        "/treatment-plans/confirm",
+        data={"userId": "u1", "groveId": "g1", "diseaseName": "Peacock Spot", "analysisId": "a1",
+              "latitude": "36.8", "longitude": "10.1", "steps_json": etapes},
+    )
+
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "active"
+    assert body["groveName"] == "Oliveraie Nord"
+    assert body["scanLocation"] == {"lat": 36.8, "lng": 10.1}
+    plan = db.data(f"treatment_plans/{body['id']}")
+    assert plan["userId"] == "u1" and plan["analysisId"] == "a1"
+    assert [a[0] for a in db.adds] == [("treatment_plans",)] + [("treatment_plans", body["id"], "steps")] * 2
+    s0, s1 = (a[1] for a in db.adds[1:])
+    assert (s0["title"], s0["order"], s0["completed"]) == ("Cuivre", 0, False)
+    assert (s1["title"], s1["order"]) == ("Step 2", 1)  # titre par défaut
+    # Échéance : dayOffset, sinon idx × 3 jours.
+    assert (s1["dueDate"] - s0["dueDate"]) == datetime.timedelta(days=3)
+
+
+def test_confirmation_sans_gps_ni_verger(load):
+    db = _FakeDb()
+    client, _ = load(db)
+
+    r = client.post(
+        "/treatment-plans/confirm",
+        data={"userId": "u1", "groveId": "absent", "diseaseName": "X", "steps_json": "[]"},
+    )
+
+    assert r.status_code == 200
+    assert r.json()["scanLocation"] is None
+    assert r.json()["groveName"] == "Unknown Grove"
+    assert r.json()["steps"] == []
+
+
+def test_confirmation_json_invalide_renvoie_500(load):
+    client, _ = load(_FakeDb())
+
+    r = client.post(
+        "/treatment-plans/confirm",
+        data={"userId": "u1", "groveId": "g1", "diseaseName": "X", "steps_json": "pas du json"},
+    )
+
+    assert r.status_code == 500
+
+
+def test_liste_des_plans_filtree_triee_et_dates_iso(load):
+    db = _FakeDb({
+        "treatment_plans/ancien": {"userId": "u1", "createdAt": _jour(1)},
+        "treatment_plans/recent": {"userId": "u1", "createdAt": _jour(10)},
+        "treatment_plans/autre": {"userId": "u2", "createdAt": _jour(5)},
+        "treatment_plans/recent/steps/b": {"order": 1, "dueDate": _jour(12)},
+        "treatment_plans/recent/steps/a": {"order": 0, "dueDate": _jour(11), "completedAt": _jour(11)},
+    })
+    client, _ = load(db)
+
+    r = client.get("/treatment-plans", params={"userId": "u1"})
+
+    assert r.status_code == 200
+    plans = r.json()["plans"]
+    assert [p["id"] for p in plans] == ["recent", "ancien"]
+    assert plans[0]["createdAt"] == _jour(10).isoformat()
+    assert [s["id"] for s in plans[0]["steps"]] == ["a", "b"]
+    assert plans[0]["steps"][0]["completedAt"] == _jour(11).isoformat()
+    assert plans[1]["steps"] == []
+
+
+def test_suppression_etape_renumerote_les_suivantes(load):
+    db = _FakeDb({
+        "treatment_plans/p1": {"status": "active"},
+        "treatment_plans/p1/steps/s0": {"order": 0},
+        "treatment_plans/p1/steps/s1": {"order": 1},
+        "treatment_plans/p1/steps/s2": {"order": 2},
+    })
+    client, _ = load(db)
+
+    r = client.delete("/treatment-plans/p1/steps/s1")
+
+    assert r.json() == {"success": True}
+    assert db.data("treatment_plans/p1/steps/s1") is None
+    assert db.data("treatment_plans/p1/steps/s0")["order"] == 0
+    assert db.data("treatment_plans/p1/steps/s2")["order"] == 1
+
+
+def test_suppression_plan_supprime_aussi_ses_etapes(load):
+    db = _FakeDb({
+        "treatment_plans/p1": {"status": "active"},
+        "treatment_plans/p1/steps/s0": {"order": 0},
+        "treatment_plans/p1/steps/s1": {"order": 1},
+        "treatment_plans/p2": {"status": "active"},
+    })
+    client, _ = load(db)
+
+    r = client.delete("/treatment-plans/p1")
+
+    assert r.json() == {"success": True}
+    assert sorted(db.deletes) == [
+        ("treatment_plans", "p1"),
+        ("treatment_plans", "p1", "steps", "s0"),
+        ("treatment_plans", "p1", "steps", "s1"),
+    ]
+    assert db.data("treatment_plans/p2") is not None
+
+
+@pytest.mark.parametrize(
+    "methode, url",
+    [
+        ("put", "/treatment-plans/absent/steps/s0"),
+        ("delete", "/treatment-plans/absent/steps/s0"),
+        ("delete", "/treatment-plans/absent"),
+        ("put", "/treatment-plans/absent/complete"),
+        ("put", "/treatment-plans/absent/archive"),
+        ("put", "/treatment-plans/absent/unarchive"),
+    ],
+)
+def test_plan_ou_etape_absent_renvoie_404(load, methode, url):
+    db = _FakeDb()
+    client, _ = load(db)
+
+    r = client.request(methode.upper(), url, json={"completed": True} if methode == "put" else None)
+
+    assert r.status_code == 404
+    assert db.updates == [] and db.deletes == [] and db.adds == []
+
+
+@pytest.mark.parametrize(
+    "action, statut_depart, etapes_terminees, code, statut_final",
+    [
+        ("complete", "active", [True, True], 200, "completed"),
+        ("complete", "active", [True, False], 400, "active"),
+        ("complete", "completed", [True, True], 400, "completed"),
+        ("archive", "completed", [], 200, "archived"),
+        ("archive", "active", [], 400, "active"),
+        ("unarchive", "archived", [], 200, "completed"),
+        ("unarchive", "completed", [], 400, "completed"),
+    ],
+)
+def test_transitions_de_statut_du_plan(load, action, statut_depart, etapes_terminees, code, statut_final):
+    docs = {"treatment_plans/p1": {"status": statut_depart}}
+    for i, fait in enumerate(etapes_terminees):
+        docs[f"treatment_plans/p1/steps/s{i}"] = {"order": i, "completed": fait}
+    db = _FakeDb(docs)
+    client, _ = load(db)
+
+    r = client.put(f"/treatment-plans/p1/{action}")
+
+    assert r.status_code == code
+    assert db.data("treatment_plans/p1")["status"] == statut_final
+    if code == 200:
+        assert r.json() == {"success": True, "status": statut_final}
+    else:
+        assert _plan_status_updates(db) == []
+
+
+def test_journal_manuel_meteo_au_centre_du_verger_et_photo(load, monkeypatch):
+    anneau = [[10.0, 36.0], [11.0, 36.0], [11.0, 37.0], [10.0, 37.0]]
+    db = _FakeDb({"groves/g1": {"name": "Oliveraie Nord", "geometry": {"coordinates": [anneau]}}})
+    client, treatments = load(db, openweather_key="cle-de-test")
+    appels = []
+
+    def fake_get(url, timeout):
+        appels.append(url)
+        return _WeatherResponse({"main": {"temp": 21, "humidity": 40}, "wind": {"speed": 2},
+                                 "weather": [{"description": "clear sky"}]})
+
+    envois = []
+
+    def fake_upload(contenu, folder):
+        envois.append((contenu, folder))
+        return {"secure_url": "https://exemple.test/photo.jpg"}
+
+    monkeypatch.setattr(treatments.http_requests, "get", fake_get)
+    monkeypatch.setattr(treatments.cloudinary.uploader, "upload", fake_upload, raising=False)
+
+    r = client.post(
+        "/treatment-logs",
+        data={"userId": "u1", "groveId": "g1", "date": "2026-12-20", "treatmentType": "spray", "product": "Cuivre"},
+        files={"photo": ("p.jpg", b"octets-image", "image/jpeg")},
+    )
+
+    assert r.status_code == 200
+    log = db.adds[0][1]
+    assert db.adds[0][0] == ("treatment_logs",)
+    assert log["groveName"] == "Oliveraie Nord"
+    # Centre de l'anneau : moyenne des 4 sommets, soit lat 36,5 et lon 10,5.
+    assert len(appels) == 1 and "lat=36.5" in appels[0] and "lon=10.5" in appels[0]
+    assert log["weather"] == {"temp": 21, "humidity": 40, "windSpeed": 2, "description": "clear sky"}
+    assert envois == [(b"octets-image", "treatment_logs")]
+    assert log["photoUrl"] == "https://exemple.test/photo.jpg"
+    assert r.json()["id"].startswith("auto-")
+
+
+def test_journal_manuel_sans_geometrie_ni_photo(load, monkeypatch):
+    db = _FakeDb({"groves/g1": {"name": "Oliveraie Nord"}})
+    client, treatments = load(db, openweather_key="cle-de-test")
+
+    def interdit(*args, **kwargs):
+        raise AssertionError("aucun appel météo attendu sans géométrie")
+
+    monkeypatch.setattr(treatments.http_requests, "get", interdit)
+
+    r = client.post(
+        "/treatment-logs",
+        data={"userId": "u1", "groveId": "g1", "date": "2026-12-20", "treatmentType": "other"},
+    )
+
+    assert r.status_code == 200
+    log = db.adds[0][1]
+    assert log["weather"] is None
+    assert log["photoUrl"] is None
+    assert (log["product"], log["quantity"], log["notes"]) == ("", "", None)
+
+
+def test_liste_des_journaux_filtree_par_utilisateur_et_verger(load):
+    db = _FakeDb({
+        "treatment_logs/l1": {"userId": "u1", "groveId": "g1", "date": "2026-12-01", "createdAt": _jour(1)},
+        "treatment_logs/l2": {"userId": "u1", "groveId": "g2", "date": "2026-12-09"},
+        "treatment_logs/l3": {"userId": "u1", "groveId": "g1", "date": "2026-12-05"},
+        "treatment_logs/l4": {"userId": "u2", "groveId": "g1", "date": "2026-12-07"},
+    })
+    client, _ = load(db)
+
+    tous = client.get("/treatment-logs", params={"userId": "u1"}).json()["logs"]
+    verger = client.get("/treatment-logs", params={"userId": "u1", "groveId": "g1"}).json()["logs"]
+
+    assert [l["id"] for l in tous] == ["l2", "l3", "l1"]
+    assert [l["id"] for l in verger] == ["l3", "l1"]
+    assert verger[1]["createdAt"] == _jour(1).isoformat()

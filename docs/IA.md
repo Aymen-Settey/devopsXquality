@@ -184,6 +184,30 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
   2. **Installation interminable.** Le premier lancement installait `requirements.txt`, non figé : PyTorch avec CUDA, plus de 2,5 Go, toujours en cours après 24 min. Il a été arrêté, et l'installation refaite depuis `requirements.lock`, figé avec empreintes et PyTorch CPU.
   3. **Bibliothèque système manquante.** `python:3.12-slim` n'a pas `libexpat1`, dont rasterio a besoin : la collecte de `test_uav_smoke.py` échouait. Ajouté par `apt-get`, comme dans `server/Dockerfile`.
 
+### 25/12/2026 — Improve (PA-22) : tests des routes simples de `routers/treatments.py`
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** atteindre la cible du contrat (≥ 60 % de couverture par point chaud) sur `routers/treatments.py`, sans toucher au code applicatif. Routes ajoutées : `confirm`, `GET /treatment-plans`, suppression d'une étape, suppression d'un plan, `complete`, `archive`, `unarchive`, `POST` et `GET /treatment-logs`.
+- **Méthode :** même fichier et même faux Firestore. Ajouts au faux : `delete()` et `reference`, nécessaires aux suppressions.
+- **22 cas ajoutés**, dont :
+  - le plan et ses étapes enregistrés : ordre, titre par défaut, échéance dayOffset ou idx × 3 jours ;
+  - renumérotation des étapes après une suppression ;
+  - un plan supprimé avec toutes ses étapes, sans toucher aux autres plans ;
+  - 404 sans aucune écriture, sur 6 routes ;
+  - 7 transitions de statut autorisées ou refusées (400) ;
+  - météo demandée au centre du verger (lat 36,5, lon 10,5) et photo envoyée à Cloudinary (faux) ;
+  - filtre et tri des journaux.
+- **Résultats** (conteneur `python:3.12-slim` + `requirements.lock`, cache pip dans le volume `oliveguard-pip-cache`, `pytest --cov=.`) :
+  - `routers/treatments.py` : 0 % (v0) → 48 % (entrée précédente) → **84 %** (70 lignes non couvertes sur 433) ;
+  - suite complète : **60 réussis, 1 xfail, 0 échec** ;
+  - les 23 tests existants passent toujours.
+- **Non couvert :**
+  - la branche Gemini (l. 140-151) ;
+  - les `except` génériques qui renvoient 500 ;
+  - la route `upload-photo` (hors liste demandée).
+- **Rattachement :** ligne **PA-22** du plan consolidé (`docs/analyse/plan-action.md`, § 3, sur `origin/develop`). Elle demande aussi ≥ 2 tests d'intégration, dont un contre l'émulateur Firebase : ils restent à faire.
+- **Erreur de l'IA rattrapée** (rappel de l'entrée précédente) : j'avais annoncé 21 tests existants, mais pytest en compte 23 (health 2, satellite 6, uav 9, weather 6).
+
 ## L — Ala Eddine Guidara
 
 ### 04-05/12/2026 — Chronométrage v0 : tentative de Codex, rejetée
