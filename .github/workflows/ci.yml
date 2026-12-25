@@ -96,7 +96,7 @@ jobs:
       - name: Installation des dépendances et des outils de test
         run: |
           pip install -r server/requirements.lock
-          pip install pytest==9.0.3 pytest-cov==7.1.0
+          pip install pytest==9.0.3 pytest-cov==7.1.0 lizard==1.26.1
       - name: Tests et couverture
         working-directory: server
         run: >
@@ -110,9 +110,9 @@ jobs:
       #   À relever à chaque gain de couverture.
       # - Points chauds refondus : ≥ 60 % pour chaque fichier (un --include par fichier : avec les
       #   deux fichiers ensemble, coverage vérifierait leur total commun, pas chacun d'eux).
-      # Lizard -C 15 n'est PAS encore bloquant : ai_generate_treatment_plan (CCN 40) et
-      # grove_timeline (CCN 28) de routers/treatments.py dépassent le seuil et feraient échouer
-      # chaque PR. Il le deviendra quand elles auront été refondues (PA-19).
+      # - Complexité des points chauds refondus : aucune fonction de CCN > 15 ni de NLOC > 60
+      #   (contrat, § 2). -T nloc=60 et non -L 60 : -L limite la longueur, commentaires et lignes
+      #   vides compris, alors que le contrat porte sur le NLOC. Lizard sort en erreur dès une alerte.
       - name: Seuil de couverture global (PA-23)
         working-directory: server
         run: python -m coverage report --omit="tests/*" --fail-under=41
@@ -121,6 +121,9 @@ jobs:
         run: |
           python -m coverage report --include=routers/treatments.py --fail-under=60
           python -m coverage report --include=services/treatments.py --fail-under=60
+      - name: Complexité des points chauds refondus (PA-23)
+        working-directory: server
+        run: lizard -l python -C 15 -T nloc=60 -w routers/treatments.py services/treatments.py
       - name: Résumé de la couverture
         if: always()
         working-directory: server

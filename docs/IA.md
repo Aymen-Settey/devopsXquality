@@ -344,6 +344,40 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
 - **Point signalé :** `build_treatment_prompt` prend 11 paramètres. Ils sont nommés et obligatoires (`*`), ce qui reste sous le seuil Sonar par défaut de `python:S107` (13).
 - **Erreurs de l'IA :** aucune erreur de fond à signaler sur cette tâche.
 
+### 25/12/2026 — Refonte de `grove_timeline` et `create_treatment_log`, Lizard bloquant (PA-19, PA-20, PA-23)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Point relevé pendant la préparation :** dans lizard 1.26.1, `-L 60` limite la *longueur* d'une fonction, commentaires et lignes vides compris, alors que le contrat porte sur le *NLOC* (`-T nloc=60`). De plus, `create_treatment_log` (NLOC 61, longueur 70) aurait fait échouer l'étape dès son ajout. **Décision de K :** refondre aussi `create_treatment_log` et bloquer avec `-C 15 -T nloc=60`.
+- **Commit 1, tests sans code modifié :** 8 cas ajoutés à `test_treatments.py`.
+  - **`grove_timeline` :** valeurs par défaut de chaque type d'événement, dates en chaîne ou absentes, `dueDate` à défaut de `completedAt`, NDVI brut ou absent, NDVI illisible en 2ᵉ lecture (la 1ʳᵉ lecture reste, comportement actuel fixé par le test), source en erreur → 500.
+  - **`create_treatment_log` :** verger absent, moins de 3 sommets, coordonnées `{lng, lat}`, météo en panne, verger illisible → 500.
+  - **Résultat :** 156 réussis.
+- **Commit 2, refonte :**
+  - 13 fonctions pures ajoutées à `services/treatments.py` : `iso_date`, un constructeur par type d'événement, `merge_timeline`, `ring_centroid`, `log_weather`, `build_manual_log` ;
+  - 2 fonctions d'entrée-sortie dans le routeur : `_ndvi_events`, qui garde les lectures déjà faites en cas d'erreur, et `_log_weather_at`, qui garde sa condition `is not None` d'origine ;
+  - 22 cas purs ajoutés.
+- **Équivalence vérifiée** par un script hors dépôt : ancienne et nouvelle versions comparées sur **218 scénarios** (formats de date × NDVI × sources pleines ou vides × limites × pannes ; géométries × météo × photo), avec **0 écart** sur le code HTTP, le JSON et les documents écrits.
+- **Commit 3, CI :** dans le job `test-backend` seulement, ajout de `lizard==1.26.1` à l'installation et d'une étape `lizard -l python -C 15 -T nloc=60 -w routers/treatments.py services/treatments.py`. Le commentaire « Lizard n'est pas encore bloquant » est remplacé. L'étape a été vérifiée dans l'image `oliveguard-analyse:etape2` :
+  - code refondu → 0 ;
+  - ancienne version du routeur → 1 (2 alertes) ;
+  - fonction de 62 NLOC ajoutée → 1 ;
+  - limite exacte : 60 NLOC → 0, 61 → 1.
+- **Mesures** (radon 6.0.1, lizard 1.26.1) :
+
+  | | Avant | Après | Cible |
+  |---|---|---|---|
+  | `grove_timeline` : CC radon / CCN / NLOC | D (28) / 28 / 82 | **B (7) / 7 / 19** | ≤ 15 / ≤ 60 |
+  | `create_treatment_log` : CC radon / NLOC | C (12) / 61 | **A (4) / 36** | ≤ 15 / ≤ 60 |
+  | Routeur : CCN max / NLOC max | 28 / 82 | **15 / 49** | ≤ 15 / ≤ 60 |
+  | Service : CCN max / NLOC max | 8 / 30 | 8 / 30 | ≤ 15 / ≤ 60 |
+  | MI de `routers/treatments.py` | B (18,44) | **A (22,88)** | ≥ B |
+  | MI de `services/treatments.py` | A (41,91) | A (35,63) | — |
+  | Alertes `-C 15 -T nloc=60` | 2 (code 1) | **0 (code 0)** | 0 |
+  | Couverture routeur / service | 91 % / 100 % | 90 % / 100 % | ≥ 60 % |
+
+- **Tests :** **178 réussis, 0 échec**. `test_treatments.py` a 139 lignes ajoutées et 0 retirée. Les 3 seuils de couverture PA-23 passent (43 %, 90 %, 100 %).
+- **Erreur de l'IA rattrapée :** le cas de test « fonction de 61 NLOC » que j'avais généré mesurait en réalité 62 NLOC (j'avais oublié de compter la ligne `def`). J'ai ajouté une vérification à la limite exacte (60 → passe, 61 → échoue), et c'est elle qui est retenue.
+
 ## L — Ala Eddine Guidara
 
 ### 04-05/12/2026 — Chronométrage v0 : tentative de Codex, rejetée
