@@ -467,6 +467,18 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
   - un premier découpage aurait déplacé l'affectation de l'utilisateur dans une fonction auxiliaire, ce qui aurait changé l'utilisateur noté dans l'audit d'erreur (`anonymous` au lieu de la valeur lue). Le code d'origine a été conservé dans la route ;
   - le premier lancement de la comparaison a échoué à cause de `time`, absent de `sh`, sans qu'aucune comparaison ait tourné. Elle a été relancée.
 
+### 25/12/2026 — Correction des routes masquées dans `routers/operations.py` (PA-22, bug trouvé par les tests)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Plan validé par K avant toute modification.
+- **Bug :** `GET /jobs/operations/{job_id}` était déclaré avant `GET /jobs/operations/schedules` et `GET /jobs/operations/metrics`. FastAPI essaie les routes dans l'ordre de déclaration, donc ces 2 routes répondaient 404 « Operation job not found. ». Le front les appelle (`services/apiService.ts`, l. 464 et 751).
+- **Correction :** le bloc `get_operation_job` est déplacé après `get_operation_metrics`, sans autre modification. `git diff --numstat` donne 23 lignes ajoutées et 23 retirées, et les deux versions triées sont identiques : mêmes lignes, ordre différent.
+- **Test :** celui qui fixait l'ancien comportement vérifie maintenant le bon. `/schedules` et `/metrics` répondent 200 avec la bonne réponse et leurs limites de débit ; `/jobs/operations/{job_id}` répond toujours 200, ou 404 pour un identifiant inconnu. Sur l'ancien routeur, ce test échoue (404 au lieu de 200).
+- **Vérifications :**
+  - **367 tests réussis**, 0 échec ;
+  - les 3 étapes PA-23 de `ci.yml`, exécutées avec `bash -e`, passent (global 65,20 %, routeur 99 %) ;
+  - Lizard : 0 alerte ; radon : MI du routeur inchangé, B (11,31), et métriques des fonctions identiques (seules les lignes changent).
+- **Erreurs de l'IA :** dans le premier contrôle sur l'ancien routeur, j'ai appelé `git` dans un conteneur qui ne l'a pas. Le contrôle a été refait avec le fichier extrait sur la machine hôte.
+
 ## L — Ala Eddine Guidara
 
 ### 04-05/12/2026 — Chronométrage v0 : tentative de Codex, rejetée

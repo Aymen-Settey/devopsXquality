@@ -99,29 +99,6 @@ async def start_operation_job(request: Request, payload: OperationJobStartReques
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/jobs/operations/{job_id}")
-async def get_operation_job(job_id: str, request: Request, userId: Optional[str] = Query(None)):
-    """Get a single operation job owned by the requesting user."""
-    try:
-        effective_user_id = resolve_request_user_id(request, claimed_user_id=userId, required=API_REQUIRE_AUTH)
-        enforce_rate_limit("job-get", effective_user_id, RATE_LIMIT_READ_PER_WINDOW)
-
-        job_doc = db.collection("operation_jobs").document(job_id).get()
-        if not job_doc.exists:
-            raise HTTPException(status_code=404, detail="Operation job not found.")
-
-        job_data = job_doc.to_dict() or {}
-        if job_data.get("userId") != effective_user_id:
-            raise HTTPException(status_code=403, detail="You do not have access to this operation job.")
-
-        return format_operation_job(job_id, job_data)
-    except HTTPException:
-        raise
-    except Exception as e:
-        print(f"Error fetching operation job: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-
 @router.get("/jobs/operations")
 async def list_operation_jobs(request: Request, userId: Optional[str] = Query(None), limit: int = Query(20, ge=1, le=100)):
     """List recent operation jobs for the requesting user."""
@@ -557,6 +534,29 @@ async def get_operation_metrics(request: Request, userId: Optional[str] = Query(
         raise
     except Exception as e:
         print(f"Error computing operation metrics: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/jobs/operations/{job_id}")
+async def get_operation_job(job_id: str, request: Request, userId: Optional[str] = Query(None)):
+    """Get a single operation job owned by the requesting user."""
+    try:
+        effective_user_id = resolve_request_user_id(request, claimed_user_id=userId, required=API_REQUIRE_AUTH)
+        enforce_rate_limit("job-get", effective_user_id, RATE_LIMIT_READ_PER_WINDOW)
+
+        job_doc = db.collection("operation_jobs").document(job_id).get()
+        if not job_doc.exists:
+            raise HTTPException(status_code=404, detail="Operation job not found.")
+
+        job_data = job_doc.to_dict() or {}
+        if job_data.get("userId") != effective_user_id:
+            raise HTTPException(status_code=403, detail="You do not have access to this operation job.")
+
+        return format_operation_job(job_id, job_data)
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"Error fetching operation job: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 

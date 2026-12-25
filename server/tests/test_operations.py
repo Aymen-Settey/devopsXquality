@@ -806,12 +806,27 @@ def test_liste_des_planifications_triees(load):
     assert exc.value.status_code == 500
 
 
-def test_routes_get_schedules_et_metrics_masquees_par_job_id(load):
-    """Comportement actuel : GET /jobs/operations/{job_id} est déclaré avant ces 2 routes et les capte."""
-    client, _, _, _ = load(_OpsDb())
+def test_routes_get_schedules_et_metrics_atteintes_avant_job_id(load):
+    """GET /jobs/operations/schedules et /metrics sont déclarées avant /jobs/operations/{job_id}, qui les captait."""
+    db = _OpsDb({"operation_schedules/s1": {"userId": "u1", "createdAt": _ago(days=2)},
+                 "operation_schedules/s2": {"userId": "u1", "createdAt": _ago(days=1)},
+                 "operation_schedules/s3": {"userId": "u2", "createdAt": _ago(days=1)},
+                 "operation_jobs/j1": _job(status="completed"),
+                 "operation_jobs/j2": _job(status="failed", errorMessage="e")})
+    client, _, _, state = load(db)
 
-    assert client.get("/jobs/operations/schedules", params={"userId": "u1"}).json() == {"detail": "Operation job not found."}
-    assert client.get("/jobs/operations/metrics", params={"userId": "u1"}).json() == {"detail": "Operation job not found."}
+    r = client.get("/jobs/operations/schedules", params={"userId": "u1"})
+    assert r.status_code == 200
+    assert [s["id"] for s in r.json()["schedules"]] == ["s2", "s1"] and r.json()["count"] == 2
+
+    r = client.get("/jobs/operations/metrics", params={"userId": "u1", "days": 7})
+    assert r.status_code == 200
+    assert (r.json()["days"], r.json()["total"], r.json()["completed"], r.json()["failed"], r.json()["successRate"]) == (
+        7, 2, 1, 1, 50.0)
+    assert ("schedule-list", "u1", 60) in state.rate_limits and ("job-metrics", "u1", 60) in state.rate_limits
+
+    assert client.get("/jobs/operations/j1", params={"userId": "u1"}).json()["id"] == "j1"
+    assert client.get("/jobs/operations/absent", params={"userId": "u1"}).status_code == 404
 
 
 def test_mise_a_jour_de_planification(load):
