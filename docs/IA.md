@@ -226,6 +226,14 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
 - **Rattachement :** ligne **PA-22** du plan consolidé (`docs/analyse/plan-action.md`, § 3, sur `origin/develop`). Elle demande aussi ≥ 2 tests d'intégration, dont un contre l'émulateur Firebase : ils restent à faire.
 - **Erreur de l'IA rattrapée** (rappel de l'entrée précédente) : j'avais annoncé 21 tests existants, mais pytest en compte 23 (health 2, satellite 6, uav 9, weather 6).
 
+### 25/12/2026 — Fix (PA-22) : statut du plan après modification du seul titre d'une étape
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Bug** (trouvé par les tests de PA-22) : dans `update_treatment_step`, `if not body.completed:` est vrai aussi quand `completed` vaut `None`. Modifier seulement le titre d'une étape repassait donc un plan terminé en « active ».
+- **Correction :** une seule ligne, `if not body.completed:` → `if body.completed is False:` (`server/routers/treatments.py`, l. 357). Aucune autre modification : ni refonte, ni nouvelle fonctionnalité.
+- **Test :** marqueur `xfail(strict=True)` retiré de `test_modifier_seulement_le_titre_ne_change_pas_le_statut_du_plan`. Le test d'annulation (`completed=False` → plan « active ») vérifie que le comportement voulu est conservé.
+- **Résultat** (conteneur `python:3.12-slim` + `requirements.lock`, volume `oliveguard-pip-cache`) : **61 réussis, 0 échec, 0 xfail**. Le test qui était xfail passe. `routers/treatments.py` reste à 84 %.
+
 ## L — Ala Eddine Guidara
 
 ### 04-05/12/2026 — Chronométrage v0 : tentative de Codex, rejetée

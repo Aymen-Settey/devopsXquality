@@ -282,14 +282,6 @@ def test_annulation_etape_repasse_le_plan_en_actif(load):
     assert db.adds == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Bug connu : `if not body.completed:` est vrai quand completed vaut None, donc modifier "
-        "seulement le titre d'une étape repasse un plan terminé en « active ». "
-        "Correction prévue dans une PR fix: séparée ; retirer ce marqueur à ce moment-là."
-    ),
-)
 def test_modifier_seulement_le_titre_ne_change_pas_le_statut_du_plan(load):
     db = _plan_db(plan_status="completed", step1_completed=True)
     client, _ = load(db)

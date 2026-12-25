@@ -354,7 +354,7 @@ async def update_treatment_step(plan_id: str, step_id: str, body: StepUpdate):
             step_ref.update(update_data)
 
         # If a step was undone, revert plan to active
-        if not body.completed:
+        if body.completed is False:
             plan_snap = db.collection("treatment_plans").document(plan_id).get()
             if plan_snap.exists and plan_snap.to_dict().get("status") == "completed":
                 db.collection("treatment_plans").document(plan_id).update({"status": "active"})
