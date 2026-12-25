@@ -804,3 +804,142 @@ def test_lecture_du_verger_en_erreur_renvoie_500(load):
     r = client.post("/treatment-plans/ai-generate", data=FORM_PLAN)
 
     assert r.status_code == 500
+
+
+# ---------------------------------------------------------------------------
+# grove_timeline : branches restantes (formats de date, valeurs par défaut, NDVI mal formé)
+# ---------------------------------------------------------------------------
+
+def test_chronologie_valeurs_par_defaut_et_formats_de_date(load):
+    db = _FakeDb({
+        "analysis_history/a1": {"groveId": "g1"},  # ni nom, ni confiance, ni date
+        "analysis_history/a2": {"groveId": "g1", "timestamp": "2026-12-10 08:00"},  # date en chaîne
+        "treatment_logs/l1": {"groveId": "g1", "date": "2026-12-08"},
+        "alerts/al1": {"groveId": "g1", "date": "2026-12-07"},
+        "treatment_plans/p1": {"groveId": "g1"},
+        "treatment_plans/p1/steps/s0": {"completed": True, "dueDate": "2026-12-06"},  # sans completedAt
+        "groves/g1/vi_timeseries/v1": {"date": "2026-12-09", "ndvi": 0.5},  # nombre brut
+        "groves/g1/vi_timeseries/v2": {"date": "2026-12-05"},  # sans NDVI
+    })
+    client, _ = load(db)
+
+    events = client.get("/groves/g1/timeline").json()["events"]
+
+    assert [(e["type"], e["date"]) for e in events] == [
+        ("detection", "2026-12-10 08:00"), ("ndvi", "2026-12-09"), ("treatment", "2026-12-08"),
+        ("alert", "2026-12-07"), ("plan_step", "2026-12-06"), ("ndvi", "2026-12-05"), ("detection", ""),
+    ]
+    par_type = {(e["type"], e["date"]): e for e in events}
+    assert par_type[("detection", "")]["title"] == "Unknown"
+    assert par_type[("detection", "")]["description"] == "Detected with 0% confidence. Severity: N/A"
+    assert par_type[("treatment", "2026-12-08")]["title"] == "Treatment"
+    assert par_type[("treatment", "2026-12-08")]["description"] == " \u2014 "
+    assert par_type[("alert", "2026-12-07")]["title"] == "Grove alert"
+    assert par_type[("alert", "2026-12-07")]["description"] == ""
+    assert par_type[("plan_step", "2026-12-06")]["title"] == "Plan step"
+    assert par_type[("plan_step", "2026-12-06")]["description"] == "Plan:  \u2014 "
+    assert par_type[("ndvi", "2026-12-09")]["description"] == "NDVI value: 0.5000"
+    assert par_type[("ndvi", "2026-12-05")]["description"] == "NDVI value: N/A"
+
+
+def test_chronologie_ndvi_mal_forme_garde_les_lectures_precedentes(load):
+    db = _FakeDb({
+        "groves/g1/vi_timeseries/v1": {"date": "2026-12-09", "ndvi": {"mean": 0.6}},
+        "groves/g1/vi_timeseries/v2": {"date": "2026-12-08", "ndvi": {"mean": "illisible"}},
+        "groves/g1/vi_timeseries/v3": {"date": "2026-12-07", "ndvi": 0.4},
+    })
+    client, _ = load(db)
+
+    r = client.get("/groves/g1/timeline")
+
+    # Comportement actuel : la 2e lecture interrompt la boucle, la 1re reste, la 3e n'est pas lue.
+    assert r.status_code == 200
+    assert [(e["date"], e["description"]) for e in r.json()["events"]] == [("2026-12-09", "NDVI value: 0.6000")]
+
+
+def test_chronologie_source_principale_en_erreur_renvoie_500(load):
+    client, _ = load(_FakeDb(failing={"analysis_history"}))
+
+    assert client.get("/groves/g1/timeline").status_code == 500
+
+
+# ---------------------------------------------------------------------------
+# create_treatment_log : branches restantes (verger, géométrie, météo en panne)
+# ---------------------------------------------------------------------------
+
+class _DbSansVerger(_FakeDb):
+    """Faux Firestore dont la collection des vergers est illisible."""
+
+    def collection(self, name):
+        if name == "groves":
+            raise RuntimeError("Firestore indisponible")
+        return super().collection(name)
+
+
+FORM_JOURNAL = {"userId": "u1", "groveId": "g1", "date": "2026-12-20", "treatmentType": "spray"}
+
+
+def _meteo_interdite(*args, **kwargs):
+    raise AssertionError("aucun appel météo attendu")
+
+
+@pytest.mark.parametrize(
+    "docs",
+    [{}, {"groves/g1": {"name": "Petit", "geometry": {"coordinates": [[[10.0, 36.0], [11.0, 36.0]]]}}}],
+    ids=["verger-absent", "moins-de-3-sommets"],
+)
+def test_journal_sans_centre_calculable_pas_de_meteo(load, monkeypatch, docs):
+    db = _FakeDb(docs)
+    client, treatments = load(db, openweather_key="cle-meteo")
+    monkeypatch.setattr(treatments.http_requests, "get", _meteo_interdite)
+
+    r = client.post("/treatment-logs", data=FORM_JOURNAL)
+
+    assert r.status_code == 200
+    assert db.adds[0][1]["weather"] is None
+    assert db.adds[0][1]["groveName"] == ("Unknown Grove" if not docs else "Petit")
+
+
+def test_journal_geometrie_en_objets_lng_lat(load, monkeypatch):
+    points = [{"lng": 10, "lat": 36}, {"lng": 11, "lat": 36}, {"lng": 11, "lat": 37}, {"lng": 10, "lat": 37}]
+    db = _FakeDb({"groves/g1": {"name": "N", "geometry": {"coordinates": points}}})
+    client, treatments = load(db, openweather_key="cle-meteo")
+    appels = []
+
+    def fake_get(url, timeout):
+        appels.append(url)
+        return _WeatherResponse({"main": {"temp": 21, "humidity": 40}, "wind": {"speed": 2},
+                                 "weather": [{"description": "clear sky"}]})
+
+    monkeypatch.setattr(treatments.http_requests, "get", fake_get)
+
+    client.post("/treatment-logs", data=FORM_JOURNAL)
+
+    assert len(appels) == 1 and "lat=36.5" in appels[0] and "lon=10.5" in appels[0]
+
+
+def test_journal_meteo_en_panne_journal_tout_de_meme_cree(load, monkeypatch):
+    anneau = [[10.0, 36.0], [11.0, 36.0], [11.0, 37.0], [10.0, 37.0]]
+    db = _FakeDb({"groves/g1": {"name": "N", "geometry": {"coordinates": [anneau]}}})
+    client, treatments = load(db, openweather_key="cle-meteo")
+
+    def panne(url, timeout):
+        raise ConnectionError("OpenWeather indisponible")
+
+    monkeypatch.setattr(treatments.http_requests, "get", panne)
+
+    r = client.post("/treatment-logs", data=FORM_JOURNAL)
+
+    assert r.status_code == 200
+    assert len(db.adds) == 1
+    assert db.adds[0][1]["weather"] is None
+
+
+def test_journal_verger_illisible_renvoie_500(load):
+    db = _DbSansVerger()
+    client, _ = load(db)
+
+    r = client.post("/treatment-logs", data=FORM_JOURNAL)
+
+    assert r.status_code == 500
+    assert db.adds == []
