@@ -292,6 +292,25 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
   1. **Téléchargement caché.** Importer `main.py` charge `ml/model.py`, qui appelle `EfficientNetB0(weights="imagenet")` et télécharge donc des poids sur le réseau. Je l'ai repéré en lisant le code avant le premier lancement, et `ml.model` a été remplacé par un module factice.
   2. **Routes introuvables.** Mon premier test cherchait les routes dans `app.routes`. Avec FastAPI 0.168.4, les routes ajoutées par `include_router` n'y figurent plus directement : le test échouait alors que les routes répondaient (le test 2 passait). La vérification passe maintenant par le schéma OpenAPI public.
 
+### 25/12/2026 — PA-23 : seuils de couverture bloquants dans la CI
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** rendre la couverture backend bloquante dans le job `test-backend` de `.github/workflows/ci.yml`. C'est le seul job modifié (18 lignes ajoutées, aucune retirée). Le fichier appartient à A : relecture demandée à Aymen.
+- **Mesure préalable** (conteneur `python:3.12-slim` + `requirements.lock`, 108 tests) :
+  - `server/` hors `tests/` : **41,41 %** ;
+  - avec les fichiers de tests (`--cov=.`) : 54,63 % ;
+  - `routers/treatments.py` : 82,99 % ;
+  - `services/treatments.py` : 100 %.
+- **Choix :**
+  - **Seuil global de 41 %** sur `server/` hors `tests/`, avec `coverage report --omit="tests/*" --fail-under=41`. Un `--cov-fail-under` simple aurait compté les fichiers de tests, couverts à environ 99 %, et masqué une régression du code applicatif. Le périmètre est le même que celui de Sonar.
+  - **Points chauds refondus :** ≥ 60 % (cible du contrat), avec **une commande par fichier**. Un seul `--include` avec les deux fichiers vérifierait leur total commun (84,84 %), pas chacun d'eux.
+  - **Lizard `-C 15` non bloquant pour l'instant**, et expliqué en commentaire : `ai_generate_treatment_plan` (CCN 40) et `grove_timeline` (CCN 28) font échouer ce contrôle.
+- **Vérification locale** (mêmes commandes que le job) :
+  - code actuel : pytest 0, seuil global 0 (41 %), `routers/treatments.py` 0 (83 %), `services/treatments.py` 0 (100 %) ;
+  - sans `test_treatments.py` : `test_integration.py`, qui en importe le faux Firestore, échoue dès la collecte, donc pytest renvoie le code 2 et le job s'arrête déjà là ;
+  - sans `test_treatments.py` ni `test_integration.py` : pytest 0 (68 réussis), mais **seuil global en échec** (20 % < 41, code 2) et **`routers/treatments.py` en échec** (0 % < 60, code 2). Le seuil bloque donc vraiment.
+- **Erreur de l'IA rattrapée :** mon premier script de vérification affichait le code 0 dans tous les cas, parce que le pipe `| tail -1` masquait le code de sortie. Corrigé en relevant `$?` sans pipe. Le contrôle YAML (9 jobs, étapes de `test-backend` dans l'ordre) a été fait avec PyYAML.
+
 ## L — Ala Eddine Guidara
 
 ### 04-05/12/2026 — Chronométrage v0 : tentative de Codex, rejetée

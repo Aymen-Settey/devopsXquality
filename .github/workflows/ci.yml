@@ -103,6 +103,24 @@ jobs:
           python -m pytest tests
           --cov=. --cov-report=xml:coverage.xml --cov-report=term
           --junitxml=pytest-report.xml
+      # PA-23 : seuils de couverture bloquants (contrat qualité, § 2). Ils relisent le fichier
+      # .coverage produit par l'étape précédente.
+      # - Seuil global : server/ hors tests/ (même périmètre que Sonar, qui exclut server/tests/**),
+      #   fixé juste sous la valeur mesurée le 25/12/2026 (41,41 %) pour bloquer toute régression.
+      #   À relever à chaque gain de couverture.
+      # - Points chauds refondus : ≥ 60 % pour chaque fichier (un --include par fichier : avec les
+      #   deux fichiers ensemble, coverage vérifierait leur total commun, pas chacun d'eux).
+      # Lizard -C 15 n'est PAS encore bloquant : ai_generate_treatment_plan (CCN 40) et
+      # grove_timeline (CCN 28) de routers/treatments.py dépassent le seuil et feraient échouer
+      # chaque PR. Il le deviendra quand elles auront été refondues (PA-19).
+      - name: Seuil de couverture global (PA-23)
+        working-directory: server
+        run: python -m coverage report --omit="tests/*" --fail-under=41
+      - name: Seuil de couverture des points chauds refondus (PA-23)
+        working-directory: server
+        run: |
+          python -m coverage report --include=routers/treatments.py --fail-under=60
+          python -m coverage report --include=services/treatments.py --fail-under=60
       - name: Résumé de la couverture
         if: always()
         working-directory: server
