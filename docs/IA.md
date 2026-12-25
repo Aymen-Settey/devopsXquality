@@ -378,6 +378,47 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
 - **Tests :** **178 réussis, 0 échec**. `test_treatments.py` a 139 lignes ajoutées et 0 retirée. Les 3 seuils de couverture PA-23 passent (43 %, 90 %, 100 %).
 - **Erreur de l'IA rattrapée :** le cas de test « fonction de 61 NLOC » que j'avais généré mesurait en réalité 62 NLOC (j'avais oublié de compter la ligne `def`). J'ai ajouté une vérification à la limite exacte (60 → passe, 61 → échoue), et c'est elle qui est retenue.
 
+### 25/12/2026 — Refonte de `routers/analysis.py` : `analyze_image` et `smart_recommendation` (PA-19, PA-20, PA-22, PA-23)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Plan validé par K avant toute modification.
+- **Commit 1, tests sans code modifié :** nouveau fichier `server/tests/test_analysis.py`, 20 cas.
+  - **Faux utilisés :** Firestore, Cloudinary, modèle ML (`ml.model`), notifications, OpenWeather et Gemini. Le faux Firestore et le faux Gemini sont importés de `test_treatments.py`. `ml.constants`, numpy et shapely sont les vrais modules. Aucun réseau.
+  - **`analyze_image` :** modèle absent, feuille saine, maladie avec alerte et notification, gravité High → `anomaly`, classe hors liste → « Unknown », association GPS (2 formats de contour), point hors verger, lecture des vergers en panne, échec Cloudinary.
+  - **`smart_recommendation` :** recommandation locale (titres, jours, priorités), maladie inconnue, surface et chaleur, Gemini valide (contenu du prompt), Gemini sans verger ni météo, 3 échecs Gemini, verger inexistant, toutes les lectures en panne.
+  - **Résultat :** couverture de `routers/analysis.py` **0 % → 80 %** (v0 : 0 %), 198 tests réussis.
+- **Commit 2, refonte :**
+  - nouveau fichier `server/services/analysis.py` : 16 fonctions pures. 4 fonctions de `services/treatments.py` sont réutilisées là où le code d'origine était identique : saison, lecture de la météo, contexte des analyses, lecture de la réponse Gemini ;
+  - la route ne fait plus qu'orchestrer, avec 7 fonctions d'entrée-sortie dans le routeur ;
+  - 34 cas purs dans `server/tests/test_analysis_service.py`.
+- **Équivalence vérifiée** par un script hors dépôt qui compare l'ancienne et la nouvelle version sur **3 315 scénarios** : 435 pour `analyze_image`, 2 880 pour `smart_recommendation`. Résultat : **0 écart** sur le code HTTP, le JSON, les documents écrits, les notifications, les appels Cloudinary, les prompts Gemini et les messages console. Contrôle du script : une modification volontaire (« watch » → « Watch ») produit 270 écarts.
+- **Deux différences assumées, sans effet visible dans les tests :**
+  - `datetime.now()` n'est plus appelé qu'une fois dans `smart_recommendation`, au lieu de 2 quand Gemini est utilisé ;
+  - shapely est importé après la lecture des vergers, et non avant. Cela ne change rien tant que shapely est installé.
+- **Commit 3, CI :** job `test-backend` seulement. `routers/analysis.py` et `services/analysis.py` sont ajoutés au seuil de couverture de 60 % (un `--include` par fichier) et à l'étape Lizard (`-C 15 -T nloc=60`). Les étapes ont été vérifiées telles qu'écrites dans `ci.yml` (lecture du YAML, puis `bash -e`) :
+  - code actuel → toutes les étapes passent ;
+  - sans les 2 fichiers de tests d'analyse → le seuil échoue (18 % < 60) ;
+  - ancien routeur → Lizard échoue (2 alertes).
+- **Mesures** (image `oliveguard-analyse:etape2`, radon 6.0.1, lizard 1.26.1) :
+
+  | | Avant (= v0) | Après | Cible |
+  |---|---|---|---|
+  | `smart_recommendation` : CC radon / CCN / NLOC | E (39) / 39 / 134 | **A (3) / 3 / 27** | ≤ 15 / ≤ 60 |
+  | `analyze_image` : CC radon / CCN / NLOC | D (24) / 24 / 95 | **B (8) / 8 / 34** | ≤ 15 / ≤ 60 |
+  | Routeur : CCN max / NLOC max | 39 / 134 | **13 / 46** (`delete_analysis`, non modifiée) | ≤ 15 / ≤ 60 |
+  | Service : CCN max / NLOC max | — | 8 / 32 | ≤ 15 / ≤ 60 |
+  | MI de `routers/analysis.py` | A (19,25) | **A (37,78)** | ≥ B |
+  | MI de `services/analysis.py` | — | A (48,38) | — |
+  | Alertes `-C 15 -T nloc=60` | 2 (code 1) | **0 (code 0)** | 0 |
+  | Couverture routeur / service | 0 % → 80 % (commit 1) | 74 % / 100 % | ≥ 60 % |
+  | Couverture globale (hors `tests/`) | 43 % | 48 % | seuil CI : 48 % |
+
+- **Tests :** **232 réussis, 0 échec**. `test_analysis.py` est inchangé entre les commits 1 et 2, et ses 20 cas passent sur les deux versions du routeur.
+- **À signaler à Ala (L) :** ses actions PA-14 à PA-17 visent aussi ce fichier (ordre Cloudinary/modèle, `detail=str(e)`, appels HTTP synchrones, `print`). La refonte **les conserve à l'identique** ; elles sont maintenant chacune à un seul endroit.
+- **Erreurs de l'IA rattrapées :**
+  - mon script Python a réécrit les fichiers en fins de ligne Windows (CRLF), alors que le dépôt impose LF. Git l'a signalé, et les fichiers ont été reconvertis avant toute mesure ;
+  - dans le premier jet du service, j'avais sorti le test de chaleur de la boucle et changé l'ordre des clés de la réponse JSON. J'ai rétabli le code d'origine avant la comparaison ;
+  - dans un contrôle, un `| tail` a de nouveau masqué un code de sortie. Le résultat a été lu sur le nombre d'écarts, pas sur ce code.
+
 ## L — Ala Eddine Guidara
 
 ### 04-05/12/2026 — Chronométrage v0 : tentative de Codex, rejetée
