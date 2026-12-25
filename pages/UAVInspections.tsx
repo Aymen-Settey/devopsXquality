@@ -243,7 +243,7 @@ export const UAVInspections: React.FC = () => {
       }
     };
 
-    fetchData();
+    void fetchData();
   }, []);
 
   const selectedInspection = useMemo(

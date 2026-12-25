@@ -231,7 +231,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ isDarkMode }) => {
     backgroundColor: isDarkMode ? '#1e293b' : '#fff',
     color: isDarkMode ? '#fff' : '#000',
   };
-  const tickStyle = { fill: isDarkMode ? '#94a3b8' : '#94a3b8', fontSize: 12 };
+  const tickStyle = { fill: '#94a3b8', fontSize: 12 };
 
   if (loading) {
     return (

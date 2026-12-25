@@ -22,4 +22,6 @@ app.include_router(bench.router)
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    # L'image Docker lance ce fichier : dans un conteneur, l'API doit écouter sur toutes les interfaces
+    # pour que Docker puisse publier le port 8000. Exception justifiée à python:S8392 (PA-28).
+    uvicorn.run(app, host="0.0.0.0", port=8000)  # NOSONAR
