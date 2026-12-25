@@ -158,6 +158,32 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
 - **Point signalé par l'IA :** la restriction exclut aussi 3 fonctions de plus de 60 NLOC qui ne figuraient pas dans la liste des fichiers laissés en l'état, car leur CCN est ≤ 15 : `services/orthomosaic.py` `inspect_and_preview` (106), `routers/alerts.py` `check_alerts` (78) et `routers/users.py` `update_user_role` (68). Elles sont nommées dans la note, plutôt que de disparaître sans le dire.
 - **Ordre :** mon entrée du 06/12 avait été placée avant celle du 05/12 de L ; elle a été remise dans l'ordre chronologique, sans changer le contenu.
 
+### 25/12/2026 — Improve : tests unitaires de `routers/treatments.py` (avant refonte)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** écrire des tests avant toute refonte du point chaud `routers/treatments.py`, sans modifier le code applicatif. Fichier créé : `server/tests/test_treatments.py`.
+- **Méthode :** la même que les tests de L (`test_weather_tolerance.py`, `test_satellite_tolerance.py`, `test_health.py`). `config`, `cloudinary` et `requests.get` sont remplacés par `sys.modules` et `monkeypatch`, et Firestore par un faux en mémoire. Aucun mode `EXTERNAL_APIS` n'a été ajouté. `utils.haversine_meters` et `ml.constants` sont les vrais modules.
+- **Couverture :** 12 fonctions de test, soit 16 cas.
+  - `update_treatment_step` :
+    - ordre obligatoire des étapes : 400, sans aucune écriture ;
+    - distance GPS ;
+    - type de traitement déduit du titre (5 cas) ;
+    - journal créé à la fin d'une étape ;
+    - produit et notes saisis ;
+    - retour du plan en « active » quand on annule une étape.
+  - `ai_generate_treatment_plan` : modèle de secours, avec et sans météo.
+  - `grove_timeline` : fusion et tri, limite, erreur NDVI tolérée.
+- **Bug connu :** modifier seulement le titre d'une étape repasse un plan terminé en « active ». Le test est marqué `xfail(strict=True)` avec son explication. La correction viendra dans une PR `fix:` séparée.
+- **Résultats** (conteneur `python:3.12-slim` + `requirements.lock`, `pytest --cov=.`) :
+  - `routers/treatments.py` : **0 % avant** (433 lignes, 433 non couvertes), **48 % après** (223 lignes non couvertes) ;
+  - suite complète : 38 réussis, 1 xfail, 0 échec ;
+  - les 23 tests existants passent toujours.
+- **Reste à faire :** le plan d'action vise ≥ 60 % par point chaud, plus ≥ 2 tests d'intégration. Les 48 % ne l'atteignent pas : les routes `confirm`, `get`, `delete`, `complete`, `archive` et `treatment-logs` ne faisaient pas partie du périmètre demandé.
+- **Erreurs de l'IA rattrapées :**
+  1. **Mauvais nombre de tests existants.** J'avais annoncé 21 tests existants, mais le lancement en compte 23 (health 2, satellite 6, uav 9, weather 6). J'avais compté 5 tests pour satellite et 5 pour weather.
+  2. **Installation interminable.** Le premier lancement installait `requirements.txt`, non figé : PyTorch avec CUDA, plus de 2,5 Go, toujours en cours après 24 min. Il a été arrêté, et l'installation refaite depuis `requirements.lock`, figé avec empreintes et PyTorch CPU.
+  3. **Bibliothèque système manquante.** `python:3.12-slim` n'a pas `libexpat1`, dont rasterio a besoin : la collecte de `test_uav_smoke.py` échouait. Ajouté par `apt-get`, comme dans `server/Dockerfile`.
+
 ## L — Ala Eddine Guidara
 
 ### 04-05/12/2026 — Chronométrage v0 : tentative de Codex, rejetée
