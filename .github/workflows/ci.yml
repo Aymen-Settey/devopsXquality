@@ -1,7 +1,7 @@
-# Pipeline d'intégration continue d'OliveGuard — squelette S2.
-# Objectif S2 : la chaîne complète tourne et reste verte, même imparfaite.
-# Les contrôles bloquants (Quality Gate, sécurité, couverture) arrivent en S4–S6 :
-# d'ici là, les analyses sont publiées comme rapports, sans faire échouer le pipeline.
+# Pipeline d'intégration continue d'OliveGuard, lancé sur chaque PR et chaque push sur develop ou main.
+# Bloquants : compilation, tests (avec seuil de couverture frontend), types TypeScript, secrets (Gitleaks),
+# dépendances vulnérables (npm audit, pip-audit, Trivy).
+# Rapportés sans bloquer pour l'instant : complexité, Quality Gate SonarQube Cloud (PA-03).
 name: ci
 
 on:
@@ -66,16 +66,16 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
-          cache-dependency-path: server/requirements.txt
-      - name: Installation des dépendances
-        run: pip install -r server/requirements.txt
+          cache-dependency-path: server/requirements.lock
+      - name: Installation des dépendances (versions figées, les mêmes que dans l'image Docker)
+        run: pip install -r server/requirements.lock
       - name: Compilation de tous les modules
         run: python -m compileall -q server
-      - name: Cohérence des dépendances (rapport, non bloquant en S2)
+      - name: Cohérence des dépendances (rapport, non bloquant)
         continue-on-error: true
         run: pip check
       - name: Versions résolues
-        # requirements.txt ne fige aucune version (défaut D-02) : on garde la trace de ce que la CI a installé.
+        # Trace de ce que la CI a réellement installé depuis requirements.lock (défaut D-02, PA-26).
         run: pip freeze > pip-freeze-ci.txt
       - uses: actions/upload-artifact@v7
         with:
@@ -92,10 +92,10 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
-          cache-dependency-path: server/requirements.txt
+          cache-dependency-path: server/requirements.lock
       - name: Installation des dépendances et des outils de test
         run: |
-          pip install -r server/requirements.txt
+          pip install -r server/requirements.lock
           pip install pytest==9.0.3 pytest-cov==7.1.0
       - name: Tests et couverture
         working-directory: server
@@ -130,14 +130,14 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Tests frontend
-        run: |
-          if node -e "process.exit(require('./package.json').scripts?.test ? 0 : 1)"; then
-            npm test
-          else
-            echo "### Frontend : aucun test (Vitest prévu en S4)" >> "$GITHUB_STEP_SUMMARY"
-            echo "Aucun script npm 'test' : étape à remplacer par Vitest en S4."
-          fi
+      - name: Tests et couverture (Vitest ; échoue sous 60 % de lignes sur un des modules visés, PA-32)
+        run: npm test
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: frontend-tests
+          path: coverage/lcov.info
+          retention-days: 7
 
   analyse-statique:
     runs-on: ubuntu-latest
@@ -185,8 +185,7 @@ jobs:
           retention-days: 7
 
   secrets:
-    # DevSecOps : détection de secrets commités (Gitleaks, même version que la mesure v0).
-    # Rapporté mais NON bloquant pour l'instant (comme les autres contrôles avant S6) : passer exit-code à 1 pour bloquer.
+    # DevSecOps, bloquant (PA-24) : détection de secrets commités (Gitleaks, même version que la mesure v0).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -195,20 +194,56 @@ jobs:
           fetch-depth: 0
       - name: Analyse Gitleaks (historique complet)
         run: |
-          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.24.2             detect --source /repo --redact --no-banner --exit-code 0             --report-format json --report-path /repo/gitleaks-rapport.json
+          code=0
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.24.2 \
+            detect --source /repo --redact --no-banner --exit-code 1 \
+            --report-format json --report-path /repo/gitleaks-rapport.json || code=$?
           nb=$(python3 -c "import json;print(len(json.load(open('gitleaks-rapport.json'))))")
           echo "### Gitleaks : ${nb} secret(s) détecté(s) dans l'historique" >> "$GITHUB_STEP_SUMMARY"
+          exit $code
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
           name: gitleaks-rapport
           path: gitleaks-rapport.json
           retention-days: 7
 
+  dependances:
+    # DevSecOps, bloquant : dépendances vulnérables (PA-25, PA-26, PA-27).
+    # Les trois contrôles s'exécutent toujours, pour voir tous les problèmes en une seule fois.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Dépendances npm (npm audit, HIGH et CRITICAL)
+        run: npm audit --package-lock-only --audit-level=high
+      - name: Dépendances Python (pip-audit, versions figées)
+        if: ${{ !cancelled() }}
+        # Exceptions documentées dans docs/mesures/v1/securite/dependances.md, à retirer dès qu'un correctif convient :
+        # - CVE-2026-137940 (pillow 13.0.0) : aucune version corrigée publiée ;
+        # - CVE-2026-145808 (transformers) : le correctif impose deepforest 1.5.2 au lieu de 2.1.0, ce qui
+        #   changerait le modèle de détection ; la faille touche « transformers serve », qu'OliveGuard n'utilise pas.
+        run: |
+          pip install pip-audit==2.10.1
+          pip-audit -r server/requirements.lock --disable-pip --no-deps \
+            --ignore-vuln CVE-2026-137940 --ignore-vuln CVE-2026-145808
+      - name: Dépôt (Trivy, HIGH et CRITICAL corrigeables)
+        if: ${{ !cancelled() }}
+        # Secrets : déjà cherchés par Gitleaks, dans tout l'historique.
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" aquasec/trivy:0.58.2 \
+            fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 /repo
+
   sonar:
-    # Analyse SonarQube Cloud (ISO 5055 : fiabilité, sécurité, maintenabilité) avec la couverture backend.
+    # Analyse SonarQube Cloud (ISO 5055 : fiabilité, sécurité, maintenabilité) avec les couvertures backend et frontend.
     # Paramètres dans sonar-project.properties. Quality Gate rapporté mais NON bloquant avant S6.
     # Étapes reprises de la documentation SonarSource (SonarQube Cloud + GitHub Actions).
-    needs: test-backend
+    needs: [test-backend, test-frontend]
     runs-on: ubuntu-latest
     env:
       # Absent pour les PR Dependabot (les secrets d'Actions ne leur sont pas transmis) : l'analyse est alors sautée.
@@ -223,6 +258,11 @@ jobs:
         with:
           name: backend-tests
           path: server/
+      - name: Récupération de la couverture frontend
+        uses: actions/download-artifact@v8
+        with:
+          name: frontend-tests
+          path: coverage/
       - name: Analyse SonarQube Cloud
         if: env.SONAR_TOKEN != ''
         # Action tierce épinglée sur un SHA de commit complet (règle Sonar githubactions : une étiquette
@@ -241,7 +281,7 @@ jobs:
   publish-artifact:
     # Livrable versionné seulement pour le code intégré (push sur develop ou main), pas pour les PR.
     if: github.event_name == 'push'
-    needs: [test-frontend, test-backend, analyse-statique]
+    needs: [test-frontend, test-backend, analyse-statique, secrets, dependances]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
