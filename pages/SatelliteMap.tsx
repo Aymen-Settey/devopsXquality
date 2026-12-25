@@ -531,7 +531,7 @@ export const SatelliteMap: React.FC = () => {
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          handleDeleteGrove(grove.id);
+                          void handleDeleteGrove(grove.id);
                         }}
                         className="p-1 text-slate-400 hover:text-red-500 transition-colors flex-shrink-0"
                       >
@@ -743,11 +743,11 @@ export const SatelliteMap: React.FC = () => {
                         <button
                           onClick={() => {
                             if (actionFeedback.action === 'sync') {
-                              handleSyncSatellite(selectedGrove);
+                              void handleSyncSatellite(selectedGrove);
                             } else if (actionFeedback.action === 'health') {
-                              handleComputeHealth(selectedGrove);
+                              void handleComputeHealth(selectedGrove);
                             } else {
-                              handleSyncAndCompute(selectedGrove);
+                              void handleSyncAndCompute(selectedGrove);
                             }
                           }}
                           className="px-2 py-1 rounded bg-white/80 dark:bg-slate-800/80 border border-current/30 hover:bg-white dark:hover:bg-slate-800 transition-colors"
