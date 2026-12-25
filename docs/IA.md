@@ -311,6 +311,39 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
   - sans `test_treatments.py` ni `test_integration.py` : pytest 0 (68 réussis), mais **seuil global en échec** (20 % < 41, code 2) et **`routers/treatments.py` en échec** (0 % < 60, code 2). Le seuil bloque donc vraiment.
 - **Erreur de l'IA rattrapée :** mon premier script de vérification affichait le code 0 dans tous les cas, parce que le pipe `| tail -1` masquait le code de sortie. Corrigé en relevant `$?` sans pipe. Le contrôle YAML (9 jobs, étapes de `test-backend` dans l'ordre) a été fait avec PyYAML.
 
+### 25/12/2026 — Refonte (PA-19, PA-20) : `ai_generate_treatment_plan`
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Étape 1, les tests d'abord, sans code modifié :** 9 cas ajoutés à `server/tests/test_treatments.py`.
+  - **Gemini simulé** par un faux module `google.genai`, sans réseau : réponse valide (3 formats), JSON invalide, erreur de l'API, liste vide (dans ces trois derniers cas, repli sur le calendrier).
+  - **Contenu du prompt** vérifié : 5 analyses les plus récentes, traitements, tendance NDVI, météo.
+  - **Pannes :** historique et météo en panne tolérés ; verger illisible → 500.
+  - **Résultat :** 117 réussis. Les lignes 33-189 de la route sont toutes couvertes, et `routers/treatments.py` passe de 83 à 90 %.
+- **Étape 2, refonte :**
+  - 12 fonctions pures ajoutées à `server/services/treatments.py` : `season_for_month`, `parse_weather`, `weather_context`, `scans_context`, `treatments_context`, `ndvi_context`, `build_treatment_prompt`, `parse_gemini_steps`, `describe_step`, `fallback_steps`, `plan_context`, et la constante `DEFAULT_PLAN_STEPS` ;
+  - 3 fonctions d'entrée-sortie dans le routeur : `_fetch_weather`, `_safe_context`, `_ask_gemini` ;
+  - 31 cas purs ajoutés à `test_treatments_service.py`.
+- **Choix :**
+  - **Prompt.** Son texte a été extrait automatiquement de l'ancienne route, pour être identique au caractère près.
+  - **Réponse Gemini qui n'est pas une liste** : renvoyée telle quelle, comme avant (décision de K). Un test le fixe.
+  - **Appels Firestore.** Ils restent dans le routeur. `_safe_context` reproduit les trois `try/except` (lecture **et** mise en forme).
+  - **`datetime.now()`** est appelé une fois au lieu de deux.
+- **Équivalence vérifiée** par un script hors dépôt : l'ancienne et la nouvelle route, lancées côte à côte sur **51 scénarios**, donnent **0 écart** (code, réponse et prompt envoyé). Les scénarios combinent Gemini (absent, valide, invalide, erreur, objet, vide), la météo (absente, chaude, en panne, douce), l'historique (présent ou en panne), une maladie inconnue, une surface de 0 et un verger absent.
+- **Mesures** (radon 6.0.1 et lizard 1.26.1, image `oliveguard-analyse:etape2`) :
+
+  | | v0 | Avant | Après | Cible |
+  |---|---|---|---|---|
+  | CC Radon de `ai_generate_treatment_plan` | E (40) | E (40) | **B (7)** | ≤ 15 |
+  | CCN / NLOC Lizard | 40 / 135 | 40 / 135 | **7 / 38** | ≤ 15 / ≤ 60 |
+  | MI de `routers/treatments.py` | C (5,68) | B (14,12) | **B (18,44)** | ≥ B |
+  | Alertes Lizard (CCN > 15) dans le fichier | 3 | 2 | **1** (`grove_timeline`, 28) | 0 |
+  | CC max / MI de `services/treatments.py` | — | 8 / A (58,15) | 8 / A (41,91) | ≤ 15 |
+  | Couverture routeur / service | 0 % / — | 83 % / 100 % | **89 % / 100 %** | ≥ 60 % |
+
+- **Tests :** **148 réussis, 0 échec**. Les tests existants ne sont pas modifiés : `git diff --numstat` montre 136 lignes ajoutées et 0 retirée dans `test_treatments.py`. Les 3 seuils PA-23 passent : global 43 %, routeur 89 %, service 100 %.
+- **Point signalé :** `build_treatment_prompt` prend 11 paramètres. Ils sont nommés et obligatoires (`*`), ce qui reste sous le seuil Sonar par défaut de `python:S107` (13).
+- **Erreurs de l'IA :** aucune erreur de fond à signaler sur cette tâche.
+
 ## L — Ala Eddine Guidara
 
 ### 04-05/12/2026 — Chronométrage v0 : tentative de Codex, rejetée

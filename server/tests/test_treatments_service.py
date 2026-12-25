@@ -175,3 +175,143 @@ def test_serialisation_dates_et_id():
 def test_serialisation_laisse_chaines_et_none():
     out = rules.serialize_step({"dueDate": "2026-12-30", "completedAt": None}, "s1")
     assert out == {"dueDate": "2026-12-30", "completedAt": None, "id": "s1"}
+
+
+# ===========================================================================
+# Génération du plan (extrait de ai_generate_treatment_plan)
+# ===========================================================================
+
+@pytest.mark.parametrize(
+    "mois, saison",
+    [(12, "Winter"), (1, "Winter"), (2, "Winter"), (3, "Spring"), (5, "Spring"),
+     (6, "Summer"), (8, "Summer"), (9, "Autumn"), (11, "Autumn")],
+)
+def test_saison_selon_le_mois(mois, saison):
+    assert rules.season_for_month(mois) == saison
+
+
+METEO_OW = {"main": {"temp": 38, "humidity": 85}, "wind": {"speed": 3}, "weather": [{"description": "clear sky"}]}
+
+
+def test_lecture_de_la_reponse_meteo():
+    assert rules.parse_weather(METEO_OW) == {"temp": 38, "humidity": 85, "wind": 3, "description": "clear sky"}
+
+
+def test_reponse_meteo_incomplete_leve_une_erreur():
+    with pytest.raises(KeyError):
+        rules.parse_weather({"main": {"temp": 20}})
+
+
+def test_ligne_meteo_du_prompt():
+    meteo = rules.parse_weather(METEO_OW)
+    assert rules.weather_context(meteo) == "Weather: 38\u00b0C, 85% humidity, 3 m/s wind, clear sky"
+    assert rules.weather_context(None) == ""
+
+
+def test_analyses_recentes_triees_et_limitees_a_cinq():
+    scans = [{"diseaseName": f"M{i}", "timestamp": f"2026-12-0{i}T08:00:00"} for i in range(1, 7)]
+    assert rules.scans_context(scans) == (
+        "Recent scans: M6 (2026-12-06), M5 (2026-12-05), M4 (2026-12-04), M3 (2026-12-03), M2 (2026-12-02)")
+    assert rules.scans_context([]) == ""
+
+
+def test_analyse_avec_date_objet_tronquee_au_jour():
+    assert rules.scans_context([{"diseaseName": "X", "timestamp": NOW}]) == "Recent scans: X (2026-12-25)"
+
+
+def test_traitements_recents():
+    logs = [{"product": "A", "date": "2026-12-01"}, {"product": "B", "date": "2026-12-09T10:00:00"}]
+    assert rules.treatments_context(logs) == "Recent treatments: B on 2026-12-09, A on 2026-12-01"
+    assert rules.treatments_context([]) == ""
+
+
+def test_tendance_ndvi_recente_vers_ancienne():
+    records = [
+        {"date": "2026-12-01", "ndvi": {"mean": 0.58}},
+        {"date": "2026-12-05", "ndvi": {"mean": 0.61234}},
+        {"date": "2026-12-03", "ndvi": 0.7},  # pas un dict : ignorée
+        {"date": "2026-12-04", "ndvi": {}},  # dict sans moyenne : compte 0
+    ]
+    assert rules.ndvi_context(records) == "NDVI trend (recent\u2192old): 0.612 \u2192 0.000 \u2192 0.580"
+    assert rules.ndvi_context([{"date": "2026-12-01", "ndvi": 0.5}]) == ""
+
+
+PROMPT_ARGS = dict(
+    disease_name="Peacock Spot", confidence=0.874, severity="High", grove_name="Oliveraie Nord",
+    grove_area=2.5, season="Winter", month_year="December 2026", weather_ctx="Weather: 20\u00b0C",
+    scans_ctx="", treatments_ctx="Recent treatments: Cuivre on 2026-12-03", ndvi_ctx="",
+)
+
+
+def test_prompt_avec_contexte_et_sections_vides():
+    prompt = rules.build_treatment_prompt(**PROMPT_ARGS)
+
+    assert prompt.startswith("You are an expert olive tree agronomist.")
+    assert "Disease: Peacock Spot (87% confidence, High severity)" in prompt
+    assert "Location: Oliveraie Nord (2.5 ha)\nSeason: Winter (December 2026)\nWeather: 20\u00b0C\n" in prompt
+    assert "Grove History:\n- No previous scans\nRecent treatments: Cuivre on 2026-12-03\n- No NDVI data available\n" in prompt
+    assert "appropriate for 2.5 hectares" in prompt
+    assert "- Consider Winter season timing" in prompt
+    assert prompt.endswith("Return ONLY the JSON array, no other text.")
+
+
+def test_prompt_exige_des_arguments_nommes():
+    with pytest.raises(TypeError):
+        rules.build_treatment_prompt("Peacock Spot")  # pylint: disable=missing-kwoa
+
+
+@pytest.mark.parametrize(
+    "texte",
+    ['```json\n[{"title": "A"}]\n```', 'Plan :\n```\n[{"title": "A"}]\n```\nFin', '  [{"title": "A"}]\n'],
+)
+def test_lecture_reponse_gemini(texte):
+    assert rules.parse_gemini_steps(texte) == [{"title": "A"}]
+
+
+def test_reponse_gemini_non_liste_renvoyee_telle_quelle():
+    # Comportement actuel conservé (décision de K) : pas de validation de schéma.
+    assert rules.parse_gemini_steps('{"title": "A"}') == {"title": "A"}
+
+
+def test_reponse_gemini_invalide_leve_une_erreur():
+    with pytest.raises(ValueError):
+        rules.parse_gemini_steps("ceci n'est pas du JSON")
+
+
+@pytest.mark.parametrize(
+    "meteo, surface, attendu",
+    [
+        (None, 0, "Base."),
+        ({"temp": 35, "humidity": 80}, 0, "Base."),  # seuils stricts : 35 et 80 ne déclenchent rien
+        ({"temp": 35.5, "humidity": 50}, 0,
+         "Base. Note: High temperature (35.5\u00b0C) \u2014 apply in early morning or evening."),
+        ({"temp": 20, "humidity": 81}, 0,
+         "Base. Note: High humidity (81%) \u2014 monitor for secondary fungal issues."),
+        ({}, 1.5, "Base. Coverage: 1.5 hectares."),
+    ],
+)
+def test_description_completee_selon_meteo_et_surface(meteo, surface, attendu):
+    assert rules.describe_step("Base.", meteo, surface) == attendu
+
+
+def test_plan_de_secours_selon_le_calendrier():
+    calendrier = {"Maladie": [
+        {"title": "T0", "description": "D0", "dayOffset": 0},
+        {"title": "T1", "description": "D1", "dayOffset": 7},
+    ]}
+    etapes = rules.fallback_steps("Maladie", {"temp": 40, "humidity": 50}, 0, calendrier)
+
+    assert [(e["title"], e["dayOffset"], e["priority"]) for e in etapes] == [("T0", 0, "high"), ("T1", 7, "medium")]
+    assert etapes[0]["description"].startswith("D0 Note: High temperature (40")
+    assert calendrier["Maladie"][0]["description"] == "D0"  # calendrier non modifié
+
+
+def test_plan_de_secours_maladie_inconnue():
+    etapes = rules.fallback_steps("Inconnue", None, 0, {})
+    assert [e["title"] for e in etapes] == ["Consult agronomist", "Apply recommended treatment", "Monitor and re-assess"]
+    assert [e["priority"] for e in etapes] == ["high", "medium", "medium"]
+
+
+def test_contexte_du_plan():
+    assert rules.plan_context(None, "Winter", "Oliveraie Nord", 2.5) == {
+        "weather": None, "season": "Winter", "groveName": "Oliveraie Nord", "groveArea": 2.5}

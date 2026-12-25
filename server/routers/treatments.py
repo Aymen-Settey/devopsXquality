@@ -29,6 +29,40 @@ class StepUpdate(BaseModel):
     completionLng: Optional[float] = None
 
 
+def _fetch_weather(latitude, longitude):
+    """Current weather at the scan point, or None (no key, no position, or API failure)."""
+    if not (latitude and longitude and OPENWEATHER_API_KEY):
+        return None
+    try:
+        wr = http_requests.get(
+            f"https://api.openweathermap.org/data/2.5/weather?lat={latitude}&lon={longitude}&appid={OPENWEATHER_API_KEY}&units=metric",
+            timeout=5).json()
+        return step_rules.parse_weather(wr)
+    except Exception:
+        return None
+
+
+def _safe_context(read) -> str:
+    """Prompt section built from Firestore, or "" if reading or formatting fails."""
+    try:
+        return read()
+    except Exception:
+        return ""
+
+
+def _ask_gemini(prompt):
+    """Steps proposed by Gemini, or None (no key, API failure or unreadable answer)."""
+    try:
+        if GEMINI_API_KEY:
+            from google import genai
+            client = genai.Client(api_key=GEMINI_API_KEY)
+            response = client.models.generate_content(model="gemini-2.0-flash", contents=prompt)
+            return step_rules.parse_gemini_steps(response.text)
+    except Exception as e:
+        print(f"Gemini treatment generation failed (using fallback): {e}")
+    return None
+
+
 @router.post("/treatment-plans/ai-generate")
 async def ai_generate_treatment_plan(
     userId: str = Form(...),
@@ -41,8 +75,6 @@ async def ai_generate_treatment_plan(
 ):
     """AI-powered treatment plan generation. Returns preview steps (NOT saved yet)."""
     try:
-        import json as json_module
-
         # 1. Gather context
         grove_name = "Unknown Grove"
         grove_area = 0
@@ -52,137 +84,29 @@ async def ai_generate_treatment_plan(
             grove_name = gd.get("name", grove_name)
             grove_area = gd.get("areaHectares", 0)
 
-        # Weather
-        weather_ctx = ""
-        weather_data = None
-        if latitude and longitude and OPENWEATHER_API_KEY:
-            try:
-                wr = http_requests.get(
-                    f"https://api.openweathermap.org/data/2.5/weather?lat={latitude}&lon={longitude}&appid={OPENWEATHER_API_KEY}&units=metric",
-                    timeout=5).json()
-                weather_data = {
-                    "temp": wr["main"]["temp"], "humidity": wr["main"]["humidity"],
-                    "wind": wr["wind"]["speed"], "description": wr["weather"][0]["description"]
-                }
-                weather_ctx = f"Weather: {weather_data['temp']}\u00b0C, {weather_data['humidity']}% humidity, {weather_data['wind']} m/s wind, {weather_data['description']}"
-            except Exception:
-                pass
+        weather_data = _fetch_weather(latitude, longitude)
+        now = datetime.datetime.now()
+        season = step_rules.season_for_month(now.month)
 
-        # Season
-        month = datetime.datetime.now().month
-        season = "Winter" if month in [12,1,2] else "Spring" if month in [3,4,5] else "Summer" if month in [6,7,8] else "Autumn"
+        # 2. Build prompt (grove history: scans, treatments, NDVI trend)
+        prompt = step_rules.build_treatment_prompt(
+            disease_name=diseaseName, confidence=confidence, severity=severity,
+            grove_name=grove_name, grove_area=grove_area, season=season,
+            month_year=now.strftime("%B %Y"),
+            weather_ctx=step_rules.weather_context(weather_data),
+            scans_ctx=_safe_context(lambda: step_rules.scans_context(
+                s.to_dict() for s in db.collection("analysis_history").where("groveId", "==", groveId).get())),
+            treatments_ctx=_safe_context(lambda: step_rules.treatments_context(
+                log.to_dict() for log in db.collection("treatment_logs").where("groveId", "==", groveId).get())),
+            ndvi_ctx=_safe_context(lambda: step_rules.ndvi_context(
+                v.to_dict() for v in db.collection("groves").document(groveId).collection("vi_timeseries").get())),
+        )
 
-        # Grove history: last 5 scans
-        scans_ctx = ""
-        try:
-            scans = db.collection("analysis_history").where("groveId", "==", groveId).get()
-            scan_list = sorted([s.to_dict() for s in scans], key=lambda x: str(x.get("timestamp", "")), reverse=True)[:5]
-            if scan_list:
-                scans_ctx = "Recent scans: " + ", ".join(
-                    f"{s.get('diseaseName','')} ({str(s.get('timestamp',''))[:10]})" for s in scan_list)
-        except Exception:
-            pass
+        # 3. Try Gemini, 4. fallback to enhanced templates
+        steps = _ask_gemini(prompt) or step_rules.fallback_steps(
+            diseaseName, weather_data, grove_area, TREATMENT_SCHEDULES)
 
-        # Recent treatments
-        treatments_ctx = ""
-        try:
-            logs = db.collection("treatment_logs").where("groveId", "==", groveId).get()
-            log_list = sorted([l.to_dict() for l in logs], key=lambda x: str(x.get("date", "")), reverse=True)[:5]
-            if log_list:
-                treatments_ctx = "Recent treatments: " + ", ".join(
-                    f"{l.get('product','')} on {str(l.get('date',''))[:10]}" for l in log_list)
-        except Exception:
-            pass
-
-        # NDVI trend
-        ndvi_ctx = ""
-        try:
-            vi_docs = db.collection("groves").document(groveId).collection("vi_timeseries").get()
-            vi_list = sorted([v.to_dict() for v in vi_docs], key=lambda x: x.get("date", ""), reverse=True)[:5]
-            if vi_list:
-                ndvi_vals = [v.get("ndvi", {}).get("mean", 0) for v in vi_list if isinstance(v.get("ndvi"), dict)]
-                if ndvi_vals:
-                    ndvi_ctx = f"NDVI trend (recent\u2192old): {' \u2192 '.join(f'{v:.3f}' for v in ndvi_vals)}"
-        except Exception:
-            pass
-
-        # 2. Build prompt
-        prompt = f"""You are an expert olive tree agronomist. Generate a personalized treatment plan.
-
-Disease: {diseaseName} ({confidence*100:.0f}% confidence, {severity} severity)
-Location: {grove_name} ({grove_area} ha)
-Season: {season} ({datetime.datetime.now().strftime('%B %Y')})
-{weather_ctx}
-
-Grove History:
-{scans_ctx if scans_ctx else '- No previous scans'}
-{treatments_ctx if treatments_ctx else '- No previous treatments'}
-{ndvi_ctx if ndvi_ctx else '- No NDVI data available'}
-
-Generate exactly 5-7 treatment steps as a JSON array. Each step must have:
-- "title": short action name (e.g., "Apply copper fungicide")
-- "description": detailed instructions specific to the conditions above (2-3 sentences)
-- "dayOffset": days from today (0 = today, 3 = in 3 days, etc.)
-- "priority": "high", "medium", or "low"
-
-IMPORTANT:
-- Don't repeat treatments already recently applied
-- Adjust timing for current weather (e.g., delay spraying if rain expected)
-- Include product quantities appropriate for {grove_area} hectares
-- Consider {season} season timing for olive trees
-- If NDVI is declining, increase urgency
-
-Return ONLY the JSON array, no other text."""
-
-        # 3. Try Gemini
-        steps = None
-        try:
-            if GEMINI_API_KEY:
-                from google import genai
-                client = genai.Client(api_key=GEMINI_API_KEY)
-                response = client.models.generate_content(model="gemini-2.0-flash", contents=prompt)
-                text = response.text.strip()
-                # Extract JSON from response
-                if "```json" in text:
-                    text = text.split("```json")[1].split("```")[0].strip()
-                elif "```" in text:
-                    text = text.split("```")[1].split("```")[0].strip()
-                steps = json_module.loads(text)
-        except Exception as e:
-            print(f"Gemini treatment generation failed (using fallback): {e}")
-
-        # 4. Fallback to enhanced templates
-        if not steps:
-            base = TREATMENT_SCHEDULES.get(diseaseName, [
-                {"title": "Consult agronomist", "description": "Get professional diagnosis.", "dayOffset": 0},
-                {"title": "Apply recommended treatment", "description": "Follow agronomist advice.", "dayOffset": 3},
-                {"title": "Monitor and re-assess", "description": "Check for improvement.", "dayOffset": 14},
-            ])
-            steps = []
-            for s in base:
-                desc = s["description"]
-                if weather_data and weather_data.get("temp", 20) > 35:
-                    desc += f" Note: High temperature ({weather_data['temp']}\u00b0C) \u2014 apply in early morning or evening."
-                if weather_data and weather_data.get("humidity", 50) > 80:
-                    desc += f" Note: High humidity ({weather_data['humidity']}%) \u2014 monitor for secondary fungal issues."
-                if grove_area > 0:
-                    desc += f" Coverage: {grove_area} hectares."
-                steps.append({
-                    "title": s["title"],
-                    "description": desc,
-                    "dayOffset": s["dayOffset"],
-                    "priority": "high" if s["dayOffset"] == 0 else "medium",
-                })
-
-        return {
-            "steps": steps,
-            "context": {
-                "weather": weather_data,
-                "season": season,
-                "groveName": grove_name,
-                "groveArea": grove_area,
-            }
-        }
+        return {"steps": steps, "context": step_rules.plan_context(weather_data, season, grove_name, grove_area)}
 
     except Exception as e:
         print(f"Error AI-generating treatment plan: {e}")
