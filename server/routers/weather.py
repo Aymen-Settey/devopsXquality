@@ -1,9 +1,9 @@
 """Weather API and weather alert endpoints."""
 
-import requests as http_requests
+import logging
+
 from fastapi import APIRouter, HTTPException, Form, Request
 
-from config import db, OPENWEATHER_API_KEY
 from utils import normalize_geometry
 from auth import (
     enforce_rate_limit, resolve_request_user_id,
@@ -11,19 +11,33 @@ from auth import (
 )
 from config import RATE_LIMIT_ALERTS_PER_WINDOW
 from services.notifications import check_weather_alerts
+from services import openweather
+from services.openweather import WeatherUnavailable
 
 router = APIRouter()
+logger = logging.getLogger("oliveguard.weather")
+
+# Neutral message for the client when OpenWeather is down (the cause is logged server-side).
+WEATHER_UNAVAILABLE = "Service météo indisponible. Réessayez plus tard."
+
+# An answer without the expected fields is treated like an outage, not as a server bug.
+_MALFORMED_ANSWER = (KeyError, IndexError, TypeError)
 
 
+def _weather_unavailable(route: str, exc: Exception) -> HTTPException:
+    cause = str(exc) if isinstance(exc, WeatherUnavailable) else f"malformed answer: {type(exc).__name__}"
+    logger.warning("OpenWeather unavailable on %s (%s)", route, cause)
+    return HTTPException(status_code=503, detail=WEATHER_UNAVAILABLE)
+
+
+# Plain def (not async): the OpenWeather calls are blocking (requests); FastAPI runs the route
+# in a worker thread instead of freezing the whole API (Sonar python:S7499 in v0).
 @router.get("/weather")
-async def get_weather(lat: float, lon: float):
+def get_weather(lat: float, lon: float):
     """Fetch current weather + 5-day forecast for a location."""
     try:
-        current_url = f"https://api.openweathermap.org/data/2.5/weather?lat={lat}&lon={lon}&appid={OPENWEATHER_API_KEY}&units=metric"
-        current = http_requests.get(current_url, timeout=10).json()
-
-        forecast_url = f"https://api.openweathermap.org/data/2.5/forecast?lat={lat}&lon={lon}&appid={OPENWEATHER_API_KEY}&units=metric&cnt=40"
-        forecast = http_requests.get(forecast_url, timeout=10).json()
+        current = openweather.fetch("weather", lat, lon)
+        forecast = openweather.fetch("forecast", lat, lon, cnt=40)
 
         daily = {}
         for item in forecast.get("list", []):
@@ -54,13 +68,15 @@ async def get_weather(lat: float, lon: float):
             },
             "forecast": list(daily.values())[:5],
         }
+    except (WeatherUnavailable, *_MALFORMED_ANSWER) as exc:
+        raise _weather_unavailable("weather", exc) from exc
     except Exception as e:
         print(f"Weather API error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.post("/weather/check-alerts")
-async def check_weather_alerts_endpoint(request: Request, userId: str = Form(...), groveId: str = Form(...)):
+def check_weather_alerts_endpoint(request: Request, userId: str = Form(...), groveId: str = Form(...)):
     """Check weather at a grove and create alerts for extreme conditions."""
     try:
         from config import API_REQUIRE_AUTH
@@ -80,10 +96,13 @@ async def check_weather_alerts_endpoint(request: Request, userId: str = Form(...
         lat = sum(c[1] for c in ring) / len(ring)
         lon = sum(c[0] for c in ring) / len(ring)
 
-        weather_url = f"https://api.openweathermap.org/data/2.5/weather?lat={lat}&lon={lon}&appid={OPENWEATHER_API_KEY}&units=metric"
-        weather = http_requests.get(weather_url, timeout=10).json()
+        try:
+            weather = openweather.fetch("weather", lat, lon)
+            temp, humidity = weather["main"]["temp"], weather["main"]["humidity"]
+        except (WeatherUnavailable, *_MALFORMED_ANSWER) as exc:
+            raise _weather_unavailable("weather/check-alerts", exc) from exc
         check_weather_alerts(effective_user_id, groveId, grove_name, weather)
-        return {"checked": True, "temp": weather["main"]["temp"], "humidity": weather["main"]["humidity"]}
+        return {"checked": True, "temp": temp, "humidity": humidity}
     except HTTPException:
         raise
     except Exception as e:

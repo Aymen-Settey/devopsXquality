@@ -7,8 +7,9 @@ Shared configuration lives in ``config.py``; helpers in ``utils.py``,
 
 from config import app
 
-from routers import analysis, weather, satellite, alerts, operations, users, treatments, uav, bench
+from routers import analysis, weather, satellite, alerts, operations, users, treatments, uav, bench, health
 
+app.include_router(health.router)
 app.include_router(analysis.router)
 app.include_router(weather.router)
 app.include_router(satellite.router)
