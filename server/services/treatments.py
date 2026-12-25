@@ -270,3 +270,112 @@ def fallback_steps(
 def plan_context(weather: Optional[Mapping[str, Any]], season: str, grove_name: str, grove_area: Any) -> Dict[str, Any]:
     """Context returned with the preview plan."""
     return {"weather": weather, "season": season, "groveName": grove_name, "groveArea": grove_area}
+
+
+# ─── Manual treatment log (extracted from create_treatment_log, PA-20) ─────────
+
+def ring_centroid(geometry: Mapping[str, Any]):
+    """(lat, lon) mean of the first ring of a normalized polygon, or (None, None) under 3 points."""
+    ring = geometry.get("coordinates", [[]])[0]
+    if not (ring and len(ring) >= 3):
+        return None, None
+    return sum(c[1] for c in ring) / len(ring), sum(c[0] for c in ring) / len(ring)
+
+
+def log_weather(payload: Mapping[str, Any]) -> Dict[str, Any]:
+    """Weather fields stored with a manual treatment log."""
+    return {
+        "temp": payload["main"]["temp"],
+        "humidity": payload["main"]["humidity"],
+        "windSpeed": payload["wind"]["speed"],
+        "description": payload["weather"][0]["description"],
+    }
+
+
+def build_manual_log(*, user_id, grove_id, grove_name, date, treatment_type, product, quantity,
+                     target_disease, notes, photo_url, weather, now) -> Dict[str, Any]:
+    """Document of a treatment log entered by the farmer."""
+    return {
+        "userId": user_id,
+        "groveId": grove_id,
+        "groveName": grove_name,
+        "date": date,
+        "treatmentType": treatment_type,
+        "product": product,
+        "quantity": quantity,
+        "targetDisease": target_disease,
+        "notes": notes,
+        "photoUrl": photo_url,
+        "weather": weather,
+        "createdAt": now,
+    }
+
+
+# ─── Grove timeline (extracted from grove_timeline, PA-19) ─────────────────────
+
+def iso_date(ts: Any) -> str:
+    """Event date as text: ISO format for datetimes, str() otherwise, "" when missing."""
+    if ts and hasattr(ts, "isoformat"):
+        return ts.isoformat()
+    return str(ts) if ts else ""
+
+
+def detection_event(doc_id: str, d: Mapping[str, Any]) -> Dict[str, Any]:
+    """Disease detection (analysis_history) as a timeline event."""
+    return {
+        "type": "detection",
+        "date": iso_date(d.get("timestamp")),
+        "title": d.get("diseaseName", "Unknown"),
+        "description": f"Detected with {d.get('confidence', 0)*100:.0f}% confidence. Severity: {d.get('severity', 'N/A')}",
+        "metadata": {"analysisId": doc_id, "imageUrl": d.get("imageUrl")},
+    }
+
+
+def treatment_event(doc_id: str, d: Mapping[str, Any]) -> Dict[str, Any]:
+    """Treatment log as a timeline event."""
+    return {
+        "type": "treatment",
+        "date": iso_date(d.get("date")),
+        "title": d.get("product", "Treatment"),
+        "description": f"{d.get('treatmentType', '')} \u2014 {d.get('quantity', '')}",
+        "metadata": {"logId": doc_id, "photoUrl": d.get("photoUrl")},
+    }
+
+
+def alert_event(doc_id: str, d: Mapping[str, Any]) -> Dict[str, Any]:
+    """Alert as a timeline event."""
+    return {
+        "type": "alert",
+        "date": iso_date(d.get("date")),
+        "title": f"{d.get('groveName', 'Grove')} alert",
+        "description": d.get("message", ""),
+        "metadata": {"alertId": doc_id, "severity": d.get("severity")},
+    }
+
+
+def plan_step_event(plan_id: str, plan: Mapping[str, Any], step_id: str, s: Mapping[str, Any]) -> Dict[str, Any]:
+    """Completed treatment plan step as a timeline event."""
+    return {
+        "type": "plan_step",
+        "date": iso_date(s.get("completedAt") or s.get("dueDate")),
+        "title": s.get("title", "Plan step"),
+        "description": f"Plan: {plan.get('diseaseName', '')} \u2014 {s.get('description', '')}",
+        "metadata": {"planId": plan_id, "stepId": step_id},
+    }
+
+
+def ndvi_event(d: Mapping[str, Any]) -> Dict[str, Any]:
+    """NDVI reading as a timeline event. Raises if the value is not a number (caller tolerates it)."""
+    ndvi_val = d.get("ndvi", {}).get("mean") if isinstance(d.get("ndvi"), dict) else d.get("ndvi")
+    return {
+        "type": "ndvi",
+        "date": iso_date(d.get("date")),
+        "title": "NDVI Reading",
+        "description": f"NDVI value: {ndvi_val:.4f}" if ndvi_val is not None else "NDVI value: N/A",
+        "metadata": {"ndvi": d.get("ndvi")},
+    }
+
+
+def merge_timeline(events: list, limit: int) -> list:
+    """Events sorted by date, most recent first (stable sort, undated last), cut to limit."""
+    return sorted(events, key=lambda e: e["date"] or "", reverse=True)[:limit]

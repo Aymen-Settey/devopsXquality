@@ -315,3 +315,106 @@ def test_plan_de_secours_maladie_inconnue():
 def test_contexte_du_plan():
     assert rules.plan_context(None, "Winter", "Oliveraie Nord", 2.5) == {
         "weather": None, "season": "Winter", "groveName": "Oliveraie Nord", "groveArea": 2.5}
+
+
+# ===========================================================================
+# Journal manuel (extrait de create_treatment_log)
+# ===========================================================================
+
+def test_centre_de_l_anneau():
+    geom = {"type": "Polygon", "coordinates": [[[10.0, 36.0], [11.0, 36.0], [11.0, 37.0], [10.0, 37.0]]]}
+    assert rules.ring_centroid(geom) == (36.5, 10.5)
+
+
+@pytest.mark.parametrize(
+    "geom",
+    [{}, {"coordinates": [[]]}, {"coordinates": [[[10.0, 36.0], [11.0, 36.0]]]}],
+    ids=["sans-coordonnees", "anneau-vide", "deux-sommets"],
+)
+def test_pas_de_centre_sous_trois_sommets(geom):
+    assert rules.ring_centroid(geom) == (None, None)
+
+
+def test_meteo_du_journal():
+    assert rules.log_weather(METEO_OW) == {"temp": 38, "humidity": 85, "windSpeed": 3, "description": "clear sky"}
+
+
+def test_document_du_journal_manuel():
+    log = rules.build_manual_log(
+        user_id="u1", grove_id="g1", grove_name="N", date="2026-12-20", treatment_type="spray",
+        product="Cuivre", quantity="2 kg", target_disease=None, notes=None, photo_url=None,
+        weather=None, now=NOW)
+    assert log == {
+        "userId": "u1", "groveId": "g1", "groveName": "N", "date": "2026-12-20", "treatmentType": "spray",
+        "product": "Cuivre", "quantity": "2 kg", "targetDisease": None, "notes": None, "photoUrl": None,
+        "weather": None, "createdAt": NOW,
+    }
+
+
+# ===========================================================================
+# Chronologie du verger (extrait de grove_timeline)
+# ===========================================================================
+
+@pytest.mark.parametrize(
+    "valeur, attendu",
+    [(NOW, NOW.isoformat()), ("2026-12-01", "2026-12-01"), (None, ""), (0, ""), ("", ""), (12, "12")],
+)
+def test_date_d_evenement(valeur, attendu):
+    assert rules.iso_date(valeur) == attendu
+
+
+def test_evenement_detection():
+    e = rules.detection_event("a1", {"diseaseName": "Peacock Spot", "confidence": 0.9, "severity": "High",
+                                      "timestamp": NOW, "imageUrl": "https://x/i.jpg"})
+    assert e == {"type": "detection", "date": NOW.isoformat(), "title": "Peacock Spot",
+                 "description": "Detected with 90% confidence. Severity: High",
+                 "metadata": {"analysisId": "a1", "imageUrl": "https://x/i.jpg"}}
+    defaut = rules.detection_event("a2", {})
+    assert (defaut["title"], defaut["description"], defaut["date"]) == (
+        "Unknown", "Detected with 0% confidence. Severity: N/A", "")
+
+
+def test_evenement_traitement():
+    e = rules.treatment_event("l1", {"product": "Cuivre", "treatmentType": "spray", "quantity": "2 kg", "date": "2026-12-03"})
+    assert (e["type"], e["title"], e["description"], e["metadata"]) == (
+        "treatment", "Cuivre", "spray \u2014 2 kg", {"logId": "l1", "photoUrl": None})
+    assert rules.treatment_event("l2", {})["title"] == "Treatment"
+
+
+def test_evenement_alerte():
+    e = rules.alert_event("al1", {"groveName": "Nord", "message": "Gel", "severity": "high", "date": "2026-12-04"})
+    assert (e["title"], e["description"], e["metadata"]) == ("Nord alert", "Gel", {"alertId": "al1", "severity": "high"})
+    assert rules.alert_event("al2", {})["title"] == "Grove alert"
+
+
+def test_evenement_etape_terminee():
+    e = rules.plan_step_event("p1", {"diseaseName": "Peacock Spot"}, "s0",
+                              {"title": "Taille", "description": "d", "completedAt": NOW, "dueDate": "2026-12-30"})
+    assert (e["date"], e["title"], e["description"], e["metadata"]) == (
+        NOW.isoformat(), "Taille", "Plan: Peacock Spot \u2014 d", {"planId": "p1", "stepId": "s0"})
+    # Sans completedAt : la date prévue est utilisée.
+    assert rules.plan_step_event("p1", {}, "s1", {"dueDate": "2026-12-30"})["date"] == "2026-12-30"
+
+
+@pytest.mark.parametrize(
+    "ndvi, description",
+    [({"mean": 0.61234}, "NDVI value: 0.6123"), (0.5, "NDVI value: 0.5000"), (None, "NDVI value: N/A"),
+     ({}, "NDVI value: N/A")],
+)
+def test_evenement_ndvi(ndvi, description):
+    e = rules.ndvi_event({"date": "2026-12-05", "ndvi": ndvi})
+    assert (e["type"], e["title"], e["description"], e["metadata"]) == ("ndvi", "NDVI Reading", description, {"ndvi": ndvi})
+
+
+def test_evenement_ndvi_non_numerique_leve_une_erreur():
+    with pytest.raises(ValueError):
+        rules.ndvi_event({"ndvi": {"mean": "illisible"}})
+
+
+def test_fusion_tri_decroissant_stable_et_limite():
+    events = [{"date": "2026-12-01", "n": 1}, {"date": "", "n": 2}, {"date": "2026-12-05", "n": 3},
+              {"date": "2026-12-01", "n": 4}, {"date": None, "n": 5}]
+    assert [e["n"] for e in rules.merge_timeline(events, 50)] == [3, 1, 4, 2, 5]
+    assert [e["n"] for e in rules.merge_timeline(events, 2)] == [3, 1]
+    assert rules.merge_timeline([], 10) == []
+    assert events[0]["n"] == 1  # liste d'entrée non modifiée

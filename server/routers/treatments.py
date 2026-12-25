@@ -395,6 +395,17 @@ async def unarchive_treatment_plan(plan_id: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+def _log_weather_at(lat, lon):
+    """Current weather at the grove centroid for a manual log, or None."""
+    if lat is None or lon is None or not OPENWEATHER_API_KEY:
+        return None
+    try:
+        weather_url = f"https://api.openweathermap.org/data/2.5/weather?lat={lat}&lon={lon}&appid={OPENWEATHER_API_KEY}&units=metric"
+        return step_rules.log_weather(http_requests.get(weather_url, timeout=5).json())
+    except Exception:
+        return None
+
+
 @router.post("/treatment-logs")
 async def create_treatment_log(
     userId: str = Form(...),
@@ -417,26 +428,10 @@ async def create_treatment_log(
         if grove_doc.exists:
             grove = grove_doc.to_dict()
             grove_name = grove.get("name", grove_name)
-            geom = normalize_geometry(grove.get("geometry", {}))
-            ring = geom.get("coordinates", [[]])[0]
-            if ring and len(ring) >= 3:
-                lat = sum(c[1] for c in ring) / len(ring)
-                lon = sum(c[0] for c in ring) / len(ring)
+            lat, lon = step_rules.ring_centroid(normalize_geometry(grove.get("geometry", {})))
 
         # Auto-fetch weather at grove centroid
-        weather_data = None
-        if lat is not None and lon is not None and OPENWEATHER_API_KEY:
-            try:
-                weather_url = f"https://api.openweathermap.org/data/2.5/weather?lat={lat}&lon={lon}&appid={OPENWEATHER_API_KEY}&units=metric"
-                weather_resp = http_requests.get(weather_url, timeout=5).json()
-                weather_data = {
-                    "temp": weather_resp["main"]["temp"],
-                    "humidity": weather_resp["main"]["humidity"],
-                    "windSpeed": weather_resp["wind"]["speed"],
-                    "description": weather_resp["weather"][0]["description"],
-                }
-            except Exception:
-                pass
+        weather_data = _log_weather_at(lat, lon)
 
         # Upload photo to Cloudinary if provided
         photo_url = None
@@ -445,20 +440,11 @@ async def create_treatment_log(
             upload_result = cloudinary.uploader.upload(photo_bytes, folder="treatment_logs")
             photo_url = upload_result.get("secure_url")
 
-        log_data = {
-            "userId": userId,
-            "groveId": groveId,
-            "groveName": grove_name,
-            "date": date,
-            "treatmentType": treatmentType,
-            "product": product,
-            "quantity": quantity,
-            "targetDisease": targetDisease,
-            "notes": notes,
-            "photoUrl": photo_url,
-            "weather": weather_data,
-            "createdAt": now,
-        }
+        log_data = step_rules.build_manual_log(
+            user_id=userId, grove_id=groveId, grove_name=grove_name, date=date,
+            treatment_type=treatmentType, product=product, quantity=quantity,
+            target_disease=targetDisease, notes=notes, photo_url=photo_url,
+            weather=weather_data, now=now)
         log_ref = db.collection("treatment_logs").add(log_data)
 
         return {"id": log_ref[1].id, **log_data, "createdAt": now.isoformat()}
@@ -494,100 +480,43 @@ async def get_treatment_logs(userId: str = Query(...), groveId: str = Query(None
         raise HTTPException(status_code=500, detail=str(e))
 
 
+def _ndvi_events(grove_id: str) -> list:
+    """Last 10 NDVI readings as events; on error, keeps the events built so far."""
+    events = []
+    try:
+        ndvi_docs = db.collection("groves").document(grove_id) \
+            .collection("vi_timeseries").order_by("date", direction="DESCENDING").limit(10).get()
+        for doc in ndvi_docs:
+            events.append(step_rules.ndvi_event(doc.to_dict()))
+    except Exception as ndvi_err:
+        print(f"Warning: Could not fetch NDVI timeseries for grove {grove_id}: {ndvi_err}")
+    return events
+
+
 @router.get("/groves/{grove_id}/timeline")
 async def grove_timeline(grove_id: str, limit: int = Query(50)):
     """Aggregate events from multiple sources into a unified grove timeline."""
     try:
-        events = []
-
-        # 1. Disease detections from analysis_history
-        analyses = db.collection("analysis_history") \
-            .where("groveId", "==", grove_id).get()
-        for doc in analyses:
-            d = doc.to_dict()
-            ts = d.get("timestamp")
-            date_str = ts.isoformat() if ts and hasattr(ts, "isoformat") else str(ts) if ts else ""
-            events.append({
-                "type": "detection",
-                "date": date_str,
-                "title": d.get("diseaseName", "Unknown"),
-                "description": f"Detected with {d.get('confidence', 0)*100:.0f}% confidence. Severity: {d.get('severity', 'N/A')}",
-                "metadata": {"analysisId": doc.id, "imageUrl": d.get("imageUrl")},
-            })
-
-        # 2. Treatment logs
-        logs = db.collection("treatment_logs") \
-            .where("groveId", "==", grove_id).get()
-        for doc in logs:
-            d = doc.to_dict()
-            ts = d.get("date")
-            date_str = ts.isoformat() if ts and hasattr(ts, "isoformat") else str(ts) if ts else ""
-            events.append({
-                "type": "treatment",
-                "date": date_str,
-                "title": d.get("product", "Treatment"),
-                "description": f"{d.get('treatmentType', '')} \u2014 {d.get('quantity', '')}",
-                "metadata": {"logId": doc.id, "photoUrl": d.get("photoUrl")},
-            })
-
-        # 3. Alerts
-        alerts = db.collection("alerts") \
-            .where("groveId", "==", grove_id).get()
-        for doc in alerts:
-            d = doc.to_dict()
-            ts = d.get("date")
-            date_str = ts.isoformat() if ts and hasattr(ts, "isoformat") else str(ts) if ts else ""
-            events.append({
-                "type": "alert",
-                "date": date_str,
-                "title": f"{d.get('groveName', 'Grove')} alert",
-                "description": d.get("message", ""),
-                "metadata": {"alertId": doc.id, "severity": d.get("severity")},
-            })
+        # 1. Disease detections, 2. treatment logs, 3. alerts
+        events = [step_rules.detection_event(doc.id, doc.to_dict())
+                  for doc in db.collection("analysis_history").where("groveId", "==", grove_id).get()]
+        events += [step_rules.treatment_event(doc.id, doc.to_dict())
+                   for doc in db.collection("treatment_logs").where("groveId", "==", grove_id).get()]
+        events += [step_rules.alert_event(doc.id, doc.to_dict())
+                   for doc in db.collection("alerts").where("groveId", "==", grove_id).get()]
 
         # 4. Completed treatment plan steps
-        plans = db.collection("treatment_plans") \
-            .where("groveId", "==", grove_id).get()
-        for plan_doc in plans:
+        for plan_doc in db.collection("treatment_plans").where("groveId", "==", grove_id).get():
             steps_snap = db.collection("treatment_plans").document(plan_doc.id) \
                 .collection("steps").where("completed", "==", True).get()
             plan_data = plan_doc.to_dict()
-            for step_doc in steps_snap:
-                s = step_doc.to_dict()
-                ts = s.get("completedAt") or s.get("dueDate")
-                date_str = ts.isoformat() if ts and hasattr(ts, "isoformat") else str(ts) if ts else ""
-                events.append({
-                    "type": "plan_step",
-                    "date": date_str,
-                    "title": s.get("title", "Plan step"),
-                    "description": f"Plan: {plan_data.get('diseaseName', '')} \u2014 {s.get('description', '')}",
-                    "metadata": {"planId": plan_doc.id, "stepId": step_doc.id},
-                })
+            events += [step_rules.plan_step_event(plan_doc.id, plan_data, step_doc.id, step_doc.to_dict())
+                       for step_doc in steps_snap]
 
         # 5. NDVI readings (last 10)
-        try:
-            ndvi_docs = db.collection("groves").document(grove_id) \
-                .collection("vi_timeseries").order_by("date", direction="DESCENDING").limit(10).get()
-            for doc in ndvi_docs:
-                d = doc.to_dict()
-                ts = d.get("date")
-                ndvi_date_str = ts.isoformat() if ts and hasattr(ts, "isoformat") else str(ts) if ts else ""
-                ndvi_val = d.get("ndvi", {}).get("mean") if isinstance(d.get("ndvi"), dict) else d.get("ndvi")
-                events.append({
-                    "type": "ndvi",
-                    "date": ndvi_date_str,
-                    "title": "NDVI Reading",
-                    "description": f"NDVI value: {ndvi_val:.4f}" if ndvi_val is not None else "NDVI value: N/A",
-                    "metadata": {"ndvi": d.get("ndvi")},
-                })
-        except Exception as ndvi_err:
-            print(f"Warning: Could not fetch NDVI timeseries for grove {grove_id}: {ndvi_err}")
+        events += _ndvi_events(grove_id)
 
-        # Sort by date descending and limit
-        events.sort(key=lambda e: e["date"] or "", reverse=True)
-        events = events[:limit]
-
-        return {"groveId": grove_id, "events": events}
+        return {"groveId": grove_id, "events": step_rules.merge_timeline(events, limit)}
 
     except Exception as e:
         print(f"Error building grove timeline: {e}")
