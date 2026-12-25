@@ -11,6 +11,7 @@ import cloudinary.uploader
 from config import db, GEMINI_API_KEY, OPENWEATHER_API_KEY
 from utils import haversine_meters, normalize_geometry
 from ml.constants import TREATMENT_SCHEDULES
+from services import treatments as step_rules
 
 router = APIRouter()
 
@@ -290,117 +291,53 @@ async def get_treatment_plans(userId: str = Query(...)):
 async def update_treatment_step(plan_id: str, step_id: str, body: StepUpdate):
     """Update a treatment plan step. Auto-creates log on completion. Supports undo."""
     try:
-        step_ref = db.collection("treatment_plans").document(plan_id) \
-            .collection("steps").document(step_id)
+        plan_ref = db.collection("treatment_plans").document(plan_id)
+        step_ref = plan_ref.collection("steps").document(step_id)
         step_doc = step_ref.get()
         if not step_doc.exists:
             raise HTTPException(status_code=404, detail="Step not found")
 
         now = datetime.datetime.now(datetime.timezone.utc)
         current_step = step_doc.to_dict()
-        update_data = {}
+        fields = body.model_dump()
 
         # Sequential enforcement: can't complete a step if previous steps aren't done
-        if body.completed and body.completed is True:
-            current_order = current_step.get("order", 0)
-            if current_order > 0:
-                all_steps_snap = db.collection("treatment_plans").document(plan_id) \
-                    .collection("steps").get()
-                for s in all_steps_snap:
-                    sd = s.to_dict()
-                    if sd.get("order", 0) < current_order and not sd.get("completed", False):
-                        raise HTTPException(status_code=400, detail="Complete previous steps first")
+        current_order = current_step.get("order", 0)
+        if body.completed is True and current_order > 0:
+            all_steps = [s.to_dict() for s in plan_ref.collection("steps").get()]
+            if step_rules.previous_steps_incomplete(current_order, all_steps):
+                raise HTTPException(status_code=400, detail="Complete previous steps first")
 
-        if body.completed is not None:
-            update_data["completed"] = body.completed
-            if body.completed:
-                update_data["completedAt"] = now
-            else:
-                update_data["completedAt"] = None
-        if body.title is not None:
-            update_data["title"] = body.title
-        if body.description is not None:
-            update_data["description"] = body.description
-        if body.dueDate is not None:
-            update_data["dueDate"] = body.dueDate
-        if body.notes is not None:
-            update_data["notes"] = body.notes
-        if body.photoUrl is not None:
-            update_data["photoUrl"] = body.photoUrl
-        if body.product is not None:
-            update_data["product"] = body.product or ""
-        if body.quantity is not None:
-            update_data["quantity"] = body.quantity or ""
+        update_data = step_rules.build_step_update(fields, now)
 
         # Store completion GPS location and compute distance from scan
-        distance_from_scan = None
-        if body.completionLat is not None and body.completionLng is not None:
-            update_data["completionLocation"] = {
-                "lat": body.completionLat,
-                "lng": body.completionLng,
-                "timestamp": now,
-            }
-            plan_doc_for_loc = db.collection("treatment_plans").document(plan_id).get()
+        location = step_rules.completion_location(body.completionLat, body.completionLng, now)
+        if location:
+            update_data["completionLocation"] = location
+            plan_doc_for_loc = plan_ref.get()
             if plan_doc_for_loc.exists:
-                scan_loc = plan_doc_for_loc.to_dict().get("scanLocation")
-                if scan_loc and scan_loc.get("lat") and scan_loc.get("lng"):
-                    distance_from_scan = round(haversine_meters(
-                        scan_loc["lat"], scan_loc["lng"],
-                        body.completionLat, body.completionLng
-                    ), 1)
-                    update_data["distanceFromScan"] = distance_from_scan
+                update_data.update(step_rules.distance_field(
+                    plan_doc_for_loc.to_dict().get("scanLocation"),
+                    body.completionLat, body.completionLng, haversine_meters))
 
         if update_data:
             step_ref.update(update_data)
 
         # If a step was undone, revert plan to active
         if body.completed is False:
-            plan_snap = db.collection("treatment_plans").document(plan_id).get()
-            if plan_snap.exists and plan_snap.to_dict().get("status") == "completed":
-                db.collection("treatment_plans").document(plan_id).update({"status": "active"})
+            plan_snap = plan_ref.get()
+            if step_rules.should_reopen_plan(plan_snap.to_dict()):
+                plan_ref.update({"status": "active"})
 
         # Auto-create treatment log when step is completed
         if body.completed:
-            plan_doc = db.collection("treatment_plans").document(plan_id).get()
+            plan_doc = plan_ref.get()
             if plan_doc.exists:
-                plan = plan_doc.to_dict()
-                step_data = step_doc.to_dict()
-                title_lower = (step_data.get("title", "") or "").lower()
-                if "spray" in title_lower or "fungicide" in title_lower or "acaricide" in title_lower or "sulfur" in title_lower or "copper" in title_lower:
-                    t_type = "spray"
-                elif "prune" in title_lower or "pruning" in title_lower or "remov" in title_lower:
-                    t_type = "pruning"
-                elif "mite" in title_lower or "biological" in title_lower or "predator" in title_lower:
-                    t_type = "biological"
-                elif "fertil" in title_lower or "nitrogen" in title_lower:
-                    t_type = "fertilizer"
-                else:
-                    t_type = "other"
-
-                db.collection("treatment_logs").add({
-                    "userId": plan.get("userId"),
-                    "groveId": plan.get("groveId"),
-                    "groveName": plan.get("groveName"),
-                    "date": now,
-                    "treatmentType": t_type,
-                    "product": body.product or step_data.get("title", ""),
-                    "quantity": body.quantity or "",
-                    "targetDisease": plan.get("diseaseName"),
-                    "notes": body.notes or f"Completed step: {step_data.get('title', '')}",
-                    "photoUrl": body.photoUrl,
-                    "weather": None,
-                    "createdAt": now,
-                    "planId": plan_id,
-                    "stepId": step_id,
-                })
+                db.collection("treatment_logs").add(step_rules.build_treatment_log(
+                    plan_doc.to_dict(), current_step, fields, plan_id, step_id, now))
 
         # Return updated step
-        updated = step_ref.get().to_dict()
-        updated["id"] = step_id
-        for field in ["dueDate", "completedAt"]:
-            if updated.get(field) and hasattr(updated[field], "isoformat"):
-                updated[field] = updated[field].isoformat()
-        return updated
+        return step_rules.serialize_step(step_ref.get().to_dict(), step_id)
 
     except HTTPException:
         raise

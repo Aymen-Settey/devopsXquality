@@ -234,6 +234,36 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
 - **Test :** marqueur `xfail(strict=True)` retiré de `test_modifier_seulement_le_titre_ne_change_pas_le_statut_du_plan`. Le test d'annulation (`completed=False` → plan « active ») vérifie que le comportement voulu est conservé.
 - **Résultat** (conteneur `python:3.12-slim` + `requirements.lock`, volume `oliveguard-pip-cache`) : **61 réussis, 0 échec, 0 xfail**. Le test qui était xfail passe. `routers/treatments.py` reste à 84 %.
 
+### 25/12/2026 — Refonte (PA-19, PA-20, PA-21) : `update_treatment_step`
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** réduire la complexité de `update_treatment_step` sans changer son comportement.
+  - **Fonctions pures** extraites dans `server/services/treatments.py` : `previous_steps_incomplete`, `build_step_update`, `completion_location`, `distance_from_scan`, `distance_field`, `should_reopen_plan`, `treatment_type_from_title`, `build_treatment_log`, `serialize_step`. Elles n'utilisent ni Firestore ni FastAPI.
+  - **Route :** elle ne garde que l'orchestration et les appels Firestore, dans le même ordre qu'avant.
+  - **Tests :** 45 cas purs dans `server/tests/test_treatments_service.py`. `test_treatments.py` n'est pas modifié.
+- **Choix :**
+  - **Distance.** La fonction de distance est passée en paramètre (`haversine_meters`), donc le service reste pur.
+  - **Ordre des mots-clés.** La table du type de traitement est ordonnée, pour garder la priorité des `if/elif` d'origine.
+  - **Plan absent.** `should_reopen_plan` reçoit `to_dict()`, qui vaut `None` pour un document absent dans Firestore.
+- **Mesures** (radon 6.0.1 et lizard 1.26.1, image `oliveguard-analyse:etape2` ; commandes de `mesurer.sh` limitées aux fichiers) :
+
+  | | v0 | Avant (branche fix) | Après | Cible |
+  |---|---|---|---|---|
+  | CC Radon de `update_treatment_step` | F (53) | F (53) | **C (15)** | ≤ 15 |
+  | CCN / NLOC Lizard | 53 / 104 | 53 / 104 | **15 / 41** | ≤ 15 / ≤ 60 |
+  | MI de `routers/treatments.py` | C (5,68) | C (5,67) | **B (14,12)** | ≥ B (> 9) |
+  | CC max de `services/treatments.py` | — | — | 8 (`build_step_update`) | ≤ 15 |
+  | MI de `services/treatments.py` | — | — | A (58,15) | — |
+  | Couverture `routers/treatments.py` | 0 % | 84 % | 83 % (67/394 non couvertes) | ≥ 60 % |
+  | Couverture `services/treatments.py` | — | — | 100 % | ≥ 60 % |
+
+- **Tests :** 106 réussis, 0 échec : les 61 existants, inchangés, et les 45 nouveaux.
+- **Lecture des résultats :**
+  - PA-19 et PA-20 sont atteints pour cette fonction. `ai_generate_treatment_plan` (CCN 40, 135 NLOC) et `grove_timeline` (CCN 28) restent au-dessus des seuils et feront l'objet de PR suivantes (une PR par fonction).
+  - PA-21 est atteint pour le MI du fichier (B), mais la séparation complète du fichier en routes, service et modèles n'est pas finie.
+  - La couverture du routeur baisse d'un point (84 → 83 %) : des lignes couvertes sont parties dans le service, couvert à 100 %.
+- **Erreur de l'IA rattrapée :** j'avais estimé la CCN de la route à environ 14, mais le premier jet mesurait **17**, au-dessus de la cible. Deux branches ont été retirées sans changer le comportement : `distance_field` dans le service, et l'appel direct à `to_dict()`. Résultat : 15. Le chiffre retenu est celui mesuré par radon et lizard, pas l'estimation.
+
 ## L — Ala Eddine Guidara
 
 ### 04-05/12/2026 — Chronométrage v0 : tentative de Codex, rejetée
