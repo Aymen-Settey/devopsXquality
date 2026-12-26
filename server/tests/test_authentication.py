@@ -98,3 +98,95 @@ def test_en_tete_du_planificateur_ne_contourne_pas_les_autres_controles(applicat
         reponse = client.post(RUN_DUE, json={"userId": "u1", "trigger": "manual"},
                               headers={"x-operation-scheduler-secret": "x"})
     assert reponse.status_code == 401
+
+
+# --- Données d'un autre utilisateur -----------------------------------------------------------
+
+def _formulaires_avec_user_id(schema):
+    """(méthode, chemin) des routes dont le formulaire a un champ userId, lues dans le schéma de l'API."""
+    routes = []
+    for chemin, operations in schema["paths"].items():
+        for methode in METHODES & operations.keys():
+            contenus = operations[methode].get("requestBody", {}).get("content", {})
+            for type_contenu, contenu in contenus.items():
+                nom = contenu["schema"].get("$ref", "").rsplit("/", 1)[-1]
+                champs = schema["components"]["schemas"].get(nom, {}).get("properties", {})
+                if "form" in type_contenu and "userId" in champs:
+                    routes.append((methode, chemin))
+    return routes
+
+
+def test_tous_les_formulaires_refusent_le_user_id_d_un_autre(application):
+    app, db = application
+    with TestClient(app) as client:
+        routes = _formulaires_avec_user_id(client.get("/openapi.json").json())
+        reponses = {
+            (methode, chemin): client.request(
+                methode.upper(), re.sub(r"\{[^}]+\}", "1", chemin), data={"userId": "u2"}, headers=JETON_U1).status_code
+            for methode, chemin in routes
+        }
+    # Les 4 routes signalées à la relecture de la PR #74 en font partie.
+    assert {("post", "/analyze"), ("post", "/treatment-logs"), ("post", "/treatment-plans/ai-generate"),
+            ("post", "/treatment-plans/confirm")} <= set(routes)
+    assert set(reponses.values()) == {403}, reponses
+    assert db.adds == []
+
+
+def test_formulaire_accepte_pour_soi_meme(application):
+    app, db = application
+    with TestClient(app) as client:
+        reponse = client.post("/treatment-logs", headers=JETON_U1, files={"photo": ("", b"")}, data={
+            "userId": "u1", "groveId": "g1", "date": "2026-12-26", "treatmentType": "spray"})
+    assert reponse.status_code == 200, reponse.text
+    assert db.adds[0][1]["userId"] == "u1"
+
+
+ROUTES_D_UN_DOCUMENT = [
+    ("PUT", "/treatment-plans/p1/steps/s0"),
+    ("POST", "/treatment-plans/p1/steps/s0/upload-photo"),
+    ("DELETE", "/treatment-plans/p1/steps/s0"),
+    ("DELETE", "/treatment-plans/p1"),
+    ("PUT", "/treatment-plans/p1/complete"),
+    ("PUT", "/treatment-plans/p1/archive"),
+    ("PUT", "/treatment-plans/p1/unarchive"),
+    ("GET", "/groves/g1/timeline"),
+]
+
+
+def _documents(proprietaire):
+    return {
+        ("groves", "g1"): {"userId": proprietaire, "name": "Nord"},
+        ("treatment_plans", "p1"): {"userId": proprietaire, "groveId": "g1", "status": "active"},
+        ("treatment_plans", "p1", "steps", "s0"): {"order": 0, "title": "Taille", "completed": True},
+    }
+
+
+@pytest.mark.parametrize("methode, adresse", ROUTES_D_UN_DOCUMENT)
+def test_plan_ou_parcelle_d_un_autre_refuse(application, methode, adresse):
+    app, db = application
+    db.docs.update(_documents("u2"))
+    with TestClient(app) as client:
+        reponse = client.request(methode, adresse, headers=JETON_U1)
+    assert reponse.status_code == 403
+    assert (db.updates, db.deletes, db.adds) == ([], [], [])
+
+
+def test_son_propre_plan_reste_modifiable(application):
+    app, db = application
+    db.docs.update(_documents("u1"))
+    with TestClient(app) as client:
+        assert client.get("/groves/g1/timeline", headers=JETON_U1).status_code == 200
+        assert client.put("/treatment-plans/p1/complete", headers=JETON_U1).json() == {"success": True, "status": "completed"}
+        assert client.delete("/treatment-plans/inconnu", headers=JETON_U1).status_code == 404
+
+
+def test_routes_d_un_document_toutes_testees(application):
+    """Une nouvelle route de traitement avec {plan_id} ou {grove_id} doit être ajoutée à la liste ci-dessus."""
+    app, _ = application
+    with TestClient(app) as client:
+        chemins = client.get("/openapi.json").json()["paths"]
+    attendues = {(m.upper(), c) for c, ops in chemins.items() for m in METHODES & ops.keys()
+                 if "{plan_id}" in c or c.endswith("/timeline")}
+    modele = {(m, a.replace("p1", "{plan_id}").replace("s0", "{step_id}").replace("g1", "{grove_id}"))
+              for m, a in ROUTES_D_UN_DOCUMENT}
+    assert modele == attendues
