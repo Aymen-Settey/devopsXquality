@@ -479,6 +479,56 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
   - Lizard : 0 alerte ; radon : MI du routeur inchangé, B (11,31), et métriques des fonctions identiques (seules les lignes changent).
 - **Erreurs de l'IA :** dans le premier contrôle sur l'ancien routeur, j'ai appelé `git` dans un conteneur qui ne l'a pas. Le contrôle a été refait avec le fichier extrait sur la machine hôte.
 
+### 26/12/2026 — Refonte de `routers/uav.py`, dernier point chaud (PA-19, PA-20, PA-22, PA-23), et identifiants du plan backend
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Plan validé par K avant toute modification.
+- **Point de départ :** `lizard -C 15 -T nloc=60` dans `oliveguard-analyse:etape2` renvoie le code 1 et 2 fonctions, avec les mêmes valeurs que `lizard.csv` v0 (l. 67 et 69) :
+  - `analyze_inspection` : CCN 19, NLOC 135 ;
+  - `upload_orthomosaic` : NLOC 91.
+
+  Couverture du routeur : 0 % en v0. `tests/test_uav_smoke.py` (fichier de A, non modifié) ne teste que les services UAV.
+- **Commit 1, tests sans code modifié :** nouveau fichier `server/tests/test_uav.py`, 40 cas.
+  - **Faux utilisés :** Firestore (celui de `test_operations.py`, avec `stream()` et les écritures par lots en plus), `auth`, planificateur de vol, `services.orthomosaic` (ni rasterio ni Cloudinary), modèles de segmentation et de santé des arbres, `ArrayUnion` et `uuid`. Aucun réseau.
+  - **Résultat :** couverture du routeur **0 % → 100 %**, 407 tests réussis.
+- **Commit 2, refonte :**
+  - nouveau module voisin `server/services/uav_rules.py` : 10 fonctions pures, sans horloge ni `uuid` ;
+  - dans le routeur, 5 fonctions d'entrée-sortie : `_grove_geometry`, `_store_orthomosaic`, `_segment_crowns`, `_classify_trees`, `_replace_tree_records` ;
+  - 19 cas purs dans `server/tests/test_uav_rules.py`.
+- **Écarts par rapport au plan :**
+  - la fonction `batch_sizes` prévue n'a pas été créée : la boucle d'écriture par lots reste dans `_replace_tree_records`, ce qui garde l'ordre exact des `set` et des `commit` ;
+  - `classification_track` a été ajoutée ;
+  - `_classify_trees` renvoie aussi `summarise`, pour que `ml.tree_health` ne soit importé qu'une fois, comme avant.
+- **Équivalence vérifiée** par un script hors dépôt qui compare l'ancienne et la nouvelle version sur **1 911 scénarios**, couvrant les 4 routes. Résultat : **0 écart**.
+  - **Comparé :** code HTTP et JSON, mises à jour (dont `ArrayUnion`), suppressions, lots écrits, état final de la base, audits, limites de débit, appels aux faux modules, `unlink`, sortie console, nombre d'appels à `datetime.now()` et à `uuid4()`.
+  - **Contrôle du script :** 3 modifications volontaires produisent 10 écarts (dépôt) et 56 (analyse).
+- **Commit 3, CI :** job `test-backend` seulement.
+  - Seuils de couverture à 60 % et étape Lizard étendus à `routers/uav.py` et `services/uav_rules.py`.
+  - Seuil global relevé de 65 à **71** (71,02 % mesuré).
+  - Vérifié en exécutant les étapes de `ci.yml` avec `bash -e` :
+    - code actuel → toutes les étapes passent ;
+    - sans les 2 fichiers de tests → les deux seuils échouent (global 65 % < 71, routeur 19 % < 60) ;
+    - ancien routeur → Lizard échoue (2 alertes).
+- **Commit 4, docs :** dans `docs/analyse/plan-action-backend.md`, la phrase « Les identifiants `PA-xx` seront attribués par A… » est remplacée par un renvoi à `docs/analyse/plan-action.md`. Le tableau reçoit une colonne **ID** (PA-19 à PA-23), dans l'ordre de `plan-action.md`, l. 50–54.
+- **Mesures** (radon 6.0.1, lizard 1.26.1) :
+
+  | | Avant (= v0) | Après | Cible |
+  |---|---|---|---|
+  | `analyze_inspection` : CC radon / CCN / NLOC | C (19) / 19 / 135 | **A (5) / 5 / 58** | ≤ 15 / ≤ 60 |
+  | `upload_orthomosaic` : CC radon / CCN / NLOC | C (11) / 11 / 91 | **A (4) / 4 / 50** | ≤ 15 / ≤ 60 |
+  | Routeur : CCN max / NLOC max | 19 / 135 | 10 / 58 | ≤ 15 / ≤ 60 |
+  | `uav_rules.py` : CCN max / NLOC max | — | 5 / 23 | ≤ 15 / ≤ 60 |
+  | MI routeur / règles | A (41,54) / — | A (44,86) / A (73,13) | ≥ B |
+  | Alertes `-C 15 -T nloc=60` | 2 (code 1) | **0 (code 0)** | 0 |
+  | Couverture routeur / règles | 0 % / — | 100 % / 100 % | ≥ 60 % |
+  | Couverture globale (hors `tests/`) | 65,20 % | 71,02 % | seuil CI : 71 % |
+
+- **Tests :** **426 réussis, 0 échec**. `test_uav.py` est inchangé entre les commits 1 et 2, et `test_uav_smoke.py` n'est pas modifié.
+- **Bilan des 5 points chauds :** plus aucune fonction au-dessus de CCN 15 ou de NLOC 60 (contrat v0 : 9 fonctions de CCN > 15, 11 de plus de 60 NLOC). Les 5 fichiers sont couverts à 60 % au moins, et ces contrôles sont bloquants dans la CI.
+- **Erreurs de l'IA rattrapées :**
+  - une commande `sed` a cassé la boucle du script de test (corps de la boucle supprimé). Le script a été réécrit à la main ;
+  - le premier jet du script de comparaison était confus (lignes inutiles, remplacement de fonctions globales pendant l'exécution). Il a été réécrit avec une fonction `preparer(state)` avant tout lancement ;
+  - un premier lancement est resté bloqué plus de 10 minutes dans `pip install`, sur un problème réseau temporaire. Le conteneur a été arrêté, l'accès à PyPI vérifié, puis le lancement refait avec `pip --timeout 30`.
+
 ## L — Ala Eddine Guidara
 
 ### 04-05/12/2026 — Chronométrage v0 : tentative de Codex, rejetée
