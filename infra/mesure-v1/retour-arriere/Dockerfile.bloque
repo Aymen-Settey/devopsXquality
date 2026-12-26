@@ -1,0 +1,7 @@
+# Version de test « bloquée » pour mesurer le retour arrière de scripts/deploy.sh :
+# le conteneur tourne mais l'API ne répond jamais, donc /health n'est jamais « healthy ».
+ARG VERSION_SAINE=oliveguard-backend:v1-test
+FROM ${VERSION_SAINE}
+# Même utilisateur non root que l'image de base (server/Dockerfile).
+USER oliveguard
+CMD ["python", "-c", "import time; print('version bloquée : ne répond jamais'); time.sleep(100000)"]

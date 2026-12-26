@@ -610,6 +610,15 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
 - **Vérifications faites :** mesure selon le protocole v0 (`git archive` du commit `04d1d3d`, build `--no-cache`, CONTENT SIZE). Backend : 1 486 385 953 octets (−0,07 % par rapport à la v1 intermédiaire, −82,9 % par rapport à v0). Frontend : 26 130 317 octets contre 208 833 968 avant (−87,5 %). Pile complète : 3 services healthy, seed terminé, connexion au compte de démonstration et 7 alertes lues ; tableau de bord vérifié dans le navigateur.
 - **Erreur rattrapée :** le frontend restait « unhealthy » : dans le conteneur, `localhost` désigne `::1` (IPv6) et nginx n'écoutait qu'en IPv4. Ajout de `listen [::]:3000;`.
 - **Limite :** le gain de taille du backend est négligeable ; l'intérêt du multi-stage y est l'absence de `pip` à l'exécution. Mesure à refaire sur `v1-final`.
+
+### 24/12/2026 — Staging et retour arrière automatique
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Claude Code a écrit `infra/compose.staging.yaml`, `scripts/deploy.sh`, les versions de test et le script `infra/mesure-v1/retour-arriere/`, lancé les essais sur mon poste, puis rédigé `docs/mesures/v1/fiabilite/retour-arriere.md` et la section « Staging » de `docs/installation.md`.
+- **Tâche :** ligne « Aucun retour arrière » du plan d'action Fiabilité. `deploy.sh <tag>` : démarrage des images taguées, attente « healthy », smoke test (`/health`, frontend, seed), retour à la dernière version saine en cas d'échec, code de sortie 1, historique des déploiements.
+- **Décision (L) :** la mesure comparée au seuil de 2 min est l'indisponibilité totale (du lancement du déploiement raté au retour à l'état sain), pas seulement la durée du retour arrière ; les deux sont publiées. `WAIT_TIMEOUT` passe de 180 s à 60 s.
+- **Vérifications faites :** shellcheck sans remarque. 3 essais de chaque version en échec : indisponibilité totale de 47 à 66 s (version qui plante), de 108 à 115 s (version qui ne répond jamais) ; seuil de 2 min atteint dans les 6 essais, chaque fois avec un smoke test réussi après le retour arrière.
+- **Erreur rattrapée :** la première version de `deploy.sh` faisait `docker compose pull`, qui cherche les images locales sur Docker Hub et échoue ; le téléchargement est laissé à `up` (`pull_policy: missing`). Avec le délai de 90 s, un essai donnait 139 s, au-dessus du seuil : d'où le passage à 60 s, puis la nouvelle mesure.
+- **Limite :** mesuré sur mon poste, pas encore sur la machine de staging ; à refaire sur `v1-final`.
 ### 23/12/2026 — Mesure intermédiaire de la taille de l'image backend
 
 - **Outil :** Claude Code (modèle Claude), dans VS Code. Claude Code a lancé le build et les commandes de mesure sur mon poste, puis rédigé `docs/mesures/v1/conteneurs/image-backend.md` et `pip-freeze-image-v1.txt`.
