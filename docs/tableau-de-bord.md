@@ -4,7 +4,7 @@
 > **v0 :** tag `v0-baseline`. **v1 :** commit `642c47e` (develop, 26/12/2026), validé par A comme version mesurée ; mesures du 26/12/2026 sur le poste de L (`docs/mesures/v1/contexte.md`).
 > Une cible manquée est notée telle quelle, avec son analyse dans la section du rapport du responsable.
 
-Légende de la colonne « Atteint » : ✅ oui · ❌ non · ⏳ à mesurer.
+Légende de la colonne « Atteint » : ✅ oui · ❌ non · ⚠️ non concluant · ⏳ à mesurer.
 
 ## 1. Fiabilité — L (Ala Eddine Guidara)
 
@@ -53,9 +53,9 @@ Légende de la colonne « Atteint » : ✅ oui · ❌ non · ⏳ à mesurer.
 | Inclusivité | `typescript:S6853` (champs sans étiquette) | 16 | 0 | **0** | ✅ | `docs/mesures/v1/sonar/problemes-facettes.json` |
 | Comportement temporel | Lighthouse performance `/login` · `/signup` (v0 remesurée le même jour) | 53 à 60 ; **70 · 70** le 26/12 sur le même poste | ≥ 80 | **98 · 99** | ✅ | `docs/mesures/v1/frontend/lighthouse-mediane.csv`, `docs/mesures/reproductibilite/perf-v0-mesure-finale/` |
 | Utilisation des ressources | Plus gros fichier JS, gzip | 429 339 octets | ≤ 215 000 | **159 927** (`index-….js`) | ✅ | `docs/mesures/v1/frontend/bundle.csv` |
-| Satisfaction | Score SUS moyen (vraies personnes) | 62,5 (5 participants) | ≥ 68 | | ⏳ | `docs/usage/reponses-v1.csv` |
-| Efficacité | Tâches T1 à T4 réussies | 18/20 | ≥ 19/20 | | ⏳ | `docs/usage/reponses-v1.csv` |
-| Efficience | Temps médian de T3 | 150 s | ≤ 120 s | | ⏳ | `docs/usage/reponses-v1.csv` |
+| Satisfaction | Score SUS moyen (vraies personnes) | 62,5 (5 participants) | ≥ 68 | **76,7** (3 participants, IC 95 % : 48,7 à 100 ; contrat : ≥ 5) | ⚠️ | `docs/usage/reponses-v1.csv`, `docs/usage/passations-v1.md` |
+| Efficacité | Tâches T1 à T4 réussies | 18/20 (90 %) | ≥ 95 % | **12/12** (100 %, 3 participants) | ✅ | `docs/usage/reponses-v1.csv` |
+| Efficience | Temps médian de T3 | 150 s | ≤ 120 s | **51 s** (3 participants) | ✅ | `docs/usage/reponses-v1.csv` |
 
 L'évaluation simulée par IA (`docs/usage/evaluation-simulee-ia-v1.md`) ne figure pas dans ce tableau : elle ne remplace aucune mesure d'usage.
 
