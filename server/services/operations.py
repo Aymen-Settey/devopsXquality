@@ -20,6 +20,9 @@ from auth import enforce_rate_limit, get_grove_and_authorize, audit_operation
 from services.grove_ops import (
     run_sync_satellite_core, run_grove_health_core, run_check_alerts_core,
 )
+from services import operation_rules as rules
+
+_GROVE_ACTIONS = ("sync_satellite", "compute_health", "sync_and_compute")
 
 
 def validate_operation_action_payload(
@@ -205,71 +208,8 @@ def compute_operation_metrics(user_id: str, days: int = 7) -> Dict[str, Any]:
         .order_by("createdAt", direction="DESCENDING") \
         .limit(500).get()
 
-    jobs = []
-    for doc_snap in jobs_snap:
-        data = doc_snap.to_dict() or {}
-        created_at = data.get("createdAt")
-        if created_at and hasattr(created_at, "timestamp"):
-            if created_at.timestamp() < cutoff.timestamp():
-                continue
-        jobs.append({"id": doc_snap.id, **data})
-
-    total = len(jobs)
-    completed = sum(1 for job in jobs if job.get("status") == "completed")
-    failed = sum(1 for job in jobs if job.get("status") == "failed" and not job.get("willRetry"))
-    running = sum(1 for job in jobs if job.get("status") == "running")
-    queued = sum(1 for job in jobs if job.get("status") == "queued")
-    dead_lettered = sum(1 for job in jobs if job.get("deadLetteredAt"))
-
-    durations = []
-    by_action: Dict[str, Dict[str, int]] = {}
-    failures = []
-
-    for job in jobs:
-        action = str(job.get("action") or "unknown")
-        status = str(job.get("status") or "unknown")
-        by_action.setdefault(action, {"total": 0, "completed": 0, "failed": 0, "running": 0, "queued": 0, "deadLettered": 0})
-        by_action[action]["total"] += 1
-        if job.get("deadLetteredAt"):
-            by_action[action]["deadLettered"] += 1
-        if status == "failed" and job.get("willRetry"):
-            pass
-        elif status in by_action[action]:
-            by_action[action][status] += 1
-
-        started = job.get("startedAt")
-        finished = job.get("completedAt")
-        if status == "completed" and started and finished and hasattr(started, "timestamp") and hasattr(finished, "timestamp"):
-            durations.append(max(0.0, finished.timestamp() - started.timestamp()))
-
-        if status == "failed" and not job.get("willRetry"):
-            failures.append({
-                "id": job.get("id"),
-                "action": action,
-                "errorMessage": job.get("errorMessage"),
-                "createdAt": to_json_safe(job.get("createdAt")),
-            })
-
-    success_rate = 0.0
-    terminal_count = completed + failed
-    if terminal_count > 0:
-        success_rate = (completed / terminal_count) * 100
-
-    average_duration = sum(durations) / len(durations) if durations else None
-
-    return {
-        "days": days,
-        "total": total,
-        "completed": completed,
-        "failed": failed,
-        "running": running,
-        "queued": queued,
-        "deadLettered": dead_lettered,
-        "successRate": round(success_rate, 2),
-        "averageDurationSeconds": round(average_duration, 2) if average_duration is not None else None,
-        "byAction": by_action,
-        "recentFailures": failures[:5],
-    }
+    jobs = rules.jobs_in_window(((doc_snap.id, doc_snap.to_dict() or {}) for doc_snap in jobs_snap), cutoff)
+    return rules.metrics_response(days, jobs)
 
 
 def enqueue_operation_job(
@@ -302,6 +242,64 @@ def enqueue_operation_job(
     return format_operation_job(job_id, job_doc.to_dict() or {})
 
 
+def _utc_now() -> datetime.datetime:
+    return datetime.datetime.now(datetime.timezone.utc)
+
+
+def _run_action(action: Any, payload: Dict[str, Any], user_id: str) -> Any:
+    """Runs the grove operation of the job. Raises ValueError for a missing grove or an unknown action."""
+    if action == "check_alerts":
+        return run_check_alerts_core(user_id)
+    if action not in _GROVE_ACTIONS:
+        raise ValueError(f"Unsupported operation action: {action}")
+    grove_id = payload.get("groveId")
+    if not grove_id:
+        raise ValueError(f"Missing groveId for {action} job.")
+    if action == "sync_satellite":
+        return run_sync_satellite_core(grove_id)
+    if action == "compute_health":
+        return run_grove_health_core(grove_id)
+    sync_result = run_sync_satellite_core(grove_id)
+    health_result = run_grove_health_core(grove_id)
+    return {"sync": sync_result, "health": health_result}
+
+
+def _retry_or_dead_letter(job_id: str, job: Dict[str, Any], settings: Dict[str, Any], now: datetime.datetime):
+    """Plans the next attempt, or sends the job to the dead letter when no attempt is left
+    or when planning the retry fails."""
+    next_attempt = settings["attempt"] + 1
+    if rules.should_retry(settings):
+        try:
+            retry_backoff_seconds = compute_operation_job_backoff_seconds(next_attempt)
+            next_retry_time = now + datetime.timedelta(seconds=retry_backoff_seconds)
+            retry_job_id = create_operation_job(
+                settings["user_id"],
+                settings["action"],
+                payload=settings["payload"],
+                retry_of=job_id,
+                attempt=next_attempt,
+                max_attempts=settings["max_attempts"],
+                auto_retry_enabled=settings["auto_retry"],
+                root_job_id=settings["root_job_id"],
+                next_retry_at=next_retry_time,
+                retry_backoff_seconds=retry_backoff_seconds,
+            )
+            schedule_operation_job_processing(retry_job_id, delay_seconds=retry_backoff_seconds)
+            return rules.failure_outcome(should_retry=True, retry_job_id=retry_job_id, next_retry_time=next_retry_time,
+                                         retry_backoff_seconds=retry_backoff_seconds)
+        except Exception as schedule_error:
+            retry_schedule_error = str(schedule_error)
+            dead_letter_reason = "retry-schedule-failed"
+            return rules.failure_outcome(
+                retry_schedule_error=retry_schedule_error, dead_letter_reason=dead_letter_reason,
+                dead_letter_id=send_operation_job_to_dead_letter(job_id, job, dead_letter_reason))
+    if rules.attempts_exhausted(settings):
+        dead_letter_reason = "max-attempts-exceeded"
+        return rules.failure_outcome(dead_letter_reason=dead_letter_reason,
+                                     dead_letter_id=send_operation_job_to_dead_letter(job_id, job, dead_letter_reason))
+    return rules.failure_outcome()
+
+
 def process_operation_job(job_id: str):
     job_ref = db.collection("operation_jobs").document(job_id)
     job_doc = job_ref.get()
@@ -309,138 +307,19 @@ def process_operation_job(job_id: str):
         return
 
     job = job_doc.to_dict() or {}
-    user_id = job.get("userId", "anonymous")
-    action = job.get("action")
-    payload = job.get("payload") or {}
-    attempt = max(1, int(job.get("attempt") or 1))
-    max_attempts = max(1, int(job.get("maxAttempts") or API_OPERATION_JOB_MAX_ATTEMPTS))
-    auto_retry_enabled = bool(job.get("autoRetryEnabled", API_OPERATION_JOB_AUTO_RETRY_ENABLED))
-    root_job_id = str(job.get("rootJobId") or job_id)
-    next_retry_at = job.get("nextRetryAt")
-
-    if next_retry_at and hasattr(next_retry_at, "timestamp"):
-        now = datetime.datetime.now(datetime.timezone.utc)
-        if next_retry_at.timestamp() > now.timestamp():
-            # Not due yet; keep in queued state.
-            return
+    settings = rules.job_settings(job, job_id, API_OPERATION_JOB_MAX_ATTEMPTS, API_OPERATION_JOB_AUTO_RETRY_ENABLED)
+    if rules.retry_not_due(job.get("nextRetryAt"), _utc_now):
+        # Not due yet; keep in queued state.
+        return
 
     try:
-        job_ref.set({
-            "status": "running",
-            "startedAt": datetime.datetime.now(datetime.timezone.utc),
-            "errorMessage": None,
-            "willRetry": False,
-            "retryJobId": None,
-            "nextRetryAt": None,
-        }, merge=True)
-
-        if action == "sync_satellite":
-            grove_id = payload.get("groveId")
-            if not grove_id:
-                raise ValueError("Missing groveId for sync_satellite job.")
-            result = run_sync_satellite_core(grove_id)
-        elif action == "compute_health":
-            grove_id = payload.get("groveId")
-            if not grove_id:
-                raise ValueError("Missing groveId for compute_health job.")
-            result = run_grove_health_core(grove_id)
-        elif action == "sync_and_compute":
-            grove_id = payload.get("groveId")
-            if not grove_id:
-                raise ValueError("Missing groveId for sync_and_compute job.")
-            sync_result = run_sync_satellite_core(grove_id)
-            health_result = run_grove_health_core(grove_id)
-            result = {"sync": sync_result, "health": health_result}
-        elif action == "check_alerts":
-            result = run_check_alerts_core(user_id)
-        else:
-            raise ValueError(f"Unsupported operation action: {action}")
-
-        job_ref.set({
-            "status": "completed",
-            "completedAt": datetime.datetime.now(datetime.timezone.utc),
-            "result": to_json_safe(result),
-            "errorMessage": None,
-            "willRetry": False,
-            "retryJobId": None,
-            "nextRetryAt": None,
-        }, merge=True)
-
-        audit_operation("operation-job", user_id, "success", {
-            "jobId": job_id,
-            "action": action,
-            "attempt": attempt,
-            "maxAttempts": max_attempts,
-        })
+        job_ref.set(rules.running_update(_utc_now()), merge=True)
+        result = _run_action(settings["action"], settings["payload"], settings["user_id"])
+        job_ref.set(rules.completed_update(_utc_now(), to_json_safe(result)), merge=True)
+        audit_operation("operation-job", settings["user_id"], "success", rules.success_audit(job_id, settings))
     except Exception as e:
-        now = datetime.datetime.now(datetime.timezone.utc)
-        next_attempt = attempt + 1
-        should_retry = auto_retry_enabled and next_attempt <= max_attempts
-
-        retry_job_id = None
-        next_retry_time = None
-        retry_backoff_seconds = None
-        dead_letter_id = None
-        dead_letter_reason = None
-        retry_schedule_error = None
-
-        if should_retry:
-            try:
-                retry_backoff_seconds = compute_operation_job_backoff_seconds(next_attempt)
-                next_retry_time = now + datetime.timedelta(seconds=retry_backoff_seconds)
-                retry_job_id = create_operation_job(
-                    user_id,
-                    action,
-                    payload=payload,
-                    retry_of=job_id,
-                    attempt=next_attempt,
-                    max_attempts=max_attempts,
-                    auto_retry_enabled=auto_retry_enabled,
-                    root_job_id=root_job_id,
-                    next_retry_at=next_retry_time,
-                    retry_backoff_seconds=retry_backoff_seconds,
-                )
-                schedule_operation_job_processing(retry_job_id, delay_seconds=retry_backoff_seconds)
-            except Exception as schedule_error:
-                retry_schedule_error = str(schedule_error)
-                should_retry = False
-                retry_job_id = None
-                next_retry_time = None
-                retry_backoff_seconds = None
-                dead_letter_reason = "retry-schedule-failed"
-                dead_letter_id = send_operation_job_to_dead_letter(job_id, job, dead_letter_reason)
-        elif auto_retry_enabled and attempt >= max_attempts:
-            dead_letter_reason = "max-attempts-exceeded"
-            dead_letter_id = send_operation_job_to_dead_letter(job_id, job, dead_letter_reason)
-
-        job_ref.set({
-            "status": "failed",
-            "completedAt": now,
-            "errorMessage": str(e),
-            "attempt": attempt,
-            "maxAttempts": max_attempts,
-            "autoRetryEnabled": auto_retry_enabled,
-            "rootJobId": root_job_id,
-            "willRetry": should_retry,
-            "retryJobId": retry_job_id,
-            "nextRetryAt": next_retry_time,
-            "retryBackoffSeconds": retry_backoff_seconds,
-            "retryScheduledAt": now if should_retry else None,
-            "deadLetteredAt": now if dead_letter_id else None,
-            "deadLetterReason": dead_letter_reason,
-            "deadLetterId": dead_letter_id,
-            "retryScheduleError": retry_schedule_error,
-        }, merge=True)
-
-        audit_operation("operation-job", user_id, "error", {
-            "jobId": job_id,
-            "action": action,
-            "attempt": attempt,
-            "maxAttempts": max_attempts,
-            "willRetry": should_retry,
-            "retryJobId": retry_job_id,
-            "nextRetryAt": to_json_safe(next_retry_time) if next_retry_time else None,
-            "deadLetterId": dead_letter_id,
-            "retryScheduleError": retry_schedule_error,
-            "error": str(e),
-        })
+        now = _utc_now()
+        outcome = _retry_or_dead_letter(job_id, job, settings, now)
+        job_ref.set(rules.failure_update(now, str(e), settings, outcome), merge=True)
+        audit_operation("operation-job", settings["user_id"], "error",
+                        rules.failure_audit(job_id, settings, outcome, str(e)))
