@@ -60,7 +60,7 @@ WORKDIR /app
 # Seulement les fichiers de l'API, nommés un par un : aucun fichier local (.env, clés) ne peut
 # entrer dans l'image par erreur. Le code appartient à root : l'utilisateur de l'API ne peut
 # que le lire.
-COPY main.py config.py auth.py utils.py anomaly.py satellite.py seed.py docker-entrypoint.sh ./
+COPY main.py config.py logging_config.py auth.py utils.py anomaly.py satellite.py seed.py docker-entrypoint.sh ./
 COPY ml ./ml
 COPY models ./models
 COPY routers ./routers

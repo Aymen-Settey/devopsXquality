@@ -8,6 +8,8 @@ import os
 import datetime
 from typing import Dict
 
+import logging_config
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
@@ -18,6 +20,9 @@ from firebase_admin import credentials, firestore
 # ─── Environment ───────────────────────────────────────────────────────────────
 load_dotenv()
 
+# Journal commun (heure, niveau, module, identifiant de requête) : logging_config.py, PA-17.
+logging_config.configure()
+
 
 def _env_bool(name: str, default: str = "false") -> bool:
     return os.getenv(name, default).strip().lower() in {"1", "true", "yes", "on"}
@@ -25,6 +30,7 @@ def _env_bool(name: str, default: str = "false") -> bool:
 
 # ─── FastAPI App ───────────────────────────────────────────────────────────────
 app = FastAPI(title="OliveGuard AI API")
+logging_config.install_request_id(app)
 
 app.add_middleware(
     CORSMiddleware,
