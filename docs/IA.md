@@ -631,6 +631,7 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
 - **Vérifications faites :** shellcheck sans remarque. 3 essais de chaque version en échec : indisponibilité totale de 47 à 66 s (version qui plante), de 108 à 115 s (version qui ne répond jamais) ; seuil de 2 min atteint dans les 6 essais, chaque fois avec un smoke test réussi après le retour arrière.
 - **Erreur rattrapée :** la première version de `deploy.sh` faisait `docker compose pull`, qui cherche les images locales sur Docker Hub et échoue ; le téléchargement est laissé à `up` (`pull_policy: missing`). Avec le délai de 90 s, un essai donnait 139 s, au-dessus du seuil : d'où le passage à 60 s, puis la nouvelle mesure.
 - **Limite :** mesuré sur mon poste, pas encore sur la machine de staging ; à refaire sur `v1-final`.
+
 ### 23/12/2026 — Mesure intermédiaire de la taille de l'image backend
 
 - **Outil :** Claude Code (modèle Claude), dans VS Code. Claude Code a lancé le build et les commandes de mesure sur mon poste, puis rédigé `docs/mesures/v1/conteneurs/image-backend.md` et `pip-freeze-image-v1.txt`.
@@ -647,6 +648,14 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
 - **Limite :** le job fait échouer le pipeline, mais il ne bloque la fusion que s'il est ajouté aux contrôles requis de la protection de `develop`, réglage que seul A peut faire.
 - **Défaut trouvé par le job, à sa première exécution :** en CI, le `seed` échouait (`Connection refused` sur `firebase-emulator:9099`). Le healthcheck de l'émulateur ne vérifiait que Firestore (8080) : sur une machine rapide, l'émulateur était déclaré `healthy` avant que l'émulateur Auth (9099) réponde. Il vérifie maintenant les deux ports (`compose.yaml`). Retesté en local depuis une base vide : 3 services `healthy`, seed terminé (code 0).
 - **Remarque Sonar corrigée :** `githubactions:S8482` (« exécution d'un contenu téléchargé ») sur `curl … | python3` ; les réponses sont maintenant enregistrées dans des fichiers puis lues avec `jq`.
+
+### 24/12/2026 — Tolérance aux pannes : Firebase
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Modification du code applicatif avec mon accord : nouveau `server/services/firestore_tolerance.py`, branché dans `server/config.py` et `server/main.py`. Aucun fichier des points chauds de K n'est modifié.
+- **Tâche :** ligne « Une panne d'un service externe atteint l'utilisateur » du plan d'action Fiabilité, pour Firebase. Délai et nouvelles tentatives de Firestore plafonnés à 10 s (`FIRESTORE_TIMEOUT_SECONDS`) au lieu de 60 à 300 s ; une erreur « Firebase injoignable » devient un 503 neutre, même quand un router l'enveloppe dans `HTTPException(500, detail=str(e))`.
+- **Vérifications faites :** 5 nouveaux tests (`server/tests/test_firestore_tolerance.py`), dont 2 sur le vrai client Firestore pointé vers une adresse où rien n'écoute ; toute la suite backend : 28 tests réussis. Sur la pile de staging, émulateur arrêté, `GET /treatment-plans` : avant, 500 en 254 s avec l'adresse IP interne dans le message ; après, 503 en 9,1 à 10,0 s (3 essais), message neutre, cause dans le journal du serveur (`docs/mesures/v1/fiabilite/tolerance-firebase.md`).
+- **Limite trouvée par la mesure :** pendant les 10 s d'attente, `/health` a mis 7,7 s à répondre, parce que `get_treatment_plans` est une route `async def` qui fait des appels bloquants. Le passage en `def` touche `routers/treatments.py` : à faire avec K.
+- **Choix technique à relire :** la bibliothèque n'offre aucun réglage public du délai par défaut pour tout le client ; le module modifie deux attributs internes de `google-api-core` (`_retry`, `_timeout`). Les versions sont figées par `requirements.lock`, et un test vérifie l'effet sur la version installée.
 
 ## M — Malek Fitouri
 
