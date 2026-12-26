@@ -1,0 +1,244 @@
+2026-12-26T13:43:32Z	INFO	[vulndb] Need to update DB
+2026-12-26T13:43:32Z	INFO	[vulndb] Downloading vulnerability DB...
+2026-12-26T13:43:32Z	INFO	[vulndb] Downloading artifact...	repo="mirror.gcr.io/aquasec/trivy-db:2"
+2026-12-26T13:45:26Z	INFO	[vuln] Vulnerability scanning is enabled
+2026-12-26T13:45:26Z	INFO	[misconfig] Misconfiguration scanning is enabled
+2026-12-26T13:45:26Z	INFO	[misconfig] Need to update the built-in checks
+2026-12-26T13:45:26Z	INFO	[misconfig] Downloading the built-in checks...
+2026-12-26T13:45:27Z	INFO	[secret] If your scanning is slow, please try '--scanners vuln' to disable secret scanning
+2026-12-26T13:45:27Z	INFO	[secret] Please see also https://aquasecurity.github.io/trivy/v0.58/docs/scanner/secret#recommendation for faster secret detection
+2026-12-26T13:45:32Z	INFO	[npm] To collect the license information of packages, "npm install" needs to be performed beforehand	dir="node_modules"
+2026-12-26T13:45:33Z	WARN	[pip] Unable to find python `site-packages` directory. License detection is skipped.	err="unable to find path to Python executable"
+2026-12-26T13:45:33Z	INFO	Suppressing dependencies for development and testing. To display them, try the '--include-dev-deps' flag.
+2026-12-26T13:45:33Z	INFO	Number of language-specific files	num=2
+2026-12-26T13:45:33Z	INFO	[pip] Detecting vulnerabilities...
+2026-12-26T13:45:33Z	INFO	[npm] Detecting vulnerabilities...
+2026-12-26T13:45:33Z	INFO	Detected config files	num=7
+
+infra/analyse/Dockerfile (dockerfile)
+=====================================
+Tests: 28 (SUCCESSES: 27, FAILURES: 1)
+Failures: 1 (UNKNOWN: 0, LOW: 1, MEDIUM: 0, HIGH: 0, CRITICAL: 0)
+
+AVD-DS-0026 (LOW): Add HEALTHCHECK instruction in your Dockerfile
+
+════════════════════════════════════════
+
+You should add HEALTHCHECK instruction in your docker container images to perform the health check on running containers.
+
+
+
+See https://avd.aquasec.com/misconfig/ds026
+
+────────────────────────────────────────
+
+
+
+
+
+
+infra/firebase-emulator/Dockerfile (dockerfile)
+===============================================
+Tests: 28 (SUCCESSES: 27, FAILURES: 1)
+Failures: 1 (UNKNOWN: 0, LOW: 1, MEDIUM: 0, HIGH: 0, CRITICAL: 0)
+
+AVD-DS-0026 (LOW): Add HEALTHCHECK instruction in your Dockerfile
+
+════════════════════════════════════════
+
+You should add HEALTHCHECK instruction in your docker container images to perform the health check on running containers.
+
+
+
+See https://avd.aquasec.com/misconfig/ds026
+
+────────────────────────────────────────
+
+
+
+
+
+
+infra/frontend/Dockerfile (dockerfile)
+======================================
+Tests: 28 (SUCCESSES: 27, FAILURES: 1)
+Failures: 1 (UNKNOWN: 0, LOW: 1, MEDIUM: 0, HIGH: 0, CRITICAL: 0)
+
+AVD-DS-0026 (LOW): Add HEALTHCHECK instruction in your Dockerfile
+
+════════════════════════════════════════
+
+You should add HEALTHCHECK instruction in your docker container images to perform the health check on running containers.
+
+
+
+See https://avd.aquasec.com/misconfig/ds026
+
+────────────────────────────────────────
+
+
+
+
+
+
+infra/mesure-v0/Dockerfile.naif (dockerfile)
+============================================
+Tests: 28 (SUCCESSES: 26, FAILURES: 2)
+Failures: 2 (UNKNOWN: 0, LOW: 1, MEDIUM: 0, HIGH: 1, CRITICAL: 0)
+
+AVD-DS-0002 (HIGH): Specify at least 1 USER command in Dockerfile with non-root user as argument
+
+════════════════════════════════════════
+
+Running containers with 'root' user can lead to a container escape situation. It is a best practice to run containers as non-root users, which can be done by adding a 'USER' statement to the Dockerfile.
+
+
+
+See https://avd.aquasec.com/misconfig/ds002
+
+────────────────────────────────────────
+
+
+
+
+
+AVD-DS-0026 (LOW): Add HEALTHCHECK instruction in your Dockerfile
+
+════════════════════════════════════════
+
+You should add HEALTHCHECK instruction in your docker container images to perform the health check on running containers.
+
+
+
+See https://avd.aquasec.com/misconfig/ds026
+
+────────────────────────────────────────
+
+
+
+
+
+
+infra/mesure-v1/retour-arriere/Dockerfile.bloque (dockerfile)
+=============================================================
+Tests: 28 (SUCCESSES: 27, FAILURES: 1)
+Failures: 1 (UNKNOWN: 0, LOW: 1, MEDIUM: 0, HIGH: 0, CRITICAL: 0)
+
+AVD-DS-0026 (LOW): Add HEALTHCHECK instruction in your Dockerfile
+
+════════════════════════════════════════
+
+You should add HEALTHCHECK instruction in your docker container images to perform the health check on running containers.
+
+
+
+See https://avd.aquasec.com/misconfig/ds026
+
+────────────────────────────────────────
+
+
+
+
+
+
+infra/mesure-v1/retour-arriere/Dockerfile.casse (dockerfile)
+============================================================
+Tests: 28 (SUCCESSES: 27, FAILURES: 1)
+Failures: 1 (UNKNOWN: 0, LOW: 1, MEDIUM: 0, HIGH: 0, CRITICAL: 0)
+
+AVD-DS-0026 (LOW): Add HEALTHCHECK instruction in your Dockerfile
+
+════════════════════════════════════════
+
+You should add HEALTHCHECK instruction in your docker container images to perform the health check on running containers.
+
+
+
+See https://avd.aquasec.com/misconfig/ds026
+
+────────────────────────────────────────
+
+
+
+
+
+
+server/Dockerfile (dockerfile)
+==============================
+Tests: 28 (SUCCESSES: 27, FAILURES: 1)
+Failures: 1 (UNKNOWN: 0, LOW: 1, MEDIUM: 0, HIGH: 0, CRITICAL: 0)
+
+AVD-DS-0026 (LOW): Add HEALTHCHECK instruction in your Dockerfile
+
+════════════════════════════════════════
+
+You should add HEALTHCHECK instruction in your docker container images to perform the health check on running containers.
+
+
+
+See https://avd.aquasec.com/misconfig/ds026
+
+────────────────────────────────────────
+
+
+
+
+
+
+docs/mesures/v0/securite/pip-audit.json (secrets)
+=================================================
+Total: 1 (UNKNOWN: 0, LOW: 0, MEDIUM: 1, HIGH: 0, CRITICAL: 0)
+
+MEDIUM: JWT (jwt-token)
+
+════════════════════════════════════════
+
+JWT token
+
+────────────────────────────────────────
+
+ docs/mesures/v0/securite/pip-audit.json:1
+
+────────────────────────────────────────
+
+   1 [ h the EMPTY key forged token: ********************************************************************************************************************************************************************************** response: {\"action
+
+   2   
+
+────────────────────────────────────────
+
+
+
+
+
+
+server/docker-entrypoint.sh (secrets)
+=====================================
+Total: 1 (UNKNOWN: 0, LOW: 0, MEDIUM: 0, HIGH: 0, CRITICAL: 1)
+
+CRITICAL: Google (gcp-service-account)
+
+════════════════════════════════════════
+
+Google (GCP) Service-account
+
+────────────────────────────────────────
+
+ server/docker-entrypoint.sh:30
+
+────────────────────────────────────────
+
+  28   ).decode()
+
+  29   compte = {
+
+  30 [     *************************,
+
+  31       "project_id": projet,
+
+────────────────────────────────────────
+
+
+
+
+
