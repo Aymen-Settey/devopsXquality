@@ -123,7 +123,7 @@ Lignes mises à jour le 26/12 : PA-03 à PA-10 et PA-27. Les autres décrivent l
 | PA-28 | 2 | **Corrigé**, PR à fusionner | Les 12 sont traitées dans le code ; à confirmer par l'analyse Sonar de la PR |
 | PA-29 | 2 | **Fait** | 0 erreur, bloquant (#15) |
 | PA-30 | 2 | **Corrigé**, PR à fusionner | Les 10 sont traités dans le code ; à confirmer par l'analyse Sonar de la PR |
-| PA-31 | 2 | En cours | `Settings` : CCN **48 → 10** au plus, 25 tests écrits avant le découpage. Reste **9** fonctions au-dessus de 15, maximum **35** (`SatelliteMap`). Reste : `SatelliteMap`, `UAVInspections`, `Treatments` |
+| PA-31 | 2 | En cours | `Settings` : CCN **48 → 10** au plus ; `SatelliteMap` : **35 → 6** au plus. 37 tests écrits avant les découpages. Reste **8** fonctions au-dessus de 15, maximum **34** (`UAVInspections`). Reste : `UAVInspections` et `Treatments` |
 | PA-32 | 2 | **Corrigé**, PR à fusionner | 75 tests ; lignes couvertes : `geo.ts` 100 %, `schemas.ts` 100 %, `apiService.ts` 67 % ; seuil de 60 % par fichier vérifié en CI |
 | PA-33 | 2 | **Corrigé** | 1 seule route publique, vérifiée par `test_authentication.py` et par `conteneurs-smoke`. Un formulaire au nom d'un autre, un plan de traitement ou l'historique d'une parcelle d'un autre : 403 |
 | PA-34 | 2 | **Corrigé** | 3 en-têtes sur 3, sur les pages, `/assets/` et les erreurs 404. Pas de CSP : elle peut bloquer Firebase ou la carte, et demande un essai de chaque page |
