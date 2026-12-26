@@ -1,6 +1,7 @@
 """Core grove operation runners: satellite sync, health computation, alert checking."""
 
 import datetime
+import logging
 from typing import Any, Dict
 
 from fastapi import HTTPException
@@ -10,6 +11,8 @@ from utils import normalize_geometry
 from satellite import get_ndvi_timeseries
 from anomaly import compute_parcel_health
 from services.notifications import send_push_if_allowed
+
+logger = logging.getLogger("oliveguard.grove_ops")
 
 
 def run_sync_satellite_core(grove_id: str) -> Dict[str, Any]:
@@ -79,10 +82,8 @@ def run_check_alerts_core(user_id: str) -> Dict[str, Any]:
         if not grove.get("lastSatelliteCheck"):
             try:
                 run_sync_satellite_core(grove_id)
-            except Exception as e:
-                import traceback
-                traceback.print_exc()
-                print(f"[check_alerts] Satellite sync failed for grove {grove_id}: {e}")
+            except Exception:
+                logger.warning("check_alerts: satellite sync failed for grove %s", grove_id, exc_info=True)
 
         ts_docs = db.collection("groves").document(grove_id).collection("vi_timeseries").order_by("date").get()
         timeseries = [d.to_dict() for d in ts_docs]

@@ -330,7 +330,7 @@ def test_programmation_sans_delai_lance_un_thread(load, monkeypatch):
     assert lances == [("thread", True), ("traitement", "j1")]
 
 
-def test_programmation_avec_delai_lance_un_minuteur_et_affiche_l_erreur(load, monkeypatch, capsys):
+def test_programmation_avec_delai_lance_un_minuteur_et_journalise_l_erreur(load, monkeypatch, caplog):
     _, service, _, state = load(_OpsDb())
     lances = []
 
@@ -353,7 +353,8 @@ def test_programmation_avec_delai_lance_un_minuteur_et_affiche_l_erreur(load, mo
     state.real_schedule("j1", delay_seconds=45)
 
     assert lances == [("timer", 45), ("daemon", True)]
-    assert "Operation-job timer processing error for j1: panne" in capsys.readouterr().out
+    # PA-17 : l'erreur passe par le journal (services/errors.log_error), avec sa trace.
+    assert "Error processing a scheduled operation job" in caplog.text and "panne" in caplog.text
 
 
 def test_envoi_en_file_d_erreurs(load):

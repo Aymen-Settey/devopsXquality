@@ -1,6 +1,8 @@
 """Analysis & AI recommendation endpoints."""
 
+import logging
 import datetime
+import os
 import requests as http_requests
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Query
 import cloudinary.uploader
@@ -16,7 +18,11 @@ from services import treatments as step_rules
 from services.notifications import send_push_if_allowed
 from services.errors import internal_error
 
+# PA-16 : routes « def » et non « async def » (même raison que routers/treatments.py).
 router = APIRouter()
+logger = logging.getLogger("oliveguard.analysis")
+# PA-14 : délai court pour Cloudinary ; sans lui, une panne peut faire attendre la requête sans limite.
+CLOUDINARY_TIMEOUT_SECONDS = float(os.getenv("CLOUDINARY_TIMEOUT_SECONDS", "10"))
 
 
 def _auto_link_grove(user_id, latitude, longitude):
@@ -26,11 +32,11 @@ def _auto_link_grove(user_id, latitude, longitude):
         found = analysis_rules.grove_containing(
             latitude, longitude, ((gdoc.id, gdoc.to_dict()) for gdoc in user_groves))
         if found:
-            grove_id, grove_name = found
-            print(f"Auto-linked scan to grove: {grove_name} ({grove_id})")
+            grove_id, _ = found
+            logger.info("Scan auto-linked to grove %s", grove_id)
             return grove_id
-    except Exception as e:
-        print(f"Auto-detect grove error (non-fatal): {e}")
+    except Exception:
+        logger.warning("Grove auto-detection failed; scan not linked", exc_info=True)
     return None
 
 
@@ -43,8 +49,19 @@ def _alert_grove_name(grove_id):
     return "Field scan"
 
 
+def _upload_scan(contents):
+    """URL of the scan on Cloudinary, or None if Cloudinary fails (the diagnosis is still returned)."""
+    try:
+        upload_result = cloudinary.uploader.upload(
+            contents, folder="olive_analysis", timeout=CLOUDINARY_TIMEOUT_SECONDS)
+        return upload_result.get("secure_url")
+    except Exception:
+        logger.warning("Cloudinary upload failed; diagnosis returned without image", exc_info=True)
+        return None
+
+
 @router.post("/analyze")
-async def analyze_image(
+def analyze_image(
     file: UploadFile = File(...),
     userId: str = Form(...),
     latitude: float = Form(None),
@@ -55,14 +72,14 @@ async def analyze_image(
         raise HTTPException(status_code=500, detail="Inference model is not loaded.")
 
     try:
-        contents = await file.read()
+        contents = file.file.read()
 
-        upload_result = cloudinary.uploader.upload(contents, folder="olive_analysis")
-        image_url = upload_result.get("secure_url")
-
+        # PA-14 : le modèle est local, il passe avant Cloudinary. En v0, une panne de Cloudinary
+        # empêchait le diagnostic (500) ; maintenant le diagnostic est rendu, sans image.
         predictions = model.predict(preprocess_image(contents))
         disease_name, confidence = analysis_rules.disease_from_prediction(predictions[0], CLASS_NAMES)
         info = analysis_rules.disease_info(disease_name, DISEASE_INFO)
+        image_url = _upload_scan(contents)
 
         if latitude is not None and longitude is not None and not groveId:
             groveId = _auto_link_grove(userId, latitude, longitude) or groveId
@@ -90,7 +107,7 @@ async def analyze_image(
 
 
 @router.delete("/analysis/{analysis_id}")
-async def delete_analysis(analysis_id: str, userId: str = Query(...)):
+def delete_analysis(analysis_id: str, userId: str = Query(...)):
     """Delete an analysis record and cascade-delete related alerts and treatment plans."""
     try:
         analysis_ref = db.collection("analysis_history").document(analysis_id)
@@ -198,13 +215,13 @@ def _ask_gemini_recommendation(prompt, context):
         response = client.models.generate_content(model="gemini-2.0-flash", contents=prompt)
         data = step_rules.parse_gemini_steps(response.text)
         return analysis_rules.gemini_recommendation(data, context)
-    except Exception as e:
-        print(f"Gemini API error (falling back to local): {e}")
+    except Exception:
+        logger.warning("Gemini recommendation failed; using local rules", exc_info=True)
         return None
 
 
 @router.post("/smart-recommendation")
-async def smart_recommendation(
+def smart_recommendation(
     diseaseName: str = Form(...),
     confidence: float = Form(...),
     severity: str = Form(...),

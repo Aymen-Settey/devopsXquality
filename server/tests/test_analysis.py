@@ -8,6 +8,7 @@ modules. Aucun réseau ni aucune base réelle.
 """
 
 import importlib
+import logging
 import sys
 import types
 from pathlib import Path
@@ -36,8 +37,9 @@ def load(monkeypatch):
             types.SimpleNamespace(db=db, GEMINI_API_KEY="", OPENWEATHER_API_KEY=openweather_key),
         )
 
-        def upload(contenu, folder):
+        def upload(contenu, folder, **options):
             traces.envois.append((contenu, folder))
+            traces.options_envoi = options
             if upload_erreur is not None:
                 raise upload_erreur
             return {"secure_url": "https://images.test/scan.jpg"}
@@ -212,14 +214,28 @@ def test_analyse_lecture_des_vergers_en_erreur_toleree(load):
     assert "groveId" not in db.adds[0][1]
 
 
-def test_analyse_envoi_image_en_erreur_renvoie_500(load):
+def test_analyse_envoi_image_en_erreur_rend_le_diagnostic_sans_image(load, caplog):
+    # PA-14 : en v0, une panne de Cloudinary donnait 500 sans diagnostic, alors que le modèle est local.
     db = _FakeDb()
-    client, _, traces = load(db, upload_erreur=RuntimeError("Cloudinary indisponible"))
+    client, _, traces = load(db, probas=SAIN, upload_erreur=RuntimeError("Cloudinary indisponible"))
+
+    with caplog.at_level(logging.WARNING, logger="oliveguard.analysis"):
+        r = client.post("/analyze", files=IMAGE, data={"userId": "u1"})
+
+    assert r.status_code == 200
+    assert r.json()["diseaseName"] == "Healthy" and r.json()["imageUrl"] is None
+    assert traces.pretraitements == [b"octets-image"]  # le modèle a tourné avant l'envoi
+    assert db.adds[0][1]["imageUrl"] is None
+    assert "Cloudinary upload failed" in caplog.text and "Cloudinary indisponible" in caplog.text
+
+
+def test_analyse_envoi_image_avec_delai_court(load):
+    client, analysis, traces = load(_FakeDb(), probas=SAIN)
 
     r = client.post("/analyze", files=IMAGE, data={"userId": "u1"})
 
-    assert r.status_code == 500
-    assert traces.pretraitements == [] and db.adds == []
+    assert r.status_code == 200
+    assert traces.options_envoi == {"timeout": analysis.CLOUDINARY_TIMEOUT_SECONDS}
 
 
 # ---------------------------------------------------------------------------
