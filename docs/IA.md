@@ -654,6 +654,12 @@ Outil pour toutes les entrées : Claude Code (modèle Claude). Le code et les te
 
 Mon rôle : j'utilise l'IA de manière responsable. Je la guide (quoi faire, dans quel ordre, quoi corriger), je lui demande d'expliquer ce qu'elle fait, et je comprends les changements que je présente. Le code, lui, est écrit par l'IA. Chaque changement passe par des tests, par la CI et par la relecture d'un autre membre.
 
+Exemples de ce que j'ai décidé :
+
+- ne fusionner que les PR approuvées par un autre membre ;
+- répondre à la question d'Aymen sur la #81 avant de la fusionner ;
+- expliquer à Ala l'effet de mes changements sur son travail avant de toucher à ses fichiers (#74, #83).
+
 ### 05–06/12/2026 — Typage bloquant, Gitleaks, Dependabot et contrat qualité (PR #15, #16, #17)
 
 - **Tâche :** 12 erreurs `tsc` corrigées et contrôle rendu bloquant (#15) ; Gitleaks sur tout l'historique et Dependabot (#16) ; section 3 du contrat qualité (#17).
@@ -664,6 +670,7 @@ Mon rôle : j'utilise l'IA de manière responsable. Je la guide (quoi faire, dan
 - **Tâche :** relectures rédigées par l'IA et publiées depuis mon compte, après mon accord ; un test ajouté pour la ligne non couverte qui bloquait le Quality Gate de la #70.
 - **Décidé par moi :** approuver la #70 seulement une fois `sonar` vert ; corriger moi-même ce qui manquait.
 - **Vérification :** sans `encodeURIComponent`, le test échoue. Couverture du nouveau code de la #70 : 0 % avant, 100 % après la #71 et la mise à jour de la branche.
+- **Erreur de l'IA :** elle a fusionné la #71 avant la #69, contrairement à l'ordre annoncé. Sans conséquence, et signalé à A.
 
 ### 26/12/2026 — En-têtes de sécurité nginx (PA-34, PR #72)
 
