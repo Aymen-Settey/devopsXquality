@@ -125,8 +125,8 @@ Lignes mises à jour le 26/12 : PA-03 à PA-10 et PA-27. Les autres décrivent l
 | PA-30 | 2 | **Corrigé**, PR à fusionner | Les 10 sont traités dans le code ; à confirmer par l'analyse Sonar de la PR |
 | PA-31 | 2 | À faire | Inchangé. À traiter en dernier : aucun test ne couvre encore ces écrans |
 | PA-32 | 2 | **Corrigé**, PR à fusionner | 75 tests ; lignes couvertes : `geo.ts` 100 %, `schemas.ts` 100 %, `apiService.ts` 67 % ; seuil de 60 % par fichier vérifié en CI |
-| PA-33 | 2 | **Corrigé**, PR à fusionner | 1 seule route publique, vérifiée par `test_authentication.py` et par `conteneurs-smoke`. Reste : vérifier qu'un plan de traitement appartient à l'utilisateur connecté |
-| PA-34 | 2 | **Corrigé**, PR à fusionner | 3 en-têtes sur 3, sur les pages, `/assets/` et les erreurs 404. Pas de CSP : elle peut bloquer Firebase ou la carte, et demande un essai de chaque page |
+| PA-33 | 2 | **Corrigé** | 1 seule route publique, vérifiée par `test_authentication.py` et par `conteneurs-smoke`. Un formulaire au nom d'un autre, un plan de traitement ou l'historique d'une parcelle d'un autre : 403 |
+| PA-34 | 2 | **Corrigé** | 3 en-têtes sur 3, sur les pages, `/assets/` et les erreurs 404. Pas de CSP : elle peut bloquer Firebase ou la carte, et demande un essai de chaque page |
 
 Sources : SonarQube Cloud (projet `Aymen-Settey_devopsXquality`, branche `develop`), `npm audit`, `pip-audit`, Trivy, Gitleaks, Vitest, `git grep` et `git diff v0-baseline`, les 24 et 25/12/2026. Ces valeurs servent au suivi ; les mesures v1 seront refaites sur `v1-final` avec les outils de v0.
 

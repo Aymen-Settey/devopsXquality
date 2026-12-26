@@ -7,7 +7,7 @@ Shared configuration lives in ``config.py``; helpers in ``utils.py``,
 
 from fastapi import Depends
 
-from auth import require_authentication
+from auth import require_authentication, require_document_owner, require_own_form
 from config import app
 
 from routers import analysis, weather, satellite, alerts, operations, users, treatments, uav, bench, health
@@ -16,14 +16,16 @@ from routers import analysis, weather, satellite, alerts, operations, users, tre
 app.include_router(health.router)
 
 # Toutes les autres routes exigent un jeton Firebase valide (API_REQUIRE_AUTH, true par défaut).
-PROTECTED = [Depends(require_authentication)]
+# Un formulaire envoyé avec le userId de quelqu'un d'autre est refusé.
+PROTECTED = [Depends(require_authentication), Depends(require_own_form)]
 app.include_router(analysis.router, dependencies=PROTECTED)
 app.include_router(weather.router, dependencies=PROTECTED)
 app.include_router(satellite.router, dependencies=PROTECTED)
 app.include_router(alerts.router, dependencies=PROTECTED)
 app.include_router(operations.router, dependencies=PROTECTED)
 app.include_router(users.router, dependencies=PROTECTED)
-app.include_router(treatments.router, dependencies=PROTECTED)
+# Plans de traitement et parcelles : seulement ceux de l'utilisateur connecté.
+app.include_router(treatments.router, dependencies=[*PROTECTED, Depends(require_document_owner)])
 app.include_router(uav.router, dependencies=PROTECTED)
 app.include_router(bench.router, dependencies=PROTECTED)
 
