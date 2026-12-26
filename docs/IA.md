@@ -647,3 +647,11 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
 - **Limite :** le job fait échouer le pipeline, mais il ne bloque la fusion que s'il est ajouté aux contrôles requis de la protection de `develop`, réglage que seul A peut faire.
 - **Défaut trouvé par le job, à sa première exécution :** en CI, le `seed` échouait (`Connection refused` sur `firebase-emulator:9099`). Le healthcheck de l'émulateur ne vérifiait que Firestore (8080) : sur une machine rapide, l'émulateur était déclaré `healthy` avant que l'émulateur Auth (9099) réponde. Il vérifie maintenant les deux ports (`compose.yaml`). Retesté en local depuis une base vide : 3 services `healthy`, seed terminé (code 0).
 - **Remarque Sonar corrigée :** `githubactions:S8482` (« exécution d'un contenu téléchargé ») sur `curl … | python3` ; les réponses sont maintenant enregistrées dans des fichiers puis lues avec `jq`.
+
+### 26/12/2026 — Mesure de tolérance aux pannes : jeton pour l'API v1
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Claude Code a modifié `infra/mesure-v0/tolerance-pannes.sh` et `tolerance-pannes-donnees.py`, puis la procédure de `docs/mesures/v0/fiabilite/tolerance-pannes.md`.
+- **Tâche :** depuis la connexion obligatoire (PA-33, #74), le script de mesure de PA-14 recevait 401 sur chaque route. Commande `jeton` : jeton personnalisé de l'utilisateur `mesure-l`, échangé contre un ID token ; le script le renouvelle avant chaque cas et l'envoie dans l'en-tête `Authorization`, à partir d'un fichier temporaire. Sans la variable `FIREBASE_WEB_API_KEY`, le protocole v0 est inchangé.
+- **Vérifications faites :** shellcheck sur les lignes modifiées. Commande `jeton` exécutée contre l'émulateur Auth de la pile de staging, avec l'API du `develop` actuel : sans jeton 401, avec jeton 200, avec le jeton mais le `userId` d'un autre 403.
+- **Erreur rattrapée :** le premier essai donnait 401 même avec le jeton. Le script de démarrage de l'image écrit une ligne avant le jeton, et l'en-tête envoyé était invalide. Le script ne garde plus que la dernière ligne.
+- **Limite :** la mesure complète avec le vrai projet Firebase n'a pas été rejouée ici : elle demande les secrets de mon poste, que Claude Code ne lit pas. C'est moi qui la lancerai pour la mesure v1.
