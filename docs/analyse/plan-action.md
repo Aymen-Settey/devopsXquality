@@ -122,7 +122,7 @@ Lignes mises à jour le 26/12 : PA-03 à PA-10 et PA-27. Les autres décrivent l
 | PA-25 | 1 | **Corrigé**, PR à fusionner | 0 (`npm audit`, toutes gravités) ; 2 paquets inutilisés retirés ; contrôle bloquant |
 | PA-26 | 2 | **Corrigé**, PR à fusionner | 2 failles, toutes deux exceptions documentées (`docs/mesures/v1/securite/dependances.md`) ; la CI installe `requirements.lock` |
 | PA-27 | 2 | **Fait**, PR à fusionner | Trivy bloquant sur le dépôt et, avant publication, sur les images de l'API et du frontend : 0 faille élevée ou critique corrigeable, hors l'exception `transformers` |
-| PA-28 | 2 | **Corrigé**, à confirmer | Les 12 sont traitées. SonarQube Cloud en signalait 1 autre le 26/12 (`services/apiService.ts`, identifiant d'alerte dans une adresse) : l'identifiant est maintenant vérifié avant l'appel. À confirmer par l'analyse de `develop` |
+| PA-28 | 2 | **Corrigé** | Les 12 sont traitées. SonarQube Cloud en signalait 1 autre le 26/12 (`services/apiService.ts`, identifiant d'alerte dans une adresse) : l'identifiant est maintenant vérifié avant l'appel (#82). Confirmé : 0 dans l'application sur `642c47e` |
 | PA-29 | 2 | **Fait** | 0 erreur, bloquant (#15) |
 | PA-30 | 2 | **Corrigé**, PR à fusionner | Les 10 sont traités dans le code ; à confirmer par l'analyse Sonar de la PR |
 | PA-31 | 2 | **Corrigé** | `Settings` : CCN **48 → 10** au plus ; `SatelliteMap` : **35 → 6** ; `UAVInspections` : **34 → 10** ; `Treatments` : **31 → 8**. 85 tests écrits avant les découpages. Il reste **3** fonctions au-dessus de 15, maximum **29** (`Analysis`) : objectif atteint |

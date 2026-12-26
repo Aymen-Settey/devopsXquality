@@ -1,0 +1,2 @@
+$ npx tsc --noEmit   (642c47e, 26/12/2026)
+code de sortie 0, 0 erreur de typage

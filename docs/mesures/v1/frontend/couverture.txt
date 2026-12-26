@@ -1,0 +1,62 @@
+$ npx vitest run --coverage --maxWorkers=2 --testTimeout=30000   (642c47e, 26/12/2026)
+ Test Files  7 passed (7)
+      Tests  166 passed (166)
+   Start at  21:20:40
+   Duration  55.01s (tests 76%, environment 17%, import 6%, transform 1%, worker 1%)
+
+    Isolate  7 workers spawned · ~2.63s startup each (spawn + environment, per file)
+             at least ~6.58s faster with isolate: false — reuses workers across files instead of one per file
+
+ % Coverage report from v8
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
+-------------------|---------|----------|---------|---------|-------------------
+All files          |   93.58 |    86.38 |   97.12 |   93.84 |
+ ...ents/satellite |   97.69 |       91 |     100 |     100 |
+  GroveDetails.tsx |     100 |    96.66 |     100 |     100 | 164
+  GroveMap.tsx     |   96.29 |     87.5 |     100 |     100 | 23-26
+  ...oveDrawing.ts |      96 |    83.33 |     100 |     100 | 23
+  useGroves.ts     |      98 |    81.81 |     100 |     100 | 54-61
+  ...elliteData.ts |   97.33 |    86.95 |     100 |     100 | 86,109,129
+ ...nents/settings |   98.58 |     85.5 |   97.65 |   98.47 |
+  JobCard.tsx      |     100 |    81.25 |     100 |     100 | 24-25,31-50
+  LocalData.tsx    |     100 |     87.5 |     100 |     100 | 15
+  ...csDetails.tsx |     100 |    85.71 |     100 |     100 | 49,82
+  ...ationJobs.tsx |      80 |      100 |      80 |      75 | 16
+  ...nsMetrics.tsx |      75 |      100 |      75 |      75 | 26
+  ...leSection.tsx |     100 |    72.72 |     100 |     100 | 9-14,52
+  ...anagement.tsx |   95.91 |    83.33 |     100 |   95.91 | 101-102
+  ...utomation.tsx |   83.33 |      100 |      80 |   83.33 | 20
+  ScheduleCard.tsx |     100 |    94.73 |     100 |     100 | 88
+  ScheduleForm.tsx |     100 |    83.33 |     100 |     100 | 43
+  useOperations.ts |     100 |     62.5 |     100 |     100 | 51-74
+  ...references.ts |     100 |       70 |     100 |     100 | 38-47
+  useSchedules.ts  |     100 |    83.33 |     100 |     100 | 24-27,91
+ ...nts/treatments |   98.98 |    95.12 |     100 |     100 |
+  PlanCard.tsx     |     100 |       96 |     100 |     100 | 26
+  ...Treatments.ts |     100 |    77.77 |     100 |     100 | 14,29-40
+  ...tmentForms.ts |   96.77 |    89.28 |     100 |     100 | 30,69,82
+ components/uav    |     100 |    93.68 |     100 |     100 |
+  ...ctionList.tsx |     100 |       95 |     100 |     100 | 42
+  MissionFiles.tsx |     100 |    83.33 |     100 |     100 | 16,110
+  ...spections.tsx |     100 |    83.33 |     100 |     100 | 39
+  ...nspections.ts |     100 |     87.5 |     100 |     100 | 126
+  ...ssionTools.ts |     100 |    92.85 |     100 |     100 | 35
+ pages             |   96.61 |    94.44 |   93.75 |   98.21 |
+  SatelliteMap.tsx |   93.75 |     87.5 |   83.33 |   93.33 | 69
+  Treatments.tsx   |   95.45 |    92.85 |     100 |     100 | 31
+ services          |   68.34 |    60.34 |   73.33 |   68.75 |
+  apiService.ts    |   68.34 |    60.34 |   73.33 |   68.75 | ...62-707,732-773
+ utils             |   99.56 |    94.09 |     100 |   99.45 |
+  satellite.ts     |     100 |    94.44 |     100 |     100 | 23,77
+  schemas.ts       |     100 |    84.61 |     100 |     100 | 47
+  settings.ts      |   97.61 |    88.88 |     100 |   97.14 | 80
+  uav.ts           |     100 |    94.38 |     100 |     100 | 94-97,163
+-------------------|---------|----------|---------|---------|-------------------
+
+=============================== Coverage summary ===============================
+Statements   : 93.58% ( 1516/1620 )
+Branches     : 86.38% ( 869/1006 )
+Functions    : 97.12% ( 541/557 )
+Lines        : 93.84% ( 1327/1414 )
+================================================================================

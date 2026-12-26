@@ -873,3 +873,10 @@ Exemples de ce que j'ai décidé :
 - **Vérifications :** un test provoque une panne sur les 50 routes de l'API ; 13 des 15 tests de ce fichier échouent sur l'ancien code. Suite backend : 432 tests réussis. Fusion essayée en local avec la #56 d'Ala : son 503 reste prioritaire.
 - **Erreurs de l'IA rattrapées :** trois fuites oubliées dans `uav.py`, écrites `f"...{e}"` au lieu de `str(e)`, trouvées par le nouveau contrôle ; une commande de mesure fausse dans le texte de la PR, corrigée.
 - **Décidé par moi :** reprendre cette ligne du plan, avec l'accord d'Ala.
+
+### 26/12/2026 — Mesures v1 finales, sécurité et frontend
+
+- **Tâche :** mesures relancées par l'IA sur `642c47e`, puis mise à jour de `securite.md`, de mes lignes du tableau de bord et de ma section du rapport.
+- **Vérifications :** pip-audit et Lizard donnent les mêmes résultats que sur le poste d'Ala ; la couverture est la même que dans la CI.
+- **Erreur de l'IA rattrapée :** `securite.md` comptait la faille de `transformers` comme une cible atteinte « avec 1 exception ». Le tableau d'Ala disait non. Relecture du contrat : l'exception n'est pas prouvée, la cible est donc notée manquée.
+- **Résultats suspects vérifiés avant d'être écrits :** Gitleaks signalait 1 secret, en fait un faux positif d'une autre branche ; 1 ou 2 tests échouaient à cause de la lenteur du poste, et passent tous dans la CI.
