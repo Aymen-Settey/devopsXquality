@@ -5,7 +5,8 @@ import {
   Sprout, Bug, ChevronDown, ChevronUp, Loader2, MapPin, Trash2, X, Archive,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { auth, db } from '../firebaseConfig';
+import { auth } from '../firebaseConfig';
+import { db } from '../firestoreDb';
 import { collection, query, where, getDocs, doc as docRef, getDoc } from 'firebase/firestore';
 import {
   fetchTreatmentPlans, updateTreatmentStep, createTreatmentLog, fetchTreatmentLogs, uploadStepPhoto, deleteTreatmentPlan, deleteTreatmentStep, completeTreatmentPlan, archiveTreatmentPlan, unarchiveTreatmentPlan,
@@ -286,6 +287,7 @@ export const Treatments: React.FC = () => {
       setCompletionProduct('');
       setCompletionQuantity('');
       setCompletionErrors({});
+      toast.success('Step completed.');
 
       // Refresh logs
       if (user) {
@@ -324,6 +326,7 @@ export const Treatments: React.FC = () => {
       if (formDisease) fd.append('targetDisease', formDisease);
       if (formNotes) fd.append('notes', formNotes);
       await createTreatmentLog(fd);
+      toast.success('Treatment saved.');
       setShowForm(false);
       setFormProduct('');
       setFormQuantity('');
@@ -745,11 +748,13 @@ export const Treatments: React.FC = () => {
           {showForm && (
             <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5 space-y-4">
               <h4 className="font-semibold text-slate-800 dark:text-white">New Treatment Log</h4>
+              <p className="text-xs text-slate-600 dark:text-slate-400">Fields marked with * are required.</p>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Date</label>
+                  <label htmlFor="log-date" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Date</label>
                   <input
+                    id="log-date"
                     type="date"
                     value={formDate}
                     onChange={e => setFormDate(e.target.value)}
@@ -757,8 +762,9 @@ export const Treatments: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Grove</label>
+                  <label htmlFor="log-grove" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Grove <span aria-hidden="true" className="text-red-600 dark:text-red-400">*</span></label>
                   <select
+                    id="log-grove" aria-required="true"
                     value={formGrove}
                     onChange={e => setFormGrove(e.target.value)}
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-white"
@@ -773,12 +779,13 @@ export const Treatments: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">Treatment Type</label>
-                <div className="flex flex-wrap gap-2">
+                <p id="log-type-label" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">Treatment Type <span aria-hidden="true" className="text-red-600 dark:text-red-400">*</span></p>
+                <div role="group" aria-labelledby="log-type-label" className="flex flex-wrap gap-2">
                   {TREATMENT_TYPES.map(t => (
                     <button
                       key={t.value}
                       onClick={() => setFormType(t.value)}
+                      aria-pressed={formType === t.value}
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                         formType === t.value
                           ? 'bg-olive-600 text-white border-olive-600'
@@ -795,8 +802,9 @@ export const Treatments: React.FC = () => {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Product</label>
+                  <label htmlFor="log-product" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Product <span aria-hidden="true" className="text-red-600 dark:text-red-400">*</span></label>
                   <input
+                    id="log-product" aria-required="true"
                     type="text"
                     value={formProduct}
                     onChange={e => setFormProduct(e.target.value)}
@@ -806,8 +814,9 @@ export const Treatments: React.FC = () => {
                   {errors.product && <p className="text-xs text-red-500 mt-1">{errors.product}</p>}
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Quantity</label>
+                  <label htmlFor="log-quantity" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Quantity (optional)</label>
                   <input
+                    id="log-quantity"
                     type="text"
                     value={formQuantity}
                     onChange={e => setFormQuantity(e.target.value)}
@@ -819,8 +828,9 @@ export const Treatments: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Target Disease (optional)</label>
+                <label htmlFor="log-disease" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Target Disease (optional)</label>
                 <input
+                  id="log-disease"
                   type="text"
                   value={formDisease}
                   onChange={e => setFormDisease(e.target.value)}
@@ -830,8 +840,9 @@ export const Treatments: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Notes (optional)</label>
+                <label htmlFor="log-notes" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Notes (optional)</label>
                 <textarea
+                  id="log-notes"
                   value={formNotes}
                   onChange={e => setFormNotes(e.target.value)}
                   rows={3}
@@ -949,8 +960,9 @@ export const Treatments: React.FC = () => {
             <div className="p-4 space-y-4 max-h-96 overflow-y-auto">
               {/* Notes */}
               <div>
-                <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Notes (optional)</label>
+                <label htmlFor="step-notes" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Notes (optional)</label>
                 <textarea
+                  id="step-notes"
                   value={completionNotes}
                   onChange={e => setCompletionNotes(e.target.value)}
                   placeholder="How did it go? Any issues?"
@@ -962,8 +974,9 @@ export const Treatments: React.FC = () => {
 
               {/* Photo */}
               <div>
-                <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Photo proof (recommended)</label>
+                <label htmlFor="step-photo" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Photo proof (recommended)</label>
                 <input
+                  id="step-photo"
                   type="file"
                   accept="image/*"
                   onChange={e => {
@@ -990,8 +1003,9 @@ export const Treatments: React.FC = () => {
               {/* Product & Quantity */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Product used</label>
+                  <label htmlFor="step-product" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Product used</label>
                   <input
+                    id="step-product"
                     type="text"
                     placeholder="Product used"
                     value={completionProduct}
@@ -1001,8 +1015,9 @@ export const Treatments: React.FC = () => {
                   {completionErrors.product && <p className="text-xs text-red-500 mt-1">{completionErrors.product}</p>}
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Quantity</label>
+                  <label htmlFor="step-quantity" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Quantity</label>
                   <input
+                    id="step-quantity"
                     type="text"
                     placeholder="Quantity"
                     value={completionQuantity}

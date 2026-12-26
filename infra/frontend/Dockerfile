@@ -28,7 +28,7 @@ RUN npm ci --ignore-scripts --no-audit --no-fund
 
 # Seulement les fichiers du frontend, nommés un par un : aucun fichier local (.env, clés) ne peut
 # entrer dans l'image par erreur.
-COPY --chown=node:node index.html index.tsx App.tsx types.ts firebaseConfig.ts vite.config.ts tsconfig.json .env.emulator ./
+COPY --chown=node:node index.html index.css index.tsx App.tsx types.ts firebaseConfig.ts firestoreDb.ts vite.config.ts tailwind.config.ts tsconfig.json .env.emulator ./
 COPY --chown=node:node components ./components
 COPY --chown=node:node pages ./pages
 COPY --chown=node:node services ./services
@@ -46,10 +46,20 @@ ARG VITE_FIREBASE_APP_ID=demo-app-id
 RUN ./node_modules/.bin/vite build --mode emulator
 
 # ---- Étape 2 : exécution ----
-# nginx-unprivileged : tourne sous l'utilisateur nginx (uid 101), non root. Version figée.
-FROM nginxinc/nginx-unprivileged:1.30.6-alpine
+# Image nginx officielle, version figée. nginx-unprivileged n'est plus reconstruite depuis octobre 2026 :
+# elle garde nginx 1.30.6 (4 failles critiques, corrigées en 1.30.7), et le CD la refuse (Trivy, PA-27).
+FROM nginx:1.30.9-alpine-slim
+
+# Paquets système à jour (failles corrigées depuis la publication de l'image), puis réglages pour une
+# exécution non root : fichier pid dans /tmp et dossier de cache appartenant à nginx.
+RUN apk upgrade --no-cache \
+ && sed -i -e 's,^pid .*,pid /tmp/nginx.pid;,' -e '/^user /d' /etc/nginx/nginx.conf \
+ && chown -R nginx:nginx /var/cache/nginx
 
 COPY infra/frontend/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
+
+# Utilisateur nginx de l'image (uid 101), non root.
+USER 101
 
 EXPOSE 3000

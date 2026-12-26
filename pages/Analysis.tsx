@@ -51,6 +51,7 @@ export const Analysis: React.FC = () => {
     try {
       const analysisResult = await analyzeImageWithAI(selectedFile, user.uid, location);
       setResult(analysisResult);
+      toast.success('Analysis saved to your history.');
     } catch (error) {
       console.error(error);
       toast.error('Analysis failed. Please ensure the backend is running.');
@@ -435,6 +436,7 @@ export const Analysis: React.FC = () => {
                     await confirmTreatmentPlan(user.uid, location.groveId, result.diseaseName, result.analysisId, location.lat, location.lng, aiSteps);
                     setPlanModalOpen(false);
                     setAiSteps([]);
+                    toast.success('Treatment plan saved.');
                     navigate('/treatments');
                   } catch (err) {
                     console.error(err);

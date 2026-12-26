@@ -1,0 +1,147 @@
+# Déploiement continu d'OliveGuard (PA-04, énoncé § 4.5).
+#
+# À chaque fusion vers main :
+#   1. construction des trois images de compose.yaml, taguées avec une version et le SHA du commit ;
+#   2. analyse Trivy de l'API et du frontend, bloquante (PA-27) : une image vulnérable n'est pas publiée ;
+#   3. publication dans le registre GHCR ;
+#   4. déploiement en staging par scripts/deploy.sh (PA-18), avec son smoke test.
+#
+# Staging : environnement reproductible décrit par infra/compose.staging.yaml, démarré ici sur la machine
+# du pipeline. Pour les mesures de qualité à l'usage, la même version se lance sur un poste avec le même
+# script (commande donnée dans le résumé du job « deploiement-staging »).
+name: cd
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un déploiement à la fois ; un déploiement commencé n'est jamais interrompu.
+concurrency:
+  group: cd-staging
+  cancel-in-progress: false
+
+jobs:
+  images:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      registre: ${{ steps.version.outputs.registre }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Version et registre
+        id: version
+        # Version : v1.0.<numéro d'exécution du CD>, donc unique et croissante.
+        # GHCR refuse les majuscules : le propriétaire est écrit en minuscules.
+        run: |
+          {
+            echo "version=v1.0.${GITHUB_RUN_NUMBER}"
+            echo "registre=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/"
+          } >> "$GITHUB_OUTPUT"
+      - name: Libérer de l'espace disque (images de plus de 6 Go une fois décompressées)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Construction des images
+        run: docker compose build
+      - name: Tags (version et SHA)
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          REGISTRE: ${{ steps.version.outputs.registre }}
+        # compose.yaml nomme l'image de l'API « :local » ; les deux autres reçoivent « :latest ».
+        run: |
+          set -euo pipefail
+          etiqueter() {
+            docker tag "$1" "${REGISTRE}$2:${VERSION}"
+            docker tag "$1" "${REGISTRE}$2:sha-${GITHUB_SHA::7}"
+          }
+          etiqueter oliveguard-backend:local oliveguard-backend
+          etiqueter oliveguard-frontend:latest oliveguard-frontend
+          etiqueter oliveguard-firebase-emulator:latest oliveguard-firebase-emulator
+      - name: Analyse des images (Trivy, HIGH et CRITICAL corrigeables)
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          REGISTRE: ${{ steps.version.outputs.registre }}
+        # Les deux images sont toujours analysées, pour voir tous les problèmes en une seule fois.
+        # L'émulateur Firebase est un outil de développement, absent d'une vraie production : non analysé.
+        run: |
+          echec=0
+          for image in oliveguard-backend oliveguard-frontend; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$PWD/.trivyignore:/.trivyignore:ro" aquasec/trivy:0.58.2 \
+              image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --ignorefile /.trivyignore \
+              --timeout 15m --exit-code 1 "${REGISTRE}${image}:${VERSION}" || echec=1
+          done
+          exit "$echec"
+      - name: Publication dans GHCR
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          REGISTRE: ${{ steps.version.outputs.registre }}
+          JETON: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$JETON" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for image in oliveguard-backend oliveguard-frontend oliveguard-firebase-emulator; do
+            docker push "${REGISTRE}${image}:${VERSION}"
+            docker push "${REGISTRE}${image}:sha-${GITHUB_SHA::7}"
+          done
+          docker logout ghcr.io
+          {
+            echo "### Images publiées : ${VERSION}"
+            echo "- Commit : ${GITHUB_SHA::7}"
+            echo "- Registre : ${REGISTRE}oliveguard-{backend,frontend,firebase-emulator}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploiement-staging:
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # GitHub enregistre chaque déploiement de cet environnement (date, commit, résultat) : source des
+    # mesures DORA v1.
+    environment: staging
+    permissions:
+      contents: read
+      packages: read
+    env:
+      VERSION: ${{ needs.images.outputs.version }}
+      IMAGE_REGISTRY: ${{ needs.images.outputs.registre }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Libérer de l'espace disque (images de plus de 6 Go une fois décompressées)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Connexion au registre
+        env:
+          JETON: ${{ github.token }}
+        run: printf '%s' "$JETON" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Déploiement et smoke test
+        env:
+          # Machine partagée, plus lente que le poste de la mesure (60 s par défaut dans deploy.sh).
+          WAIT_TIMEOUT: "300"
+        run: scripts/deploy.sh "$VERSION"
+      - name: Résumé
+        if: always()
+        env:
+          RESULTAT: ${{ job.status }}
+        run: |
+          {
+            echo "### Staging : ${VERSION} (${RESULTAT})"
+            echo "Lancer la même version sur un poste (Docker démarré, pile locale arrêtée) :"
+            echo '```bash'
+            echo "IMAGE_REGISTRY=${IMAGE_REGISTRY} scripts/deploy.sh ${VERSION}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Arrêt
+        if: always()
+        run: |
+          TAG="$VERSION" docker compose -f infra/compose.staging.yaml down -v
+          docker logout ghcr.io

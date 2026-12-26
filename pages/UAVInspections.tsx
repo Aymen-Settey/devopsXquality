@@ -24,7 +24,8 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { auth, db } from '../firebaseConfig';
+import { auth } from '../firebaseConfig';
+import { db } from '../firestoreDb';
 import { generateUavFlightPlan, uploadUavOrthomosaic, analyzeUavInspection, type FlightPlan, type FlightPlanOptions, type UavAnalysisSummary } from '../services/apiService';
 import { Sparkles, ImagePlus } from 'lucide-react';
 import { MapView } from '../components/map/MapView';

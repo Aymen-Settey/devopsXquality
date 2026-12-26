@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { User, updateProfile } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { db } from '../firebaseConfig';
+import { db } from '../firestoreDb';
 import {
   createOperationSchedule,
   deleteOperationSchedule,
