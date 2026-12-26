@@ -61,6 +61,18 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
   1. **« Aucun message de succès dans l'application »** : `git grep` en trouve un dans `History.tsx`. Limité à `Analysis.tsx` et `Treatments.tsx`.
   2. **« Un Pareto des failles npm n'a pas d'intérêt car il y a une faille par paquet »** : `npm audit` compte des paquets, pas des failles. Explication corrigée.
 
+### 26/12/2026 — Relectures de PR, déploiement continu, frontend, Quality Gate et documentation (PA-03 à PA-10, PA-27)
+
+- **Relectures :** à ma demande, l'IA a analysé les 15 PR ouvertes, rédigé les commentaires de relecture et les a publiés avec mon compte GitHub (14 approbations, 1 demande de modification sur #56). J'ai fait les fusions moi-même.
+- **Tâche :** `cd.yml` et image frontend ; accessibilité, découpage du JavaScript par page et Tailwind compilé ; messages de succès et champs obligatoires ; Quality Gate bloquant et job `qualite-frontend` ; `README.md` et `CONTRIBUTING.md`.
+- **Décidé par moi :** l'ordre des travaux et les fusions, pour tenir le délai de rendu.
+- **Choix à savoir expliquer :** les outils de mesure (`scripts/*.py`, `infra/mesure-v0`, `infra/mesure-v1`, `infra/analyse`) sortent du Quality Gate, car ils ne sont pas livrés ; les fichiers de configuration du frontend sortent du calcul de couverture. Les autres problèmes de sécurité du nouveau code sont corrigés : installations sans script tiers dans la CI, émulateur non root, identifiant d'alerte échappé dans l'adresse appelée.
+- **Vérifications :** `tsc`, build et 75 tests ; Lighthouse 12.8.2 et axe sur `/login` et `/signup` (accessibilité 100, 0 violation, performance 85) ; 7 pages connectées ouvertes dans un navigateur avec les données de démonstration ; Trivy sur l'image frontend (0) ; `actionlint` sur les deux workflows ; noms d'images de `cd.yml` comparés à ceux de `compose.staging.yaml`.
+- **Erreurs de l'IA rattrapées :**
+  1. **« Treatment saved. » ajouté dans la mauvaise fonction** : le message ne s'affichait pas après l'enregistrement d'un traitement. Trouvé par un essai dans le navigateur, corrigé, essai refait.
+  2. **Image de l'émulateur incomplète** : un build réussi ne contenait pas le moteur Firestore, car `firebase setup:emulators` ne signale pas un téléchargement raté. Le build échoue maintenant dans ce cas.
+- **Limites :** `cd.yml` n'a pas encore tourné sur `main` ; une partie du gain de performance vient de l'écran d'attente affiché avant le chargement de React ; le SUS n'a pas encore été mesuré à nouveau.
+
 ## K — Khouloud Hammadi
 
 ### 04/12/2026 — Interprétation v0 de la maintenabilité du backend

@@ -162,6 +162,17 @@ describe('méthode et adresse de chaque appel', () => {
   });
 });
 
+describe('markAlertRead', () => {
+  it('échappe l’identifiant : il ne peut pas changer l’adresse appelée', async () => {
+    repondre({});
+    await api.markAlertRead('../users/role?x=1');
+    expect(dernierAppel()).toMatchObject({
+      methode: 'PUT',
+      url: `${API}/alerts/..%2Fusers%2Frole%3Fx%3D1/read`,
+    });
+  });
+});
+
 describe('plan de vol : réponse d’erreur illisible', () => {
   it('garde un message par défaut si le serveur ne répond pas en JSON', async () => {
     fetchMock.mockResolvedValue(new Response('<html>502</html>', { status: 502 }));

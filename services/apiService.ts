@@ -207,7 +207,7 @@ export async function fetchAlerts(userId: string): Promise<Alert[]> {
  * Mark an alert as read.
  */
 export async function markAlertRead(alertId: string): Promise<void> {
-  await fetchWithAuth(`${API_BASE_URL}/alerts/${alertId}/read`, { method: 'PUT' });
+  await fetchWithAuth(`${API_BASE_URL}/alerts/${encodeURIComponent(alertId)}/read`, { method: 'PUT' });
 }
 
 /**

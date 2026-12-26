@@ -85,7 +85,9 @@ Malek a rédigé le contrat (§ 3), mis en place Gitleaks et Dependabot (#16) et
 
 La phase Control (énoncé, phase 5) s'appuie sur PA-03 (Quality Gate), PA-12 (smoke test) et PA-05 (documentation).
 
-## 6. Suivi au 25/12/2026
+## 6. Suivi au 26/12/2026
+
+Lignes mises à jour le 26/12 : PA-03 à PA-10 et PA-27. Les autres décrivent l'état du 25/12.
 
 **Priorité 1 :** exigé explicitement par l'énoncé. **Priorité 2 :** nécessaire pour atteindre un seuil du contrat.
 
@@ -93,14 +95,14 @@ La phase Control (énoncé, phase 5) s'appuie sur PA-03 (Quality Gate), PA-12 (s
 |---|---|---|---|
 | PA-01 | 1 | En cours | Protections en place, PR relues. Reste : appliquer les règles aux administrateurs sur `develop` (#39, fusionnée en échec, a dû être annulée par #47) |
 | PA-02 | 1 | **Fait** | 5 jobs requis (#5), analyse Sonar (#8) |
-| PA-03 | 1 | À faire | Le gate Sonar par défaut est affiché mais non bloquant ; il est rouge sur `develop` (sécurité du nouveau code) |
-| PA-04 | 1 | À faire | Débloquée dès que #55 est fusionnée (`scripts/deploy.sh`) |
-| PA-05 | 1 | À faire | Le README annonce encore le port 5173 et ne mentionne pas Docker ; le guide existe (`docs/installation.md`) |
-| PA-06 | 2 | À faire | Inchangé |
-| PA-07 | 2 | À faire | 16 |
-| PA-08 | 2 | À faire | **548 300** octets gzip, soit **+28 %** depuis v0, à cause des mises à jour de dépendances : Firebase 13 (#38) ajoute 73 Ko à lui seul, Recharts 3.11 (#20) 32 Ko |
-| PA-09 | 2 | À faire | Inchangé (Tailwind toujours chargé depuis le CDN) |
-| PA-10 | 2 | À faire | SUS v0 et tâches calculés ; réponses versées dans `docs/usage/` |
+| PA-03 | 1 | **Fait**, PR à fusionner | Quality Gate SonarQube Cloud bloquant (`sonar.qualitygate.wait`) ; seuils du contrat (§ 4) vérifiés par le job `qualite-frontend`. Reste : rendre `sonar` et `qualite-frontend` obligatoires, puis la démonstration du rouge |
+| PA-04 | 1 | **Fait**, PR à fusionner | `cd.yml` : images taguées, Trivy bloquant, GHCR, staging par `deploy.sh`. Première exécution réelle à la fusion `develop` → `main` |
+| PA-05 | 1 | **Fait**, PR à fusionner | README réécrit (rubriques de l'énoncé, § 5.4 et IX), `CONTRIBUTING.md` avec la Definition of Done |
+| PA-06 | 2 | **Corrigé**, PR à fusionner | Accessibilité Lighthouse 100 sur `/login` et `/signup`, 0 violation axe |
+| PA-07 | 2 | **Corrigé**, PR à fusionner | Les 16 champs ont une étiquette associée ; à confirmer par l'analyse Sonar |
+| PA-08 | 2 | **Corrigé**, PR à fusionner | Plus gros fichier : environ 160 500 octets gzip, contre 548 300 le 25/12 et 429 339 en v0 |
+| PA-09 | 2 | **Corrigé**, PR à fusionner | Tailwind et police compilés avec l'application ; performance 85 sur les deux pages, sur le poste de A. À confirmer dans le conteneur d'analyse, v0 et v1 le même jour |
+| PA-10 | 2 | En cours | Champs obligatoires signalés, messages de succès ajoutés. Reste : refaire le questionnaire sur la v1 avec au moins 5 participants |
 | PA-11 | 1 | **Fait** | 3 étapes au plus (#36, #41) ; à re-chronométrer sur un poste vierge |
 | PA-12 | 1 | En cours | `/health` (#42), 3 healthchecks (#41) ; job `conteneurs-smoke` en relecture (#46) |
 | PA-13 | 1 | En relecture | Multi-stage (#54) : backend 1,49 Go, soit −82,9 % ; frontend 26,1 Mo |
@@ -115,7 +117,7 @@ La phase Control (énoncé, phase 5) s'appuie sur PA-03 (Quality Gate), PA-12 (s
 | PA-24 | 1 | **Corrigé**, PR à fusionner | 0 secret sur 100 commits ; job `secrets` bloquant ; injection de `GEMINI_API_KEY` retirée |
 | PA-25 | 1 | **Corrigé**, PR à fusionner | 0 (`npm audit`, toutes gravités) ; 2 paquets inutilisés retirés ; contrôle bloquant |
 | PA-26 | 2 | **Corrigé**, PR à fusionner | 2 failles, toutes deux exceptions documentées (`docs/mesures/v1/securite/dependances.md`) ; la CI installe `requirements.lock` |
-| PA-27 | 2 | En cours | Trivy bloquant sur le dépôt : 0 critical, 0 high corrigeable. Reste : l'analyse des images de PA-13, à ajouter après #54 |
+| PA-27 | 2 | **Fait**, PR à fusionner | Trivy bloquant sur le dépôt et, avant publication, sur les images de l'API et du frontend : 0 faille élevée ou critique corrigeable, hors l'exception `transformers` |
 | PA-28 | 2 | **Corrigé**, PR à fusionner | Les 12 sont traitées dans le code ; à confirmer par l'analyse Sonar de la PR |
 | PA-29 | 2 | **Fait** | 0 erreur, bloquant (#15) |
 | PA-30 | 2 | **Corrigé**, PR à fusionner | Les 10 sont traités dans le code ; à confirmer par l'analyse Sonar de la PR |
