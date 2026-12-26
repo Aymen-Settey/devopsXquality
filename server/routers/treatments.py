@@ -15,6 +15,9 @@ from ml.constants import TREATMENT_SCHEDULES
 from services import treatments as step_rules
 from services.errors import internal_error
 
+# PA-16 : routes « def » et non « async def ». Elles appellent Firestore, OpenWeather, Gemini et
+# Cloudinary par des clients bloquants : FastAPI les exécute alors dans un thread, et un appel lent
+# ne bloque plus la boucle d'événements, donc plus toute l'API (v0 : /health attendait aussi).
 router = APIRouter()
 logger = logging.getLogger("oliveguard.treatments")
 
@@ -67,7 +70,7 @@ def _ask_gemini(prompt):
 
 
 @router.post("/treatment-plans/ai-generate")
-async def ai_generate_treatment_plan(
+def ai_generate_treatment_plan(
     userId: str = Form(...),
     groveId: str = Form(...),
     diseaseName: str = Form(...),
@@ -118,7 +121,7 @@ async def ai_generate_treatment_plan(
 
 
 @router.post("/treatment-plans/confirm")
-async def confirm_treatment_plan(
+def confirm_treatment_plan(
     userId: str = Form(...),
     groveId: str = Form(...),
     diseaseName: str = Form(...),
@@ -178,7 +181,7 @@ async def confirm_treatment_plan(
 
 
 @router.get("/treatment-plans")
-async def get_treatment_plans(userId: str = Query(...)):
+def get_treatment_plans(userId: str = Query(...)):
     """Get all treatment plans for a user with their steps."""
     try:
         plans_snap = db.collection("treatment_plans") \
@@ -218,7 +221,7 @@ async def get_treatment_plans(userId: str = Query(...)):
 
 
 @router.put("/treatment-plans/{plan_id}/steps/{step_id}")
-async def update_treatment_step(plan_id: str, step_id: str, body: StepUpdate):
+def update_treatment_step(plan_id: str, step_id: str, body: StepUpdate):
     """Update a treatment plan step. Auto-creates log on completion. Supports undo."""
     try:
         plan_ref = db.collection("treatment_plans").document(plan_id)
@@ -276,10 +279,10 @@ async def update_treatment_step(plan_id: str, step_id: str, body: StepUpdate):
 
 
 @router.post("/treatment-plans/{plan_id}/steps/{step_id}/upload-photo")
-async def upload_step_photo(plan_id: str, step_id: str, file: UploadFile = File(...)):
+def upload_step_photo(plan_id: str, step_id: str, file: UploadFile = File(...)):
     """Upload a photo for a treatment step. Returns the Cloudinary URL."""
     try:
-        contents = await file.read()
+        contents = file.file.read()
         result = cloudinary.uploader.upload(contents, folder="treatment_steps")
         photo_url = result.get("secure_url")
         return {"photoUrl": photo_url}
@@ -290,7 +293,7 @@ async def upload_step_photo(plan_id: str, step_id: str, file: UploadFile = File(
 
 
 @router.delete("/treatment-plans/{plan_id}/steps/{step_id}")
-async def delete_treatment_step(plan_id: str, step_id: str):
+def delete_treatment_step(plan_id: str, step_id: str):
     """Delete a single step from a treatment plan and reorder remaining steps."""
     try:
         step_ref = db.collection("treatment_plans").document(plan_id) \
@@ -318,7 +321,7 @@ async def delete_treatment_step(plan_id: str, step_id: str):
 
 
 @router.delete("/treatment-plans/{plan_id}")
-async def delete_treatment_plan(plan_id: str):
+def delete_treatment_plan(plan_id: str):
     """Delete a treatment plan and all its steps."""
     try:
         plan_ref = db.collection("treatment_plans").document(plan_id)
@@ -340,7 +343,7 @@ async def delete_treatment_plan(plan_id: str):
 
 
 @router.put("/treatment-plans/{plan_id}/complete")
-async def complete_treatment_plan(plan_id: str):
+def complete_treatment_plan(plan_id: str):
     """Manually mark a treatment plan as completed (all steps must be done)."""
     try:
         plan_ref = db.collection("treatment_plans").document(plan_id)
@@ -361,7 +364,7 @@ async def complete_treatment_plan(plan_id: str):
 
 
 @router.put("/treatment-plans/{plan_id}/archive")
-async def archive_treatment_plan(plan_id: str):
+def archive_treatment_plan(plan_id: str):
     """Archive a completed treatment plan (soft hide from map)."""
     try:
         plan_ref = db.collection("treatment_plans").document(plan_id)
@@ -379,7 +382,7 @@ async def archive_treatment_plan(plan_id: str):
 
 
 @router.put("/treatment-plans/{plan_id}/unarchive")
-async def unarchive_treatment_plan(plan_id: str):
+def unarchive_treatment_plan(plan_id: str):
     """Restore an archived treatment plan back to completed status."""
     try:
         plan_ref = db.collection("treatment_plans").document(plan_id)
@@ -408,7 +411,7 @@ def _log_weather_at(lat, lon):
 
 
 @router.post("/treatment-logs")
-async def create_treatment_log(
+def create_treatment_log(
     userId: str = Form(...),
     groveId: str = Form(...),
     date: str = Form(...),
@@ -437,7 +440,7 @@ async def create_treatment_log(
         # Upload photo to Cloudinary if provided
         photo_url = None
         if photo:
-            photo_bytes = await photo.read()
+            photo_bytes = photo.file.read()
             upload_result = cloudinary.uploader.upload(photo_bytes, folder="treatment_logs")
             photo_url = upload_result.get("secure_url")
 
@@ -457,7 +460,7 @@ async def create_treatment_log(
 
 
 @router.get("/treatment-logs")
-async def get_treatment_logs(userId: str = Query(...), groveId: str = Query(None)):
+def get_treatment_logs(userId: str = Query(...), groveId: str = Query(None)):
     """Get treatment logs for a user, optionally filtered by grove."""
     try:
         q = db.collection("treatment_logs").where("userId", "==", userId)
@@ -497,7 +500,7 @@ def _ndvi_events(grove_id: str) -> list:
 
 
 @router.get("/groves/{grove_id}/timeline")
-async def grove_timeline(grove_id: str, limit: int = Query(50)):
+def grove_timeline(grove_id: str, limit: int = Query(50)):
     """Aggregate events from multiple sources into a unified grove timeline."""
     try:
         # 1. Disease detections, 2. treatment logs, 3. alerts

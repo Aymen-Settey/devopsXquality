@@ -124,8 +124,11 @@ def test_panne_sur_toutes_les_routes(application, monkeypatch, base):
 def test_un_refus_ne_devient_jamais_une_erreur_500(application, monkeypatch, base):
     """Avant la PA-15, douze routes transformaient un refus (401, 403, 429) en erreur 500."""
     app, _ = application
-    _provoquer(monkeypatch, HTTPException(429, "Too many requests"), base)
-    monkeypatch.setattr(sys.modules["routers.analysis"], "model", object())  # sinon : « modèle non chargé », un vrai 500
+    refus = HTTPException(429, "Too many requests")
+    _provoquer(monkeypatch, refus, base)
+    # Sinon : « modèle non chargé », un vrai 500. Le modèle lève le refus comme les autres fonctions
+    # (PA-14 : il tourne maintenant avant l'envoi à Cloudinary).
+    monkeypatch.setattr(sys.modules["routers.analysis"], "model", types.SimpleNamespace(predict=_lever(refus)))
 
     reponses = _toutes_les_reponses(app)
 

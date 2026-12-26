@@ -670,6 +670,15 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
 - **Vérifications de la deuxième partie :** un test de K lisait le texte du `print()` (`capsys`) : il lit maintenant le journal (`caplog`) et vérifie toujours que l'erreur du minuteur est conservée. Nouveau `server/tests/test_journal_erreurs.py` (3 tests, application complète) : rôles, journal d'audit, plan de vol et inspection automatique en panne ; la requête aboutit et la ligne de journal porte la trace. Couverture des lignes modifiées mesurée avant la PR (pytest-cov) : 23/31 sans ces tests, 31/31 avec. Suite backend : 452 tests réussis.
 - **Erreur de l'IA rattrapée :** j'avais d'abord retiré `grove_id` des deux lignes de `routers/alerts.py` en le croyant venu de l'URL ; dans `/alerts/check` il vient de la lecture des vergers dans Firestore. Remis, car il sert au diagnostic.
 
+### 26/12/2026 — Un appel lent ne bloque plus l'API ; Cloudinary après le modèle (PA-16, PA-14)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Modification du code applicatif avec mon accord et celui de K (autrice de `routers/treatments.py` et `routers/analysis.py`) : routes `async def` → `def`, modèle avant Cloudinary dans `POST /analyze`.
+- **Tâche :** PA-16 « Un appel lent bloque toute l'API » et le point Cloudinary de PA-14. Mesure : `docs/mesures/v1/fiabilite/boucle-evenements.md`. `GET /health` pendant une lecture Firestore de 1,5 s : 1,354 · 1,368 · 1,401 s avant, 0,011 · 0,081 · 0,120 s après.
+- **Ce que l'analyse a apporté :** SonarQube Cloud marquait déjà les 6 `S7499` « corrigés ». En lisant le code, le refactoring avait seulement déplacé les appels bloquants dans des fonctions `def`, toujours appelées par des routes `async`. La métrique témoin était à 0 sans que le défaut disparaisse ; la mesure par un test le montre.
+- **Erreur de l'IA rattrapée :** la première version du test chronométrait `/health` après le `asyncio.sleep(0.2)` et donnait le même résultat sur l'ancien et le nouveau code (0,005 à 0,010 s). Une boucle bloquée retarde aussi la fin de cette attente : le chronomètre part maintenant de l'heure prévue d'envoi, et le test échoue bien sur l'ancien code. Sans l'essai sur l'ancien code, un test qui ne teste rien aurait été livré.
+- **Tests modifiés :** `tests/test_analysis.py` (K) : le test « envoi d'image en erreur → 500 » décrivait le défaut v0 ; il vérifie maintenant le diagnostic sans image et la ligne de journal ; un test vérifie le délai passé à Cloudinary. `tests/test_internal_errors_routes.py` (M) : le faux modèle lève le refus 429 comme les autres fonctions, car le modèle tourne maintenant avant Cloudinary. Suite backend : 454 tests réussis.
+- **Choix :** OpenWeather n'est pas changé dans ces fichiers : il est déjà toléré (délai de 5 s, repli), et une dizaine de tests de K vérifient l'URL appelée. Les autres routers en `async def` (alerts, operations, uav, users) sont laissés, en limite écrite.
+
 ## M — Malek Fitouri
 
 Outil pour toutes les entrées : Claude Code (modèle Claude). Le code et les textes des PR sont écrits par l'IA, à ma demande.
