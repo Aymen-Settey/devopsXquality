@@ -95,7 +95,7 @@ export const ScanDetail: React.FC = () => {
       }
     };
 
-    fetchScan();
+    void fetchScan();
   }, [scanId]);
 
   const formatTimestamp = (ts: any): string => {

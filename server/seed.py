@@ -5,12 +5,15 @@ Run: cd server && python seed.py
 
 import os
 import datetime
-import random
+from random import SystemRandom
 from dotenv import load_dotenv
 import firebase_admin
 from firebase_admin import credentials, firestore, auth
 
 load_dotenv()
+
+# Générateur du système (python:S2245, PA-28) : ces données de démonstration n'ont pas à être rejouables.
+rng = SystemRandom()
 
 if not firebase_admin._apps:
     cred = credentials.Certificate(os.getenv("FIREBASE_SERVICE_ACCOUNT_PATH"))
@@ -57,9 +60,9 @@ for g in GROVES:
         "name": g["name"],
         "geometry": {"type": "Polygon", "coordinates": coords_ring},
         "areaHectares": g["areaHectares"],
-        "healthStatus": random.choice(["healthy", "watch", "healthy"]),
-        "lastNdvi": round(random.uniform(0.45, 0.78), 4),
-        "createdAt": NOW - datetime.timedelta(days=random.randint(30, 90)),
+        "healthStatus": rng.choice(["healthy", "watch", "healthy"]),
+        "lastNdvi": round(rng.uniform(0.45, 0.78), 4),
+        "createdAt": NOW - datetime.timedelta(days=rng.randint(30, 90)),
     })
     grove_ids.append(ref[1].id)
     print(f"  Grove: {g['name']} -> {ref[1].id}")
@@ -75,17 +78,17 @@ DISEASES = [
 
 analysis_ids = []
 for i in range(15):
-    disease = random.choices(DISEASES, weights=[6, 5, 4])[0]
-    grove_idx = random.randint(0, 2)
-    ts = NOW - datetime.timedelta(days=random.randint(0, 14), hours=random.randint(6, 18))
+    disease = rng.choices(DISEASES, weights=[6, 5, 4])[0]
+    grove_idx = rng.randint(0, 2)
+    ts = NOW - datetime.timedelta(days=rng.randint(0, 14), hours=rng.randint(6, 18))
     coords = GROVES[grove_idx]["coordinates"][0]
-    lat = coords[1] + random.uniform(-0.005, 0.005)
-    lng = coords[0] + random.uniform(-0.005, 0.005)
+    lat = coords[1] + rng.uniform(-0.005, 0.005)
+    lng = coords[0] + rng.uniform(-0.005, 0.005)
 
     ref = db.collection("analysis_history").add({
         "userId": USER_ID,
         "diseaseName": disease["name"],
-        "confidence": round(random.uniform(0.72, 0.98), 4),
+        "confidence": round(rng.uniform(0.72, 0.98), 4),
         "severity": disease["severity"],
         "description": disease["desc"],
         "recommendations": disease["recs"],
@@ -101,10 +104,10 @@ print(f"  Created {len(analysis_ids)} analysis records")
 # 3. VI Timeseries (for each grove, 30 days of NDVI data)
 # ============================================================
 for gid, g in zip(grove_ids, GROVES):
-    base_ndvi = random.uniform(0.55, 0.75)
+    base_ndvi = rng.uniform(0.55, 0.75)
     for d in range(30):
         date = (NOW - datetime.timedelta(days=30 - d)).strftime("%Y-%m-%d")
-        drift = random.uniform(-0.03, 0.02)
+        drift = rng.uniform(-0.03, 0.02)
         ndvi = round(max(0.2, min(0.9, base_ndvi + drift)), 4)
         base_ndvi = ndvi
 
@@ -114,7 +117,7 @@ for gid, g in zip(grove_ids, GROVES):
             "ndre": {"mean": round(ndvi * 0.65, 4), "min": round(ndvi * 0.6, 4), "max": round(ndvi * 0.7, 4)},
             "evi": {"mean": round(ndvi * 0.8, 4), "min": round(ndvi * 0.75, 4), "max": round(ndvi * 0.85, 4)},
             "ndmi": {"mean": round(ndvi * 0.5, 4), "min": round(ndvi * 0.45, 4), "max": round(ndvi * 0.55, 4)},
-            "cloudCoverage": round(random.uniform(0, 40), 1),
+            "cloudCoverage": round(rng.uniform(0, 40), 1),
         })
     print(f"  VI data: 30 days for {g['name']}")
 
@@ -140,10 +143,10 @@ for i, alert in enumerate(ALERT_TYPES):
         "type": alert["type"],
         "severity": alert["severity"],
         "message": alert["msg"],
-        "ndviCurrent": round(random.uniform(0.3, 0.6), 4) if "vi_" in alert["type"] else None,
-        "ndviBaseline": round(random.uniform(0.6, 0.75), 4) if "vi_" in alert["type"] else None,
-        "deviation": round(random.uniform(1.2, 2.8), 2),
-        "date": NOW - datetime.timedelta(days=i, hours=random.randint(0, 12)),
+        "ndviCurrent": round(rng.uniform(0.3, 0.6), 4) if "vi_" in alert["type"] else None,
+        "ndviBaseline": round(rng.uniform(0.6, 0.75), 4) if "vi_" in alert["type"] else None,
+        "deviation": round(rng.uniform(1.2, 2.8), 2),
+        "date": NOW - datetime.timedelta(days=i, hours=rng.randint(0, 12)),
         "read": i > 3,  # First 4 are unread
         "metadata": {},
     })
@@ -225,15 +228,15 @@ for i, log in enumerate(LOGS):
         "userId": USER_ID,
         "groveId": grove_ids[gi],
         "groveName": GROVES[gi]["name"],
-        "date": NOW - datetime.timedelta(days=random.randint(1, 20)),
+        "date": NOW - datetime.timedelta(days=rng.randint(1, 20)),
         "treatmentType": log["type"],
         "product": log["product"],
         "quantity": log["qty"],
         "targetDisease": log["disease"] or None,
-        "weatherConditions": {"temp": round(random.uniform(18, 32), 1), "humidity": random.randint(40, 75), "wind": round(random.uniform(1, 8), 1)},
+        "weatherConditions": {"temp": round(rng.uniform(18, 32), 1), "humidity": rng.randint(40, 75), "wind": round(rng.uniform(1, 8), 1)},
         "notes": f"Applied to {GROVES[gi]['name']}. Conditions favorable.",
         "photoUrl": None,
-        "createdAt": NOW - datetime.timedelta(days=random.randint(1, 20)),
+        "createdAt": NOW - datetime.timedelta(days=rng.randint(1, 20)),
     })
 print(f"  Created {len(LOGS)} treatment logs")
 

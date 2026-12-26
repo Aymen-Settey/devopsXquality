@@ -3,7 +3,7 @@
 **Responsable :** A (Aymen Settey) · **Version mesurée :** tag `v0-baseline` (commit `86d6ff5`) · **Mesures :** 01/12/2026 (archive `docs/mesures/v0/frontend/`, poste Windows) et 06/12/2026 (deux mesures dans le conteneur d'analyse, `docs/mesures/reproductibilite/perf-v0-poste-A-2026-12-06/`)
 **Caractéristiques :** capacité d'interaction (inclusivité) et efficacité de performance (comportement temporel, utilisation des ressources), ISO/IEC 25010:2023 ; qualité à l'usage (efficacité, efficience, satisfaction), ISO 9241-11:2018 et ISO/IEC 25019:2023.
 
-Ce document s'appuie uniquement sur les rapports archivés (Lighthouse 12.8.2, pa11y 9.1.1, `bundle.csv`), sur `docs/mesures/v0/sonar/problemes-facettes.json` et sur le code du tag. Les seuils cités sont ceux du contrat qualité (`docs/contrat-qualite.md`, §4).
+Ce document s'appuie uniquement sur les rapports archivés (Lighthouse 12.8.2, pa11y 9.1.1, `bundle.csv`), sur `docs/mesures/v0/sonar/problemes-facettes.json`, sur les réponses au questionnaire (`docs/usage/reponses-v0.csv`) et sur le code du tag. Les seuils cités sont ceux du contrat qualité (`docs/contrat-qualite.md`, §4).
 
 ---
 
@@ -17,9 +17,11 @@ Ce document s'appuie uniquement sur les rapports archivés (Lighthouse 12.8.2, p
 | Score Lighthouse performance (mobile) | médianes **53 à 60** ; passages 46 à 69 | Lighthouse 12.8.2 | web | comportement temporel | ≥ 80 par page |
 | Premier affichage (FCP) et plus grand élément (LCP) | **≈ 12 s** sur les deux pages | Lighthouse 12.8.2 | web | comportement temporel | (suivi) |
 | Plus gros fichier JS, gzip | **429 339 octets**, un seul fichier | `bundle.csv` | web | utilisation des ressources | ≤ 215 000 |
-| Score SUS, tâches T1–T4 | à compléter le 08/12 | questionnaire | qualité à l'usage | satisfaction, efficience | ≥ 68 ; tâches : fixé le 08/12 |
+| Score SUS moyen | **62,5** (5 participants) | questionnaire | qualité à l'usage | satisfaction | ≥ 68 |
+| Tâches T1 à T4 réussies | **18/20** (90 %) | questionnaire | qualité à l'usage | efficacité | ≥ 95 % |
+| Temps médian de T3 | **150 s** | questionnaire | qualité à l'usage | efficience | ≤ 120 s |
 
-**Lecture en une phrase.** Les pages publiques paraissent accessibles (95–100), mais l'analyse du code trouve 16 champs sans étiquette, surtout dans une page connectée que Lighthouse ne voit pas. Et l'application est lente à afficher, pour une raison simple : elle envoie tout son code et une feuille de style compilée dans le navigateur avant le premier affichage.
+**Lecture en une phrase.** Les pages publiques paraissent accessibles (95–100), mais l'analyse du code trouve 16 champs sans étiquette, surtout dans une page connectée que Lighthouse ne voit pas. Et l'application est lente à afficher, pour une raison simple : elle envoie tout son code et une feuille de style compilée dans le navigateur avant le premier affichage. Les 5 participants lui donnent un SUS de 62,5, sous la moyenne de référence.
 
 ---
 
@@ -73,12 +75,38 @@ Ce document s'appuie uniquement sur les rapports archivés (Lighthouse 12.8.2, p
 - **SEO 82** : `meta-description` et `robots-txt` absents. Le référencement n'est pas une caractéristique de l'ISO/IEC 25010, et les pages utiles sont derrière la connexion. Correction prévue (balises), sans ligne de contrat.
 - **Bonnes pratiques 96** : `errors-in-console`, pour deux requêtes en échec. `favicon.ico` répond 404 : défaut réel, mineur. `getProjectConfig` répond 400 : c'est un **artefact de la mesure**, car le build utilise une clé Firebase factice (aucun secret dans les mesures).
 
-### 2.6 Qualité à l'usage (à compléter le 08/12)
+### 2.6 Qualité à l'usage
 
-Protocole : passations animées sur `v0-baseline`, ≥ 5 participants, tâches T1 à T4 chronométrées, puis l'échelle F-SUS (`docs/usage/questionnaire.md`). À compléter après la clôture du 08/12 au matin :
-- score SUS moyen, écart-type et intervalle, comparés à la moyenne de référence de 68 ;
-- taux de réussite et temps médian par tâche ;
-- irritants cités, à rapprocher des mesures : par exemple, T3 se passe dans `Treatments.tsx`, la page aux 11 champs sans étiquette.
+Protocole : passations animées sur `v0-baseline`, tâches T1 à T4 chronométrées (limite 300 s), puis l'échelle F-SUS (`docs/usage/questionnaire.md`). **5 participants** : 3 étudiants, 1 oléiculteur, 1 technicien ou ingénieur agricole. Calcul : `python -I scripts/analyser_usage.py docs/usage/reponses-v0.csv`.
+
+**Satisfaction.** SUS moyen **62,5**, sous la référence de 68. Écart-type 22,8 ; intervalle à 95 % : **34 à 91**.
+
+| Participant | Profil | Aisance numérique | SUS |
+|---|---|---|---|
+| P1 | Étudiant | 4/5 | 75,0 |
+| P2 | Oléiculteur | 3/5 | 42,5 |
+| P3 | Technicien ou ingénieur agricole | 5/5 | 92,5 |
+| P4 | Étudiant | 2/5 | 37,5 |
+| P5 | Étudiant | 4/5 | 65,0 |
+
+La moyenne cache deux groupes : les deux participants les moins à l'aise avec le numérique (P2, P4) donnent les deux notes les plus basses. C'est justement le public visé par l'application.
+
+**Efficacité et efficience.**
+
+| Tâche | Réussie | Dont sans difficulté | Temps médian |
+|---|---|---|---|
+| T1 — analyser une photo | 5/5 | 2 | 118 s |
+| T2 — retrouver une analyse | 4/5 | 3 | 100 s |
+| T3 — enregistrer un traitement | 4/5 | **1** | **150 s** |
+| T4 — lire la carte | 5/5 | 1 | 164 s |
+| *Toutes* | *18/20 (90 %)* | *7/20* | |
+
+**Irritants cités** (questions ouvertes et observations de l'animateur) :
+
+1. **Formulaire de traitement** : champs obligatoires et validation peu clairs (P2, P4, P5). C'est la page aux 11 champs sans étiquette (§ 2.2).
+2. **Navigation** : retrouver l'historique ou l'enregistrement d'un traitement n'est pas évident (P1, P4, P5).
+3. **Icônes et vocabulaire** : icônes sans texte, libellés à relire (P1, P4, P5).
+4. **Aucune confirmation visible** après une action (P2, P3).
 
 ---
 
@@ -89,6 +117,7 @@ Protocole : passations animées sur `v0-baseline`, ≥ 5 participants, tâches T
 | Contraste 2,56:1 | `text-slate-400` sur fond blanc | couleur plus foncée | a11y 100, axe 0 |
 | 16 champs sans étiquette | `<label>` sans `htmlFor` : dans `Treatments.tsx`, 11 `<label>` et aucun `htmlFor` | associer chaque étiquette à son champ | S6853 0 |
 | 12 s avant affichage | 1 fichier JS de 1,6 Mo, 71 % inutile sur `/login` | pages chargées à la demande (`React.lazy`) | perf ≥ 80, JS ≤ 215 000 |
+| T3 : 150 s, 1 réussite sans difficulté sur 5 | champs obligatoires non signalés, aucune confirmation après l'enregistrement (`Treatments.tsx`) | libellés explicites, champs obligatoires signalés | SUS ≥ 68, T3 ≤ 120 s |
 | 3,3 s de blocage | Tailwind compilé dans le navigateur, CSS externes dans `<head>` | Tailwind compilé au build ; CSS de la carte chargé avec la carte | perf ≥ 80 |
 
 Ces lignes alimentent le Pareto et l'Ishikawa de la phase Analyze, puis le plan d'action (`PA-xx`).
@@ -99,3 +128,6 @@ Ces lignes alimentent le Pareto et l'Ishikawa de la phase Analyze, puis le plan 
 - **Réseau simulé.** Le ralentissement de Lighthouse est un modèle, pas un vrai réseau mobile : les secondes indiquent un ordre de grandeur et servent à comparer v0 et v1 dans les mêmes conditions.
 - **Performance dépendante du poste** (§ 2.3).
 - **Qualité à l'usage, petit échantillon** : avec 5 participants, le SUS se lit comme une tendance, pas comme une preuve statistique.
+- **Horodatage des réponses.** Les 5 formulaires ont été enregistrés le 08/12/2026 entre 20 h 42 et 21 h 22. Pour P2 et P4, l'intervalle depuis le formulaire précédent (6 et 8 min) est plus court que la durée de leurs tâches (12 et 14 min) : ces formulaires n'ont donc pas pu être remplis en direct, l'un après l'autre. Les conditions exactes de saisie ne sont pas consignées.
+- **Profils.** 3 participants sur 5 sont étudiants : l'échantillon représente mal le public visé.
+- **Anonymat.** L'export (`docs/usage/reponses-v0.csv`) est identique aux réponses reçues, à une exception près : un identifiant qui était un prénom est remplacé par « P5 ».
