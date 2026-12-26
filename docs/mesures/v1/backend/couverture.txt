@@ -1,0 +1,64 @@
+Couverture de tests du backend — v1
+====================================
+
+Version mesurée : 642c47e (commit 642c47ed60f07d6790d6e01f2502ab15b7d2d833), même commit que docs/mesures/v1/contexte.md
+Date : 2026-12-26 · Mesuré par : K (Khouloud Hammadi), poste Windows 11, Docker 29.6.2
+Image : python:3.12-slim (Python 3.12.16) · pytest 9.0.3 · pytest-cov 7.1.0 · Coverage.py 7.18.0 · lizard 1.26.1
+Versions pytest, pytest-cov et lizard : celles du job test-backend de .github/workflows/ci.yml au commit 642c47e.
+
+Méthode
+-------
+1. Extraction du code : git archive 642c47e server | tar -x   (hors du dépôt)
+2. Dans le conteneur python:3.12-slim :
+     apt-get update && apt-get install -y libexpat1
+     pip install --require-hashes -r requirements.lock
+     pip install pytest==9.0.3 pytest-cov==7.1.0
+     cd server
+     python -m pytest tests --cov=. --cov-report= -q -p no:cacheprovider
+     python -m coverage report --omit="tests/*" --precision=2                     (global)
+     python -m coverage report --precision=2 --include=<les 9 fichiers ci-dessous> (par fichier)
+Périmètre global : server/ hors server/tests/ (--omit="tests/*"), comme le seuil global de la CI.
+
+Résultat des tests
+------------------
+pytest : code 0 · 513 passed, 9 warnings
+
+Couverture globale (server/ hors tests/)
+----------------------------------------
+TOTAL                              3222    510  84.17%
+
+Couverture par fichier
+----------------------
+Les 5 points chauds du contrat (docs/contrat-qualite.md, § 2) : routers/treatments.py, routers/operations.py,
+services/operations.py, routers/analysis.py, routers/uav.py. Les 4 modules services/treatments.py,
+services/analysis.py, services/operation_rules.py et services/uav_rules.py n'existaient pas en v0 : ils ont
+été extraits des points chauds pendant la refonte et sont donnés en plus.
+
+Name                          Stmts   Miss   Cover
+--------------------------------------------------
+routers/analysis.py             148     14  90.54%
+routers/operations.py           324      0 100.00%
+routers/treatments.py           335      2  99.40%
+routers/uav.py                  204      0 100.00%
+services/analysis.py             78      0 100.00%
+services/operation_rules.py     106      0 100.00%
+services/operations.py          148      0 100.00%
+services/treatments.py          128      0 100.00%
+services/uav_rules.py            29      0 100.00%
+--------------------------------------------------
+TOTAL                          1500     16  98.93%
+(Le TOTAL ci-dessus porte sur ces 9 fichiers seulement.)
+
+Contrôles bloquants de la CI rejoués sur 642c47e (commandes du job test-backend, ci.yml au commit 642c47e)
+------------------------------------------------------------------------------------------------------------
+seuil global 71 : code 0
+seuil 60 routers/treatments.py : code 0
+seuil 60 services/treatments.py : code 0
+seuil 60 routers/analysis.py : code 0
+seuil 60 services/analysis.py : code 0
+seuil 60 routers/operations.py : code 0
+seuil 60 services/operations.py : code 0
+seuil 60 services/operation_rules.py : code 0
+seuil 60 routers/uav.py : code 0
+seuil 60 services/uav_rules.py : code 0
+lizard -C 15 -T nloc=60 : code 0
