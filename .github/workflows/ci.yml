@@ -432,12 +432,17 @@ jobs:
             -H "Content-Type: application/json" \
             -d '{"email":"aymen@gmail.tn","password":"oliveguard-demo","returnSecureToken":true}'
           uid=$(jq -r '.localId' connexion.json)
-          curl -fsS -o alertes.json "http://localhost:8000/alerts?userId=$uid"
+          # L'API refuse une lecture sans jeton (API_REQUIRE_AUTH, true par défaut), puis l'accepte avec.
+          sans_jeton=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:8000/alerts?userId=$uid")
+          test "$sans_jeton" = "401"
+          jeton=$(jq -r '.idToken' connexion.json)
+          curl -fsS -o alertes.json -H "Authorization: Bearer $jeton" "http://localhost:8000/alerts?userId=$uid"
           alertes=$(jq '.alerts | length' alertes.json)
           test "$alertes" -gt 0
           {
             echo "### Démarrage vérifié (compose.yaml)"
             echo "- 3 services healthy en ${DUREE_DEMARRAGE} s ; seed terminé (code 0)"
+            echo "- Lecture de l'API sans jeton : ${sans_jeton} (refusée)"
             echo "- /health : 200 ; frontend : 200 ; $alertes alertes lues par l'API pour le compte de démonstration"
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Journaux des services (en cas d'échec)

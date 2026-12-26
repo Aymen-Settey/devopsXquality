@@ -257,6 +257,21 @@ export async function getSmartRecommendation(
   if (lat != null) formData.append('lat', String(lat));
   if (lon != null) formData.append('lon', String(lon));
 
+  const data = await requestSmartRecommendation(formData);
+  return data.recommendation;
+}
+
+export interface SmartRecommendation {
+  recommendation: string;
+  source: string;
+  steps?: AITreatmentStep[];
+  context?: unknown;
+}
+
+/**
+ * Same endpoint, full answer: advice, its source and the AI-generated treatment steps.
+ */
+export async function requestSmartRecommendation(formData: FormData): Promise<SmartRecommendation> {
   const res = await fetchWithAuth(`${API_BASE_URL}/smart-recommendation`, {
     method: 'POST',
     body: formData,
@@ -265,8 +280,7 @@ export async function getSmartRecommendation(
     const err = await res.json();
     throw new Error(err.detail || 'Failed to get smart recommendation');
   }
-  const data = await res.json();
-  return data.recommendation;
+  return res.json();
 }
 
 export async function generateAITreatmentPlan(
