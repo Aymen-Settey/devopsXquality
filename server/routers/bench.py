@@ -11,6 +11,7 @@ These endpoints are unauthenticated and should be removed before production.
 import time
 import torch
 from fastapi import APIRouter, Request, Query
+from services.errors import log_error, public_message
 
 router = APIRouter(prefix="/bench", tags=["benchmark"])
 
@@ -63,7 +64,8 @@ async def bench_inference(
     try:
         model = _load_model()
     except CrownSegmentationUnavailable as e:
-        return {"error": str(e)}
+        log_error("loading the tree detection model")
+        return {"error": public_message(e)}
 
     t_model_ready = time.perf_counter()
 

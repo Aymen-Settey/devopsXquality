@@ -23,6 +23,7 @@ TESTS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SERVER_DIR))
 sys.path.insert(0, str(TESTS_DIR))
 
+from services.errors import INTERNAL_ERROR  # noqa: E402
 from test_treatments import _DocRef, _FakeDb, _Query, _Snap  # noqa: E402
 
 UTC = datetime.timezone.utc
@@ -596,7 +597,7 @@ def test_echec_de_la_programmation_de_la_nouvelle_tentative(load):
     echec = _sets(db, "operation_jobs/j1")[-1]
     assert (echec["willRetry"], echec["retryJobId"], echec["nextRetryAt"], echec["retryBackoffSeconds"]) == (
         False, None, None, None)
-    assert (echec["retryScheduleError"], echec["deadLetterReason"]) == ("minuteur indisponible", "retry-schedule-failed")
+    assert (echec["retryScheduleError"], echec["deadLetterReason"]) == (INTERNAL_ERROR, "retry-schedule-failed")
     assert echec["retryScheduledAt"] is None
     # La tâche de nouvelle tentative avait déjà été créée (auto-1) ; la file d'erreurs reçoit auto-2.
     assert db.data("operation_jobs/auto-1")["attempt"] == 2
@@ -668,15 +669,15 @@ def test_demarrage_refuse_est_audite(load):
                              {"action": "compute_health", "payload": {"groveId": "absent"}, "error": "Grove not found"})]
 
 
-def test_demarrage_erreur_interne_500(load, capsys):
+def test_demarrage_erreur_interne_500(load, caplog):
     client, _, _, state = load(_OpsDb())
     state.resolve_error = RuntimeError("jeton illisible")
 
     r = client.post("/jobs/operations/start", json={"userId": "u1", "action": "check_alerts"})
 
-    assert (r.status_code, r.json()["detail"]) == (500, "jeton illisible")
+    assert (r.status_code, r.json()["detail"]) == (500, INTERNAL_ERROR)
     assert state.audits[-1][:3] == ("operation-job-start", "anonymous", "error")
-    assert "Error creating operation job: jeton illisible" in capsys.readouterr().out
+    assert "Error creating operation job" in caplog.text and "jeton illisible" in caplog.text
 
 
 def test_lecture_d_une_tache(load):
@@ -742,7 +743,7 @@ def test_relance_erreur_interne_500(load):
     state.role_error = RuntimeError("panne")
 
     assert client.post("/jobs/operations/j1/retry", json={"userId": "u1"}).status_code == 500
-    assert state.audits[-1] == ("operation-job-retry", "u1", "error", {"sourceJobId": "j1", "error": "panne"})
+    assert state.audits[-1] == ("operation-job-retry", "u1", "error", {"sourceJobId": "j1", "error": INTERNAL_ERROR})
 
 
 # ---------------------------------------------------------------------------
@@ -787,7 +788,7 @@ def test_creation_de_planification_erreur_interne_500(load):
     state.role_error = RuntimeError("panne")
     assert client.post("/jobs/operations/schedules",
                        json={"userId": "u1", "action": "check_alerts", "intervalHours": 6}).status_code == 500
-    assert state.audits[-1] == ("operation-schedule-create", "u1", "error", {"action": "check_alerts", "error": "panne"})
+    assert state.audits[-1] == ("operation-schedule-create", "u1", "error", {"action": "check_alerts", "error": INTERNAL_ERROR})
 
 
 def test_liste_des_planifications_triees(load):
@@ -877,7 +878,7 @@ def test_mise_a_jour_erreur_interne_500(load):
     state.role_error = RuntimeError("panne")
 
     assert client.put("/jobs/operations/schedules/s1", json={"userId": "u1", "enabled": True}).status_code == 500
-    assert state.audits[-1][3] == {"scheduleId": "s1", "error": "panne"}
+    assert state.audits[-1][3] == {"scheduleId": "s1", "error": INTERNAL_ERROR}
 
 
 def test_suppression_de_planification(load):
@@ -918,7 +919,7 @@ def test_execution_immediate_refusee_ou_en_erreur(load):
     assert client.post("/jobs/operations/schedules/s3/run", json={"userId": "u1"}).status_code == 400
     state.role_error = RuntimeError("panne")
     assert client.post("/jobs/operations/schedules/s3/run", json={"userId": "u1"}).status_code == 500
-    assert state.audits[-1] == ("operation-schedule-run", "u1", "error", {"scheduleId": "s3", "error": "panne"})
+    assert state.audits[-1] == ("operation-schedule-run", "u1", "error", {"scheduleId": "s3", "error": INTERNAL_ERROR})
 
 
 # ---------------------------------------------------------------------------
