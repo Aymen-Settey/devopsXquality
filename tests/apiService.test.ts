@@ -176,13 +176,15 @@ describe('méthode et adresse de chaque appel', () => {
 });
 
 describe('markAlertRead', () => {
-  it('échappe l’identifiant : il ne peut pas changer l’adresse appelée', async () => {
+  it('appelle l’adresse de l’alerte', async () => {
     repondre({});
-    await api.markAlertRead('../users/role?x=1');
-    expect(dernierAppel()).toMatchObject({
-      methode: 'PUT',
-      url: `${API}/alerts/..%2Fusers%2Frole%3Fx%3D1/read`,
-    });
+    await api.markAlertRead('aB3_x-9');
+    expect(dernierAppel()).toMatchObject({ methode: 'PUT', url: `${API}/alerts/aB3_x-9/read` });
+  });
+
+  it.each(['..', '../users/role?x=1', ''])('refuse l’identifiant « %s », sans rien envoyer', async (id) => {
+    await expect(api.markAlertRead(id)).rejects.toThrow('Invalid alert id');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
