@@ -32,8 +32,9 @@ Sans rien changer au code, v0 a gagné 30 failles Python en 25 jours. C'est pour
 
 ## 3. Ce qui reste
 
-- **1 faille Python corrigeable : la cible est manquée.** Le correctif de `transformers` (5.25.0) ferait passer `deepforest`, qui détecte les arbres, de la version 2.1.0 à la 1.5.2. Nous n'avons pas de jeu d'images pour vérifier ses résultats après ce changement. Le contrat n'accepte une exception que si la mise à jour empêche de charger le modèle : nous ne l'avons pas prouvé, donc nous comptons un échec. Le risque est faible, car la faille touche la commande `transformers serve`, que l'application ne lance pas.
+- **1 faille Python corrigeable : la cible est manquée.** Le correctif de `transformers` (5.25.0) ne peut pas être installé avec `deepforest` 2.1.0, qui détecte les arbres. `pip` répond `ResolutionImpossible` : `transformers` 5.25.0 demande `safetensors>=0.8.0`, `deepforest` 2.1.0 demande `safetensors<0.6.0`. C'est la dernière version de `deepforest` publiée au 26/12/2026. Il faudrait donc revenir à `deepforest` 1.5.2, sans jeu d'images pour vérifier ses résultats. Nous gardons la faille et comptons un échec, car un correctif existe. Le risque est faible, car la faille touche la commande `transformers serve`, que l'application ne lance pas.
 - **1 faille Python sans correctif** : `pillow` 13.0.0. Détail des deux : `docs/mesures/v1/securite/dependances.md`.
+- **Pour vérifier le conflit :** `pip install --dry-run deepforest==2.1.0 transformers==5.25.0`.
 - **3 fonctions au-dessus de 15** : `Analysis` (29), `Dashboard` (25) et une fonction de `History` (16).
 
 ## 4. Limites
