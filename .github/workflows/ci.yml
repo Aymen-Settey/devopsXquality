@@ -419,6 +419,13 @@ jobs:
           set -euo pipefail
           curl -fsS http://localhost:8000/health | tee /dev/stderr | grep -q '"status":"ok"'
           curl -fsS -o /dev/null http://localhost:3000
+          # En-têtes de sécurité (PA-34) : sur une page, et dans /assets/ qui a ses propres add_header.
+          for adresse in / /assets/absent.js; do
+            curl -sI "http://localhost:3000$adresse" > entetes.txt
+            for entete in x-content-type-options x-frame-options referrer-policy; do
+              grep -qi "^$entete:" entetes.txt || { echo "::error::$entete absent de $adresse"; exit 1; }
+            done
+          done
           test "$(docker inspect -f '{{.State.ExitCode}}' "$(docker compose ps -a -q seed)")" = "0"
           # Réponses enregistrées dans des fichiers puis lues avec jq (aucune réponse n'est exécutée).
           curl -fsS -o connexion.json -X POST "http://localhost:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-api-key" \

@@ -68,6 +68,7 @@ Malek a rédigé le contrat (§ 3), mis en place Gitleaks et Dependabot (#16) et
 | **PA-30** | Appels asynchrones ambigus dans l'interface | **10** bugs : `typescript:S9383` ×9 (promesse non gérée), `typescript:S3923` ×1 (`pareto-fiabilite.md`) | Aucun contrôle statique ni revue (`ishikawa-securite-frontend.md`, défaut 2) | Ces 9 fonctions attrapent déjà leurs erreurs : marquer l'appel `void` pour dire que ne pas attendre est voulu ; supprimer la condition aux branches identiques (`Dashboard.tsx`) | **0** ; note de fiabilité **A** avec PA-16 | Aymen Settey |
 | **PA-31** | Composants trop complexes | **12** fonctions de CCN > 15 ; maximum **48** (`Settings`) (`lizard-ts-alertes.txt`) | Chaque page est un seul composant (`ishikawa-securite-frontend.md`, défaut 2, Méthodes) | Découper `Settings.tsx`, puis les composants au-dessus de 30 (`SatelliteMap`, `UAVInspections`, `Treatments`), après PA-32 | **≤ 4** fonctions > 15 ; maximum **≤ 30** | Malek Fitouri |
 | **PA-32** | Frontend sans aucun test (D-03) | Couverture **0 %** | Pas de culture de test (`ishikawa-securite-frontend.md`, défaut 2, Main-d'œuvre) | **Tests automatisés** : Vitest sur `utils/geo.ts`, `utils/schemas.ts` et le mapping de `services/apiService.ts`, dans le job `test-frontend` | **≥ 60 %** sur ces trois modules | Aymen Settey |
+| **PA-34** | Aucun en-tête de sécurité sur le site | **0** en-tête sur 3 (`curl -I`, `infra/frontend/nginx.conf`) | Configuration nginx écrite pour servir les fichiers, sans revue de sécurité | **DevSecOps** : `X-Content-Type-Options`, `X-Frame-Options` et `Referrer-Policy` sur toutes les réponses, erreurs et `/assets/` compris ; présence vérifiée par le job `conteneurs-smoke` | **3** sur 3, bloquant en CI | Malek Fitouri |
 
 ---
 
@@ -123,6 +124,7 @@ Lignes mises à jour le 26/12 : PA-03 à PA-10 et PA-27. Les autres décrivent l
 | PA-30 | 2 | **Corrigé**, PR à fusionner | Les 10 sont traités dans le code ; à confirmer par l'analyse Sonar de la PR |
 | PA-31 | 2 | En cours | `Settings` : CCN **48 → 10** au plus, 25 tests écrits avant le découpage. Reste **9** fonctions au-dessus de 15, maximum **35** (`SatelliteMap`). Reste : `SatelliteMap`, `UAVInspections`, `Treatments` |
 | PA-32 | 2 | **Corrigé**, PR à fusionner | 75 tests ; lignes couvertes : `geo.ts` 100 %, `schemas.ts` 100 %, `apiService.ts` 67 % ; seuil de 60 % par fichier vérifié en CI |
+| PA-34 | 2 | **Corrigé**, PR à fusionner | 3 en-têtes sur 3, sur les pages, `/assets/` et les erreurs 404. Pas de CSP : elle peut bloquer Firebase ou la carte, et demande un essai de chaque page |
 
 Sources : SonarQube Cloud (projet `Aymen-Settey_devopsXquality`, branche `develop`), `npm audit`, `pip-audit`, Trivy, Gitleaks, Vitest, `git grep` et `git diff v0-baseline`, les 24 et 25/12/2026. Ces valeurs servent au suivi ; les mesures v1 seront refaites sur `v1-final` avec les outils de v0.
 
