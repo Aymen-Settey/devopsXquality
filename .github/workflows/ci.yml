@@ -1,7 +1,9 @@
 # Pipeline d'intégration continue d'OliveGuard, lancé sur chaque PR et chaque push sur develop ou main.
 # Bloquants : compilation, tests (avec seuil de couverture frontend), types TypeScript, secrets (Gitleaks),
-# dépendances vulnérables (npm audit, pip-audit, Trivy).
-# Rapportés sans bloquer pour l'instant : complexité, Quality Gate SonarQube Cloud (PA-03).
+# dépendances vulnérables (npm audit, pip-audit, Trivy), Quality Gate SonarQube Cloud (PA-03),
+# accessibilité et taille du JavaScript (seuils du contrat qualité, § 4), démarrage des conteneurs.
+# Rapportés sans bloquer : complexité hors points chauds, score Lighthouse « performance ».
+# Installations sans exécuter de script tiers : npm ci --ignore-scripts, pip --only-binary.
 name: ci
 
 on:
@@ -40,7 +42,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build
       - name: Taille du bundle
         run: |
@@ -68,7 +70,9 @@ jobs:
           cache: pip
           cache-dependency-path: server/requirements.lock
       - name: Installation des dépendances (versions figées, les mêmes que dans l'image Docker)
-        run: pip install -r server/requirements.lock
+        # antlr4-python3-runtime n'est publié qu'en sources : même exception que dans server/Dockerfile.
+        run: |
+          pip install --only-binary :all: --no-binary antlr4-python3-runtime -r server/requirements.lock
       - name: Compilation de tous les modules
         run: python -m compileall -q server
       - name: Cohérence des dépendances (rapport, non bloquant)
@@ -95,8 +99,8 @@ jobs:
           cache-dependency-path: server/requirements.lock
       - name: Installation des dépendances et des outils de test
         run: |
-          pip install -r server/requirements.lock
-          pip install pytest==9.0.3 pytest-cov==7.1.0 lizard==1.26.1
+          pip install --only-binary :all: --no-binary antlr4-python3-runtime -r server/requirements.lock
+          pip install --only-binary :all: pytest==9.0.3 pytest-cov==7.1.0 lizard==1.26.1
       - name: Tests et couverture
         working-directory: server
         run: >
@@ -160,7 +164,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Tests et couverture (Vitest ; échoue sous 60 % de lignes sur un des modules visés, PA-32)
         run: npm test
       - uses: actions/upload-artifact@v7
@@ -181,11 +185,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Vérification des types TypeScript (bloquant)
         run: |
           set +e
-          npx tsc --noEmit > tsc.txt 2>&1
+          ./node_modules/.bin/tsc --noEmit > tsc.txt 2>&1
           code=$?
           nb=$(grep -c "error TS" tsc.txt)
           echo "### TypeScript : ${nb} erreur(s) de typage (tsc --noEmit, code ${code})" >> "$GITHUB_STEP_SUMMARY"
@@ -194,7 +198,7 @@ jobs:
       - name: Complexité Python et TypeScript (Radon, Lizard ; mêmes versions que les mesures v0)
         if: always()
         run: |
-          pip install radon==6.0.1 lizard==1.26.1
+          pip install --only-binary :all: radon==6.0.1 lizard==1.26.1
           radon cc server -s -a --total-average > radon-cc.txt
           lizard -l python server -C 15 -L 100 -w > lizard-python.txt || true
           lizard -l typescript -l tsx . -x "./node_modules/*" -x "./server/*" -x "./dist/*" -C 15 -L 100 -w > lizard-ts.txt || true
@@ -213,6 +217,81 @@ jobs:
             radon-cc.txt
             lizard-python.txt
             lizard-ts.txt
+          retention-days: 7
+
+  qualite-frontend:
+    # Seuils du contrat qualité, § 4, bloquants (PA-03) : Lighthouse accessibilité 100, 0 violation axe,
+    # plus gros fichier JavaScript ≤ 215 000 octets gzip. Mêmes outils et versions que scripts/mesurer.sh.
+    # Le score « performance » est affiché sans bloquer : il dépend de la puissance de la machine de CI
+    # (il est mesuré dans le conteneur d'analyse, v0 et v1 le même jour).
+    needs: build-frontend
+    runs-on: ubuntu-latest
+    env:
+      LIGHTHOUSE_VERSION: "12.8.2"
+      PA11Y_VERSION: "9.1.1"
+      MAX_JS_GZIP: "215000"
+      CHROME_PATH: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: actions/download-artifact@v8
+        with:
+          name: frontend-dist
+          path: dist/
+      - name: Taille du plus gros fichier JavaScript
+        run: |
+          set -euo pipefail
+          max=0; fichier=""
+          for f in dist/assets/*.js; do
+            taille=$(gzip -c "$f" | wc -c)
+            if [ "$taille" -gt "$max" ]; then max=$taille; fichier=${f#dist/}; fi
+          done
+          echo "### Plus gros fichier JavaScript : ${max} octets gzip (${fichier}), seuil ${MAX_JS_GZIP}" >> "$GITHUB_STEP_SUMMARY"
+          test "$max" -gt 0
+          test "$max" -le "$MAX_JS_GZIP"
+      - name: Installation de l'application et des outils
+        if: ${{ !cancelled() }}
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/outils" --ignore-scripts --no-audit --no-fund \
+            "lighthouse@${LIGHTHOUSE_VERSION}" "pa11y@${PA11Y_VERSION}"
+      - name: Accessibilité des pages publiques (Lighthouse et axe)
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          outils="$RUNNER_TEMP/outils/node_modules/.bin"
+          mkdir -p qualite
+          echo '{"chromeLaunchConfig":{"executablePath":"'"$CHROME_PATH"'","args":["--no-sandbox"]}}' > "$RUNNER_TEMP/pa11y.json"
+          ./node_modules/.bin/vite preview --port 4173 --strictPort > qualite/preview.log 2>&1 &
+          curl -fsS -o /dev/null --retry 30 --retry-delay 1 --retry-connrefused http://localhost:4173/login
+          {
+            echo "### Pages publiques"
+            echo "| Page | Accessibilité (seuil 100) | Violations axe (seuil 0) | Performance (information) |"
+            echo "|---|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echec=0
+          for page in login signup; do
+            "$outils/lighthouse" "http://localhost:4173/$page" --quiet \
+              --chrome-flags="--headless=new --no-sandbox" --only-categories=performance,accessibility \
+              --output=json --output-path="qualite/lighthouse-$page.json"
+            # pa11y sort avec le code 2 quand il trouve des violations : elles sont comptées ensuite.
+            "$outils/pa11y" --config "$RUNNER_TEMP/pa11y.json" --runner axe --reporter json \
+              "http://localhost:4173/$page" > "qualite/axe-$page.json" || test $? -eq 2
+            a11y=$(jq '.categories.accessibility.score * 100 | round' "qualite/lighthouse-$page.json")
+            perf=$(jq '.categories.performance.score * 100 | round' "qualite/lighthouse-$page.json")
+            axe=$(jq '[.[] | select(.type == "error")] | length' "qualite/axe-$page.json")
+            echo "| /$page | $a11y | $axe | $perf |" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$a11y" -ne 100 ] || [ "$axe" -ne 0 ]; then echec=1; fi
+          done
+          exit "$echec"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: qualite-frontend
+          path: qualite/
           retention-days: 7
 
   secrets:
@@ -260,7 +339,7 @@ jobs:
         # - CVE-2026-145808 (transformers) : le correctif impose deepforest 1.5.2 au lieu de 2.1.0, ce qui
         #   changerait le modèle de détection ; la faille touche « transformers serve », qu'OliveGuard n'utilise pas.
         run: |
-          pip install pip-audit==2.10.1
+          pip install --only-binary :all: pip-audit==2.10.1
           pip-audit -r server/requirements.lock --disable-pip --no-deps \
             --ignore-vuln CVE-2026-137940 --ignore-vuln CVE-2026-145808
       - name: Dépôt (Trivy, HIGH et CRITICAL corrigeables)
@@ -272,7 +351,8 @@ jobs:
 
   sonar:
     # Analyse SonarQube Cloud (ISO 5055 : fiabilité, sécurité, maintenabilité) avec les couvertures backend et frontend.
-    # Paramètres dans sonar-project.properties. Quality Gate rapporté mais NON bloquant avant S6.
+    # Paramètres dans sonar-project.properties. Quality Gate BLOQUANT (PA-03) : le job attend le verdict de
+    # SonarQube Cloud et échoue s'il est rouge.
     # Étapes reprises de la documentation SonarSource (SonarQube Cloud + GitHub Actions).
     needs: [test-backend, test-frontend]
     runs-on: ubuntu-latest
@@ -299,8 +379,12 @@ jobs:
         # Action tierce épinglée sur un SHA de commit complet (règle Sonar githubactions : une étiquette
         # comme @v8 peut être déplacée par son auteur). Le commentaire de version permet à Dependabot de la mettre à jour.
         uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        with:
+          args: >
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.qualitygate.timeout=300
       - name: Lien vers le tableau de bord
-        if: env.SONAR_TOKEN != ''
+        if: ${{ !cancelled() && env.SONAR_TOKEN != '' }}
         run: |
           echo "### SonarQube Cloud" >> "$GITHUB_STEP_SUMMARY"
           echo "Résultats : https://sonarcloud.io/summary/new_code?id=Aymen-Settey_devopsXquality" >> "$GITHUB_STEP_SUMMARY"
@@ -359,7 +443,7 @@ jobs:
   publish-artifact:
     # Livrable versionné seulement pour le code intégré (push sur develop ou main), pas pour les PR.
     if: github.event_name == 'push'
-    needs: [test-frontend, test-backend, analyse-statique, secrets, dependances]
+    needs: [test-frontend, test-backend, analyse-statique, qualite-frontend, sonar, secrets, dependances]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
