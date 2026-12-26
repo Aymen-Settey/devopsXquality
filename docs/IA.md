@@ -529,6 +529,37 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
   - le premier jet du script de comparaison était confus (lignes inutiles, remplacement de fonctions globales pendant l'exécution). Il a été réécrit avec une fonction `preparer(state)` avant tout lancement ;
   - un premier lancement est resté bloqué plus de 10 minutes dans `pip install`, sur un problème réseau temporaire. Le conteneur a été arrêté, l'accès à PyPI vérifié, puis le lancement refait avec `pip --timeout 30`.
 
+### Analyse critique (K)
+
+Bilan de mon usage de l'IA (Claude Code), demandé par l'énoncé (§ XI). Il s'appuie uniquement sur les entrées ci-dessus et sur mes notes de travail.
+
+**1. Où l'IA m'a réellement aidée**
+- **Conteneur d'analyse.** Elle a écrit le Dockerfile, le lanceur et le comparateur, avec les versions figées. Résultat : 9 rapports backend sur 9 identiques à v0, deux fois de suite, et 18 contrôles anti-silence sur 18 à l'étape 2. Elle a aussi trouvé la cause de l'échec de Chrome sous Lighthouse (limite de 107 caractères du chemin de socket), qu'elle a vérifiée par un essai qui reproduisait l'échec.
+- **Tests.** Elle a écrit les faux (Firestore, Gemini, modèle ML, services UAV, sans réseau) et les tests des 5 points chauds, avant chaque refonte. Couverture : 0 % en v0, puis 74 % à 100 % par fichier. Ces tests ont fait apparaître 2 vrais bugs, corrigés dans des branches `fix/` : le statut du plan après la modification du seul titre d'une étape, et 2 routes GET masquées dans `routers/operations.py`.
+- **Refontes avec comparaison.** Chaque refonte a été vérifiée par un script qui compare l'ancienne et la nouvelle version sur des scénarios : 51, 218, 3 315, 26 688 et 1 911, toujours avec 0 écart. Résultat : plus aucune fonction de CCN > 15 ni de NLOC > 60 dans les points chauds (v0 : 9 et 11), et le seuil global de la CI est passé de 41 % à 71 %.
+
+**2. Où elle m'a induite en erreur ou fait perdre du temps**
+- **Faux « identique ».** Le premier comparateur affichait « IDENTIQUE à v0 », code 0, alors qu'aucun fichier de référence n'avait été trouvé.
+- **Mauvaise version de Python.** Elle a créé `.venv-analyse` avec le 3.11.9 du poste, alors que le code v0 demande 3.12 ou plus (f-string de `routers/analysis.py`, l. 251).
+- **Chemin trop long pour Chrome.** Ce problème venait de son propre choix : placer `TMPDIR` dans le volume partagé.
+- **Comptage faux.** Elle a annoncé 21 tests existants ; pytest en compte 23.
+- **`-L 60` au lieu de `-T nloc=60`.** Cette option venait de la consigne que Claude (dans le chat) avait rédigée pour moi. Claude Code l'a relevée avant toute modification : `-L` mesure la longueur d'une fonction (commentaires et lignes vides compris), et non le NLOC du contrat (`-T nloc=60`).
+- **Code de sortie masqué.** Son script de vérification faisait `commande | tail -1`, et affichait donc 0 même en cas d'échec. L'erreur est revenue une fois plus tard.
+- **`requirements.txt` non figé.** L'installation téléchargeait PyTorch avec CUDA (plus de 2,5 Go, encore en cours après 24 min).
+
+**3. Comment ces erreurs ont été rattrapées**
+- **Par la mesure :** tailles, durées et versions relevées (`docker image ls`, `docker history`, journaux pip), plutôt que les estimations de l'IA.
+- **Par les tests :** des tests négatifs (référence absente, rapports corrompus, fonction de 60 puis 61 NLOC) et la comparaison avec v0. C'est ainsi que le faux « identique », le mauvais Python et le comptage 21 → 23 ont été détectés.
+- **Par la CI :** pour chaque seuil, j'ai vérifié que l'étape échoue vraiment quand on régresse (tests retirés, ancien fichier remis), en relevant le code de sortie sans pipe.
+- **Par la relecture :** plan validé avant chaque changement important, et `git diff` relu avant chaque commit.
+
+**4. Ce que j'ai appris**
+- Un outil de vérification doit échouer quand il n'a rien vérifié. Un « OK » sans preuve ne vaut rien.
+- Un contrôle CI ne compte que si on l'a vu échouer : il faut provoquer la régression et lire le vrai code de sortie.
+- Figer les versions (Python, pip, Chrome, `requirements.lock`) évite des heures perdues et rend les mesures reproductibles.
+- Les chiffres de l'IA (nombre de tests, taille d'image, complexité estimée) sont des hypothèses : je les remplace toujours par une commande et son résultat.
+- Écrire les tests avant de refondre, puis comparer les versions, m'a permis de refondre du code que je ne connaissais pas sans changer son comportement.
+
 ## L — Ala Eddine Guidara
 
 ### 04-05/12/2026 — Chronométrage v0 : tentative de Codex, rejetée
