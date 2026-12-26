@@ -80,7 +80,21 @@ infra/mesure-v0/tolerance-pannes.sh oliveguard-backend:naif-v0 server/.env serve
 docker run --rm … python /mesure/tolerance-pannes-donnees.py supprimer
 ```
 
-En v1, la même mesure se lance sur l'image v1 ; le mode `EXTERNAL_APIS=mock` (à créer, avec K) permettra en plus de la jouer en CI sans services réels.
+En v1, la même mesure se lance sur l'image v1. Depuis PA-33 (#74), l'API exige une connexion : sans jeton, chaque route répond 401, et la mesure ne dirait rien de la tolérance. Le script crée donc un jeton de l'utilisateur de mesure `mesure-l` avant chaque cas, et l'envoie à chaque appel :
+
+```bash
+# clé d'API web du projet (valeur de VITE_FIREBASE_API_KEY), dans la session seulement
+read -rs FIREBASE_WEB_API_KEY; export FIREBASE_WEB_API_KEY
+infra/mesure-v0/tolerance-pannes.sh <image v1> server/.env server/adminsdk.json /tmp/tp-v1
+# le nettoyage (… supprimer) efface aussi le compte Auth « mesure-l »
+```
+
+- Le jeton est créé **avant** le lancement de l'API, donc avant toute coupure : il ne dépend pas du service coupé.
+- Il reste dans un fichier temporaire lisible par l'utilisateur seul, supprimé à la fin. Il n'apparaît ni dans la ligne de commande de `curl`, ni dans les résultats (il est masqué comme les valeurs du `.env`).
+- Sans `FIREBASE_WEB_API_KEY`, aucun jeton n'est envoyé : c'est le protocole v0, inchangé.
+- **Écart avec v0 :** l'API v1 vérifie le jeton à chaque appel, ce qui demande les certificats publics de Google (`www.googleapis.com`). Cet hôte n'est pas dans la liste des hôtes coupés pour Firebase (`firestore.googleapis.com`, `oauth2.googleapis.com`) : la liste reste celle de v0.
+
+Le mode `EXTERNAL_APIS=mock` (à créer, avec K) permettra en plus de jouer la mesure en CI sans services réels.
 
 ## 7. Fichiers
 
