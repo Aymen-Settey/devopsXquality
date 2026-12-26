@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { collection, query, where, orderBy, getDocs } from 'firebase/firestore';
-import { auth, db } from '../firebaseConfig';
+import { auth } from '../firebaseConfig';
+import { db } from '../firestoreDb';
 import {
   Search, Calendar, Filter, ChevronRight, CheckCircle2, AlertCircle,
   Loader2, ScanLine, Trash2, AlertTriangle, X,

@@ -3,7 +3,8 @@ import { Plus, Trees, Trash2, MapPin, X, MousePointer, Satellite, Loader2, Calen
 import { collection, query, where, orderBy, getDocs, addDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { ImageOverlay, useMap } from 'react-leaflet';
 import L from 'leaflet';
-import { auth, db } from '../firebaseConfig';
+import { auth } from '../firebaseConfig';
+import { db } from '../firestoreDb';
 import type { GroveParcel, TreatmentPlan, VIDataPoint } from '../types';
 import type { LatLngTuple } from 'leaflet';
 import { MapView } from '../components/map/MapView';
