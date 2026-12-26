@@ -1,4 +1,5 @@
 import {
+  AITreatmentStep,
   DiseasePrediction,
   VIDataPoint,
   Alert,
