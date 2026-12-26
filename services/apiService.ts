@@ -208,6 +208,8 @@ export async function fetchAlerts(userId: string): Promise<Alert[]> {
  * Mark an alert as read.
  */
 export async function markAlertRead(alertId: string): Promise<void> {
+  // L'identifiant devient un morceau d'adresse : « .. » ou « / » appellerait une autre route.
+  if (!/^[\w-]+$/.test(alertId)) throw new Error('Invalid alert id');
   await fetchWithAuth(`${API_BASE_URL}/alerts/${encodeURIComponent(alertId)}/read`, { method: 'PUT' });
 }
 
