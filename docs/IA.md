@@ -656,3 +656,77 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
 - **Vérifications faites :** 5 nouveaux tests (`server/tests/test_firestore_tolerance.py`), dont 2 sur le vrai client Firestore pointé vers une adresse où rien n'écoute ; toute la suite backend : 28 tests réussis. Sur la pile de staging, émulateur arrêté, `GET /treatment-plans` : avant, 500 en 254 s avec l'adresse IP interne dans le message ; après, 503 en 9,1 à 10,0 s (3 essais), message neutre, cause dans le journal du serveur (`docs/mesures/v1/fiabilite/tolerance-firebase.md`).
 - **Limite trouvée par la mesure :** pendant les 10 s d'attente, `/health` a mis 7,7 s à répondre, parce que `get_treatment_plans` est une route `async def` qui fait des appels bloquants. Le passage en `def` touche `routers/treatments.py` : à faire avec K.
 - **Choix technique à relire :** la bibliothèque n'offre aucun réglage public du délai par défaut pour tout le client ; le module modifie deux attributs internes de `google-api-core` (`_retry`, `_timeout`). Les versions sont figées par `requirements.lock`, et un test vérifie l'effet sur la version installée.
+
+## M — Malek Fitouri
+
+Outil pour toutes les entrées : Claude Code (modèle Claude). Le code et les textes des PR sont écrits par l'IA, à ma demande.
+
+Mon rôle : j'utilise l'IA de manière responsable. Je la guide (quoi faire, dans quel ordre, quoi corriger), je lui demande d'expliquer ce qu'elle fait, et je comprends les changements que je présente. Le code, lui, est écrit par l'IA. Chaque changement passe par des tests, par la CI et par la relecture d'un autre membre.
+
+Exemples de ce que j'ai décidé :
+
+- ne fusionner que les PR approuvées par un autre membre ;
+- répondre à la question d'Aymen sur la #81 avant de la fusionner ;
+- expliquer à Ala l'effet de mes changements sur son travail avant de toucher à ses fichiers (#74, #83).
+
+### 05–06/12/2026 — Typage bloquant, Gitleaks, Dependabot et contrat qualité (PR #15, #16, #17)
+
+- **Tâche :** 12 erreurs `tsc` corrigées et contrôle rendu bloquant (#15) ; Gitleaks sur tout l'historique et Dependabot (#16) ; section 3 du contrat qualité (#17).
+- **Vérifications :** une erreur de type volontaire, sur une branche jetable, fait passer la CI au rouge (#15) ; 5 détections de Gitleaks relues, toutes des faux positifs, déclarées dans `.gitleaksignore` (#16) ; chiffres recalculés depuis les rapports bruts de v0 (#17).
+
+### 26/12/2026 — Relectures des PR #69 et #70, test de `markAlertRead` (PA-03, PR #71)
+
+- **Tâche :** relectures rédigées par l'IA et publiées depuis mon compte, après mon accord ; un test ajouté pour la ligne non couverte qui bloquait le Quality Gate de la #70.
+- **Décidé par moi :** approuver la #70 seulement une fois `sonar` vert ; corriger moi-même ce qui manquait.
+- **Vérification :** sans `encodeURIComponent`, le test échoue. Couverture du nouveau code de la #70 : 0 % avant, 100 % après la #71 et la mise à jour de la branche.
+- **Erreur de l'IA :** elle a fusionné la #71 avant la #69, contrairement à l'ordre annoncé. Sans conséquence, et signalé à A.
+
+### 26/12/2026 — En-têtes de sécurité nginx (PA-34, PR #72)
+
+- **Tâche :** trois en-têtes de sécurité sur toutes les réponses, et leur contrôle dans `conteneurs-smoke`.
+- **Vérification :** même contrôle lancé sur l'ancienne configuration (échec) et sur la nouvelle (réussite), dans l'image nginx du projet.
+- **Rejeté :** la `Content-Security-Policy`, qui peut bloquer Firebase ou la carte sans un essai de chaque page.
+
+### 26/12/2026 — Découpage de `Settings.tsx` (PA-31, PR #73)
+
+- **Tâche :** 25 tests écrits sur l'ancienne page, puis découpage en composants, hooks et fonctions testées. Complexité maximale : 48 avant, 10 après.
+- **Vérifications :** les mêmes tests passent sur les deux versions ; HTML identique dans 10 cas (5 situations, thèmes clair et sombre).
+- **Essai dans un navigateur :** préférences, profil, thème, planifications et rôles, avec la vraie API et la base Firebase locale.
+
+### 26/12/2026 — Authentification exigée par défaut (PA-33, PR #74)
+
+- **Tâche :** jeton Firebase exigé sur toutes les routes sauf `GET /health`, par un seul contrôle dans `main.py`.
+- **Vérification :** un test lit la liste des routes et appelle chacune sans jeton ; seule `/health` répond.
+- **Erreur de l'IA rattrapée :** un type utilisé sans être importé (`AITreatmentStep`) dans `apiService.ts`. `tsc` l'a signalé, corrigé avant l'ouverture de la PR.
+- **Limite signalée dans la PR :** l'API ne vérifiait pas encore à qui appartiennent les plans et les formulaires. Aymen l'a confirmé en relisant ; corrigé dans l'entrée suivante.
+
+### 26/12/2026 — Données d'un autre utilisateur (PA-33, PR #75 et #79)
+
+- **Tâche :** refuser (403) un formulaire au nom d'un autre, ou sur le plan, la parcelle ou l'analyse d'un autre.
+- **Vérifications :** nouveaux tests lancés aussi sur l'ancien code, où ils échouent comme attendu (9 pour la #75, 6 sur 7 pour la #79 : la septième route se protégeait déjà). Pour la #75, essai avec deux comptes sur la vraie API.
+- **Décidé par moi :** corriger la limite restante de la #75 dans la #79, au lieu de seulement la noter dans le rapport.
+
+### 26/12/2026 — Découpage de `SatelliteMap`, `UAVInspections` et `Treatments` (PA-31, PR #76, #77, #78)
+
+- **Tâche :** même méthode que pour `Settings` : 60 tests écrits sur les anciennes pages, puis découpage. Complexité maximale : 35 → 6, 34 → 10 et 31 → 8.
+- **Vérifications :** HTML identique entre l'ancienne et la nouvelle page sur 16, 24 et 28 étapes ; essais dans un navigateur avec la base Firebase locale.
+- **Limite :** calque NDVI, orthomosaïque, analyse des arbres et envoi d'une photo non essayés dans le navigateur, faute de clés et de modèle. Ils sont couverts par les tests.
+
+### 26/12/2026 — Journal en double, clavier et identifiant d'alerte (PA-35, PA-36, PA-28, PR #80 et #82)
+
+- **Tâche :** une seule ligne de journal par étape terminée ; parcelle choisie avec un vrai bouton ; identifiant d'alerte vérifié avant d'entrer dans une adresse.
+- **Vérifications :** 3 tests en échec sur l'ancien code pour chaque PR, puis réussis ; essais dans un navigateur ; SonarQube Cloud passe de 1 à 0 vulnérabilité sur `develop` après la #82.
+- **Décidé par moi :** corriger ces défauts trouvés en route, avec le même circuit que les autres : ligne du plan, tests, PR et relecture.
+
+### 26/12/2026 — Mesures v1 et section du rapport (PR #81)
+
+- **Tâche :** mesures relancées par l'IA, v0 et v1 le même jour ; rédaction de `docs/mesures/v1/interpretation/securite.md` et du premier texte de ma section du rapport.
+- **Erreur de l'IA rattrapée :** `pip-audit` annonçait « 0 faille » parce que le script de l'IA lui donnait une liste vide. Le résultat contredisait les 2 failles trouvées la veille : audit refait sur les 160 paquets, 2 failles.
+- **Demandé par Aymen à la relecture :** corriger la dernière vulnérabilité Sonar (fait dans la #82) et ajouter les sorties brutes manquantes avec la mesure finale.
+
+### 26/12/2026 — Message neutre pour les erreurs internes (PA-15, PR #83)
+
+- **Tâche :** retirer les 47 `detail=str(e)`, qui envoyaient au client le texte brut de l'exception, et écrire ce détail dans le journal du serveur. Un refus (401, 403, 429) ne devient plus une erreur 500.
+- **Vérifications :** un test provoque une panne sur les 50 routes de l'API ; 13 des 15 tests de ce fichier échouent sur l'ancien code. Suite backend : 432 tests réussis. Fusion essayée en local avec la #56 d'Ala : son 503 reste prioritaire.
+- **Erreurs de l'IA rattrapées :** trois fuites oubliées dans `uav.py`, écrites `f"...{e}"` au lieu de `str(e)`, trouvées par le nouveau contrôle ; une commande de mesure fausse dans le texte de la PR, corrigée.
+- **Décidé par moi :** reprendre cette ligne du plan, avec l'accord d'Ala.

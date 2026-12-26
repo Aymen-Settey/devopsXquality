@@ -12,6 +12,7 @@ from config import db, GEMINI_API_KEY, OPENWEATHER_API_KEY
 from utils import haversine_meters, normalize_geometry
 from ml.constants import TREATMENT_SCHEDULES
 from services import treatments as step_rules
+from services.errors import internal_error
 
 router = APIRouter()
 
@@ -108,9 +109,10 @@ async def ai_generate_treatment_plan(
 
         return {"steps": steps, "context": step_rules.plan_context(weather_data, season, grove_name, grove_area)}
 
+    except HTTPException:
+        raise
     except Exception as e:
-        print(f"Error AI-generating treatment plan: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("AI-generating treatment plan") from e
 
 
 @router.post("/treatment-plans/confirm")
@@ -167,9 +169,10 @@ async def confirm_treatment_plan(
 
         return {"id": plan_id, **plan_data, "createdAt": now.isoformat(), "steps": created_steps}
 
+    except HTTPException:
+        raise
     except Exception as e:
-        print(f"Error confirming treatment plan: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("confirming treatment plan") from e
 
 
 @router.get("/treatment-plans")
@@ -206,9 +209,10 @@ async def get_treatment_plans(userId: str = Query(...)):
         plans.sort(key=lambda p: p.get("createdAt", ""), reverse=True)
         return {"plans": plans}
 
+    except HTTPException:
+        raise
     except Exception as e:
-        print(f"Error fetching treatment plans: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("fetching treatment plans") from e
 
 
 @router.put("/treatment-plans/{plan_id}/steps/{step_id}")
@@ -266,8 +270,7 @@ async def update_treatment_step(plan_id: str, step_id: str, body: StepUpdate):
     except HTTPException:
         raise
     except Exception as e:
-        print(f"Error updating treatment step: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("updating treatment step") from e
 
 
 @router.post("/treatment-plans/{plan_id}/steps/{step_id}/upload-photo")
@@ -278,9 +281,10 @@ async def upload_step_photo(plan_id: str, step_id: str, file: UploadFile = File(
         result = cloudinary.uploader.upload(contents, folder="treatment_steps")
         photo_url = result.get("secure_url")
         return {"photoUrl": photo_url}
+    except HTTPException:
+        raise
     except Exception as e:
-        print(f"Error uploading step photo: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("uploading step photo") from e
 
 
 @router.delete("/treatment-plans/{plan_id}/steps/{step_id}")
@@ -308,8 +312,7 @@ async def delete_treatment_step(plan_id: str, step_id: str):
     except HTTPException:
         raise
     except Exception as e:
-        print(f"Error deleting step: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("deleting step") from e
 
 
 @router.delete("/treatment-plans/{plan_id}")
@@ -331,8 +334,7 @@ async def delete_treatment_plan(plan_id: str):
     except HTTPException:
         raise
     except Exception as e:
-        print(f"Error deleting treatment plan: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("deleting treatment plan") from e
 
 
 @router.put("/treatment-plans/{plan_id}/complete")
@@ -353,8 +355,7 @@ async def complete_treatment_plan(plan_id: str):
     except HTTPException:
         raise
     except Exception as e:
-        print(f"Error completing treatment plan: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("completing treatment plan") from e
 
 
 @router.put("/treatment-plans/{plan_id}/archive")
@@ -372,8 +373,7 @@ async def archive_treatment_plan(plan_id: str):
     except HTTPException:
         raise
     except Exception as e:
-        print(f"Error archiving treatment plan: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("archiving treatment plan") from e
 
 
 @router.put("/treatment-plans/{plan_id}/unarchive")
@@ -391,8 +391,7 @@ async def unarchive_treatment_plan(plan_id: str):
     except HTTPException:
         raise
     except Exception as e:
-        print(f"Error unarchiving treatment plan: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("unarchiving treatment plan") from e
 
 
 def _log_weather_at(lat, lon):
@@ -449,9 +448,10 @@ async def create_treatment_log(
 
         return {"id": log_ref[1].id, **log_data, "createdAt": now.isoformat()}
 
+    except HTTPException:
+        raise
     except Exception as e:
-        print(f"Error creating treatment log: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("creating treatment log") from e
 
 
 @router.get("/treatment-logs")
@@ -475,9 +475,10 @@ async def get_treatment_logs(userId: str = Query(...), groveId: str = Query(None
         logs.sort(key=lambda l: l.get("date", ""), reverse=True)
         return {"logs": logs}
 
+    except HTTPException:
+        raise
     except Exception as e:
-        print(f"Error fetching treatment logs: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("fetching treatment logs") from e
 
 
 def _ndvi_events(grove_id: str) -> list:
@@ -518,6 +519,7 @@ async def grove_timeline(grove_id: str, limit: int = Query(50)):
 
         return {"groveId": grove_id, "events": step_rules.merge_timeline(events, limit)}
 
+    except HTTPException:
+        raise
     except Exception as e:
-        print(f"Error building grove timeline: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("building grove timeline") from e
