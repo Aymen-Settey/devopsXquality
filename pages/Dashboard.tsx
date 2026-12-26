@@ -5,7 +5,8 @@ import {
 } from 'recharts';
 import { AlertTriangle, CheckCircle, Activity, Loader2, Clock, Trees } from 'lucide-react';
 import { collection, query, where, orderBy, getDocs } from 'firebase/firestore';
-import { auth, db } from '../firebaseConfig';
+import { auth } from '../firebaseConfig';
+import { db } from '../firestoreDb';
 import type { GroveParcel } from '../types';
 import { fetchOperationJob, startOperationJob } from '../services/apiService';
 
@@ -231,7 +232,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ isDarkMode }) => {
     backgroundColor: isDarkMode ? '#1e293b' : '#fff',
     color: isDarkMode ? '#fff' : '#000',
   };
-  const tickStyle = { fill: isDarkMode ? '#94a3b8' : '#94a3b8', fontSize: 12 };
+  const tickStyle = { fill: '#94a3b8', fontSize: 12 };
 
   if (loading) {
     return (

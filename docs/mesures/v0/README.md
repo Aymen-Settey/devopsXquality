@@ -1,7 +1,7 @@
 # Mesures v0 — état initial d'OliveGuard
 
 **Version mesurée :** tag `v0-baseline` (commit `86d6ff5`) · **Date :** 01/12/2026 · **Exécution :** A (Aymen Settey)
-**Interprétation détaillée :** backend → K (`backend/interpretation.md`) · frontend et sécurité → M (`frontend/interpretation.md`, `securite/interpretation.md`)
+**Interprétation détaillée** (dossier `interpretation/`) : `maintenabilite-backend.md` · `fiabilite.md` · `securite.md` · `interaction-usage.md`
 
 Ces chiffres sont le « avant » du tableau de bord. La mesure v1 (tag `v1-final`) refera **exactement** les mêmes commandes, avec les mêmes versions d'outils (`contexte.md`).
 

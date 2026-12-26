@@ -1,0 +1,6 @@
+# Exceptions de l'analyse Trivy des images (cd.yml), justifiées dans
+# docs/mesures/v1/securite/dependances.md. À retirer dès qu'un correctif convient.
+
+# transformers 5.12.1 : le correctif impose deepforest 1.5.2 au lieu de 2.1.0, ce qui changerait le modèle
+# de détection. La faille touche la commande « transformers serve », qu'OliveGuard n'utilise pas.
+CVE-2026-145808

@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Upload, X, Scan, AlertCircle, CheckCircle2, Loader2, Info, FileDown, Sparkles, Calendar, Plus, ChevronUp, ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
-import { analyzeImageWithAI, confirmTreatmentPlan } from '../services/apiService';
+import { analyzeImageWithAI, confirmTreatmentPlan, requestSmartRecommendation } from '../services/apiService';
 import { auth } from '../firebaseConfig';
 import { DiseasePrediction, AITreatmentStep } from '../types';
 import { LocationPicker } from '../components/LocationPicker';
@@ -51,6 +51,7 @@ export const Analysis: React.FC = () => {
     try {
       const analysisResult = await analyzeImageWithAI(selectedFile, user.uid, location);
       setResult(analysisResult);
+      toast.success('Analysis saved to your history.');
     } catch (error) {
       console.error(error);
       toast.error('Analysis failed. Please ensure the backend is running.');
@@ -245,11 +246,7 @@ export const Analysis: React.FC = () => {
                         if (location?.lat) fd.append('lat', String(location.lat));
                         if (location?.lng) fd.append('lon', String(location.lng));
                         if (location?.groveId) fd.append('groveId', location.groveId);
-                        const res = await fetch('http://localhost:8000/smart-recommendation', {
-                          method: 'POST', body: fd,
-                        });
-                        const data = await res.json();
-                        if (!res.ok) throw new Error(data.detail);
+                        const data = await requestSmartRecommendation(fd);
                         setSmartRec({ text: data.recommendation, source: data.source });
                         // Store AI-generated steps for treatment plan (same call, no second API needed)
                         if (data.steps && data.steps.length > 0) {
@@ -435,6 +432,7 @@ export const Analysis: React.FC = () => {
                     await confirmTreatmentPlan(user.uid, location.groveId, result.diseaseName, result.analysisId, location.lat, location.lng, aiSteps);
                     setPlanModalOpen(false);
                     setAiSteps([]);
+                    toast.success('Treatment plan saved.');
                     navigate('/treatments');
                   } catch (err) {
                     console.error(err);
