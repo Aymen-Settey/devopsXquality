@@ -54,7 +54,7 @@ OPENWEATHER_API_KEY: str = os.getenv("OPENWEATHER_API_KEY", "")
 EXPO_PUSH_URL: str = "https://exp.host/--/api/v2/push/send"
 
 # ─── Security / Auth toggles ──────────────────────────────────────────────────
-API_REQUIRE_AUTH: bool = _env_bool("API_REQUIRE_AUTH", "false")
+API_REQUIRE_AUTH: bool = _env_bool("API_REQUIRE_AUTH", "true")
 API_ENFORCE_OPERATOR_ROLE: bool = _env_bool("API_ENFORCE_OPERATOR_ROLE", "false")
 API_ENABLE_ROLE_MANAGEMENT: bool = _env_bool("API_ENABLE_ROLE_MANAGEMENT", "false")
 

@@ -419,18 +419,30 @@ jobs:
           set -euo pipefail
           curl -fsS http://localhost:8000/health | tee /dev/stderr | grep -q '"status":"ok"'
           curl -fsS -o /dev/null http://localhost:3000
+          # En-têtes de sécurité (PA-34) : sur une page, et dans /assets/ qui a ses propres add_header.
+          for adresse in / /assets/absent.js; do
+            curl -sI "http://localhost:3000$adresse" > entetes.txt
+            for entete in x-content-type-options x-frame-options referrer-policy; do
+              grep -qi "^$entete:" entetes.txt || { echo "::error::$entete absent de $adresse"; exit 1; }
+            done
+          done
           test "$(docker inspect -f '{{.State.ExitCode}}' "$(docker compose ps -a -q seed)")" = "0"
           # Réponses enregistrées dans des fichiers puis lues avec jq (aucune réponse n'est exécutée).
           curl -fsS -o connexion.json -X POST "http://localhost:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-api-key" \
             -H "Content-Type: application/json" \
             -d '{"email":"aymen@gmail.tn","password":"oliveguard-demo","returnSecureToken":true}'
           uid=$(jq -r '.localId' connexion.json)
-          curl -fsS -o alertes.json "http://localhost:8000/alerts?userId=$uid"
+          # L'API refuse une lecture sans jeton (API_REQUIRE_AUTH, true par défaut), puis l'accepte avec.
+          sans_jeton=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:8000/alerts?userId=$uid")
+          test "$sans_jeton" = "401"
+          jeton=$(jq -r '.idToken' connexion.json)
+          curl -fsS -o alertes.json -H "Authorization: Bearer $jeton" "http://localhost:8000/alerts?userId=$uid"
           alertes=$(jq '.alerts | length' alertes.json)
           test "$alertes" -gt 0
           {
             echo "### Démarrage vérifié (compose.yaml)"
             echo "- 3 services healthy en ${DUREE_DEMARRAGE} s ; seed terminé (code 0)"
+            echo "- Lecture de l'API sans jeton : ${sans_jeton} (refusée)"
             echo "- /health : 200 ; frontend : 200 ; $alertes alertes lues par l'API pour le compte de démonstration"
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Journaux des services (en cas d'échec)

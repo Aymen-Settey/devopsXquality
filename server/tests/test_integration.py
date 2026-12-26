@@ -13,12 +13,14 @@ Toute connexion réseau fait échouer le test. Le test contre l'émulateur Fireb
 job CI qui le lance comme service.
 """
 
+import contextlib
 import importlib
 import socket
 import sys
 import types
 from pathlib import Path
 
+import dotenv
 import firebase_admin
 import pytest
 from fastapi.testclient import TestClient
@@ -44,20 +46,36 @@ def _modules_du_projet():
 
 @pytest.fixture
 def application(monkeypatch):
-    """Charge l'application complète depuis main.py, branchée sur un faux Firestore neuf."""
+    """Application complète, authentification désactivée : ces tests portent sur les parcours."""
+    with charger_application(monkeypatch, api_require_auth="false") as resultat:
+        yield resultat
+
+
+@contextlib.contextmanager
+def charger_application(monkeypatch, api_require_auth=None):
+    """Charge l'application complète depuis main.py, branchée sur un faux Firestore neuf.
+
+    api_require_auth=None : variable absente, donc valeur par défaut du code.
+    """
     db = _FakeDb()
 
-    # Variables d'environnement maîtrisées : aucun service externe, authentification désactivée.
+    # Le fichier server/.env d'un poste ne doit pas changer le résultat des tests.
+    monkeypatch.setattr(dotenv, "load_dotenv", lambda *args, **kwargs: False)
+
+    # Variables d'environnement maîtrisées : aucun service externe.
     for nom, valeur in {
         "FIREBASE_SERVICE_ACCOUNT_PATH": "compte-de-service-factice.json",
         "GEMINI_API_KEY": "",
         "OPENWEATHER_API_KEY": "",
-        "API_REQUIRE_AUTH": "false",
         "CLOUDINARY_CLOUD_NAME": "test",
         "CLOUDINARY_API_KEY": "test",
         "CLOUDINARY_API_SECRET": "test",
     }.items():
         monkeypatch.setenv(nom, valeur)
+    if api_require_auth is None:
+        monkeypatch.delenv("API_REQUIRE_AUTH", raising=False)
+    else:
+        monkeypatch.setenv("API_REQUIRE_AUTH", api_require_auth)
 
     # Frontière Firestore : config.py s'exécute vraiment, mais obtient le faux client.
     monkeypatch.setattr(credentials, "Certificate", lambda chemin: object())
@@ -70,8 +88,13 @@ def application(monkeypatch):
     faux_modele.preprocess_image = lambda image_bytes: None
     monkeypatch.setitem(sys.modules, "ml.model", faux_modele)
 
-    # Aucun réseau : toute tentative de connexion échoue.
+    # Aucun réseau : toute tentative de connexion échoue. Seule exception, sous Windows : asyncio
+    # relie deux sockets locales pour démarrer sa boucle d'événements.
+    connexion_reelle = socket.socket.connect
+
     def connexion_interdite(*args, **kwargs):
+        if sys.platform == "win32" and args[1][0] == "127.0.0.1":
+            return connexion_reelle(*args, **kwargs)
         raise AssertionError(f"connexion réseau interdite pendant le test : {args}")
 
     monkeypatch.setattr(socket.socket, "connect", connexion_interdite)
