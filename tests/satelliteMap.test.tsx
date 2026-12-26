@@ -83,6 +83,16 @@ afterEach(() => {
 });
 
 describe('parcelles', () => {
+  it('se choisit dans la liste avec un vrai bouton, utilisable au clavier', async () => {
+    await afficher();
+    const nord = () => screen.getByRole('button', { name: /^Nord/ });
+    expect(nord().getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(nord());
+    expect(nord().getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Compute Health' })).toBeTruthy();
+    expect(within(nord()).queryByRole('button')).toBeNull();
+  });
+
   it('affiche la liste, la surface totale et le cadrage de la carte', async () => {
     await afficher();
     expect(screen.getByText('2 registered')).toBeTruthy();
@@ -150,14 +160,14 @@ describe('parcelles', () => {
 
   it('supprime une parcelle et ferme son panneau', async () => {
     await afficher();
-    const supprimer = () => within(screen.getAllByText('Nord').at(-1)!.closest('.cursor-pointer') as HTMLElement).getByRole('button');
+    const supprimer = () => screen.getByRole('button', { name: 'Delete Nord' });
     base.deleteDoc.mockRejectedValueOnce(new Error('panne'));
     fireEvent.click(supprimer());
     await act(async () => {});
     expect(screen.getByText('2 registered')).toBeTruthy();
     fireEvent.click(screen.getByText('Nord'));
     expect(screen.getByText('Compute Health')).toBeTruthy();
-    fireEvent.click(within(screen.getByText('2.5 ha').parentElement!).getByRole('button'));
+    fireEvent.click(supprimer());
     await screen.findByText('1 registered');
     expect(base.deleteDoc).toHaveBeenLastCalledWith('groves/g1');
     expect(screen.queryByText('Compute Health')).toBeNull();
