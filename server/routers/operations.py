@@ -22,6 +22,7 @@ from services.operations import (
     enqueue_operation_job, claim_due_schedule_for_run,
     compute_operation_metrics,
 )
+from services import operation_rules as rules
 
 router = APIRouter()
 
@@ -95,29 +96,6 @@ async def start_operation_job(request: Request, payload: OperationJobStartReques
             "error": str(e),
         })
         print(f"Error creating operation job: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@router.get("/jobs/operations/{job_id}")
-async def get_operation_job(job_id: str, request: Request, userId: Optional[str] = Query(None)):
-    """Get a single operation job owned by the requesting user."""
-    try:
-        effective_user_id = resolve_request_user_id(request, claimed_user_id=userId, required=API_REQUIRE_AUTH)
-        enforce_rate_limit("job-get", effective_user_id, RATE_LIMIT_READ_PER_WINDOW)
-
-        job_doc = db.collection("operation_jobs").document(job_id).get()
-        if not job_doc.exists:
-            raise HTTPException(status_code=404, detail="Operation job not found.")
-
-        job_data = job_doc.to_dict() or {}
-        if job_data.get("userId") != effective_user_id:
-            raise HTTPException(status_code=403, detail="You do not have access to this operation job.")
-
-        return format_operation_job(job_id, job_data)
-    except HTTPException:
-        raise
-    except Exception as e:
-        print(f"Error fetching operation job: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -460,6 +438,39 @@ async def run_operation_schedule_now(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+def _run_claimed_schedule(request, background_tasks, user_id, schedule_id, now, trigger, outcome):
+    """Claims one due schedule and queues its job; records it as created, failed or skipped."""
+    schedule_ref = db.collection("operation_schedules").document(schedule_id)
+    claim = claim_due_schedule_for_run(schedule_id, user_id, now, trigger)
+    if not claim.get("claimed"):
+        outcome["skipped"].append(rules.skipped_entry(schedule_id, claim))
+        return
+
+    action = str(claim.get("action") or "")
+    schedule_payload = claim.get("payload") or {}
+    run_window_key = str(claim.get("runWindowKey") or "")
+
+    try:
+        job_payload = validate_operation_action_payload(
+            request,
+            user_id,
+            action,
+            schedule_payload.get("groveId"),
+        )
+        rules.mark_scheduled_payload(job_payload, schedule_id, run_window_key)
+
+        enforce_operation_start_rate_limit(user_id, action, job_payload)
+        queued_job = enqueue_operation_job(background_tasks, user_id, action, payload=job_payload)
+
+        schedule_ref.set(rules.run_due_success_update(
+            queued_job["id"], datetime.datetime.now(datetime.timezone.utc)), merge=True)
+        outcome["createdJobs"].append({"scheduleId": schedule_id, "jobId": queued_job["id"], "action": action})
+    except Exception as e:
+        schedule_ref.set(rules.run_due_failure_update(
+            now, datetime.datetime.now(datetime.timezone.utc), str(e)), merge=True)
+        outcome["failures"].append({"scheduleId": schedule_id, "action": action, "error": str(e)})
+
+
 @router.post("/jobs/operations/schedules/run-due")
 async def run_due_operation_schedules(
     request: Request,
@@ -480,97 +491,23 @@ async def run_due_operation_schedules(
 
         enforce_rate_limit("schedule-run-due", effective_user_id, RATE_LIMIT_ALERTS_PER_WINDOW)
 
-        max_schedules = max(1, min(int(payload.maxSchedules), 50))
+        max_schedules = rules.clamp_max_schedules(payload.maxSchedules)
         schedules_snap = db.collection("operation_schedules") \
             .where("userId", "==", effective_user_id) \
             .where("enabled", "==", True) \
             .limit(200).get()
 
         now = datetime.datetime.now(datetime.timezone.utc)
-        due_schedules = []
-        for doc_snap in schedules_snap:
-            schedule = doc_snap.to_dict() or {}
-            next_run = schedule.get("nextRunAt")
-            if next_run and hasattr(next_run, "timestamp") and next_run.timestamp() <= now.timestamp():
-                due_schedules.append((doc_snap.id, next_run))
+        due_schedules = rules.due_schedules(
+            ((doc_snap.id, doc_snap.to_dict() or {}) for doc_snap in schedules_snap), now, max_schedules)
 
-        due_schedules.sort(key=lambda item: str(item[1] or ""))
-        due_schedules = due_schedules[:max_schedules]
+        outcome = {"createdJobs": [], "failures": [], "skipped": []}
+        for schedule_id in due_schedules:
+            _run_claimed_schedule(request, background_tasks, effective_user_id, schedule_id, now, payload.trigger, outcome)
 
-        created_jobs = []
-        failures = []
-        skipped = []
-
-        for schedule_id, _ in due_schedules:
-            schedule_ref = db.collection("operation_schedules").document(schedule_id)
-            claim = claim_due_schedule_for_run(schedule_id, effective_user_id, now, payload.trigger)
-            if not claim.get("claimed"):
-                skipped.append({
-                    "scheduleId": schedule_id,
-                    "reason": str(claim.get("reason") or "not-claimed"),
-                })
-                continue
-
-            action = str(claim.get("action") or "")
-            schedule_payload = claim.get("payload") or {}
-            run_window_key = str(claim.get("runWindowKey") or "")
-
-            try:
-                job_payload = validate_operation_action_payload(
-                    request,
-                    effective_user_id,
-                    action,
-                    schedule_payload.get("groveId"),
-                )
-
-                job_payload["scheduleId"] = schedule_id
-                if run_window_key:
-                    job_payload["runWindowKey"] = run_window_key
-
-                enforce_operation_start_rate_limit(effective_user_id, action, job_payload)
-                queued_job = enqueue_operation_job(background_tasks, effective_user_id, action, payload=job_payload)
-
-                schedule_ref.set({
-                    "lastJobId": queued_job["id"],
-                    "updatedAt": datetime.datetime.now(datetime.timezone.utc),
-                    "lastRunError": None,
-                }, merge=True)
-
-                created_jobs.append({
-                    "scheduleId": schedule_id,
-                    "jobId": queued_job["id"],
-                    "action": action,
-                })
-            except Exception as e:
-                schedule_ref.set({
-                    "nextRunAt": now,
-                    "updatedAt": datetime.datetime.now(datetime.timezone.utc),
-                    "lastRunError": str(e),
-                    "lastRunWindowKey": None,
-                    "lastRunSource": None,
-                }, merge=True)
-
-                failures.append({
-                    "scheduleId": schedule_id,
-                    "action": action,
-                    "error": str(e),
-                })
-
-        audit_operation("operation-schedule-run-due", effective_user_id, "success", {
-            "trigger": payload.trigger,
-            "requestedMax": max_schedules,
-            "dueSchedules": len(due_schedules),
-            "createdJobs": len(created_jobs),
-            "failedSchedules": len(failures),
-            "skippedSchedules": len(skipped),
-        })
-
-        return {
-            "processed": len(due_schedules),
-            "createdJobs": created_jobs,
-            "failures": failures,
-            "skipped": skipped,
-        }
+        audit_operation("operation-schedule-run-due", effective_user_id, "success",
+                        rules.run_due_summary(payload.trigger, max_schedules, len(due_schedules), outcome))
+        return rules.run_due_response(len(due_schedules), outcome)
     except HTTPException as e:
         audit_operation("operation-schedule-run-due", effective_user_id, "error", {
             "trigger": payload.trigger,
@@ -597,6 +534,29 @@ async def get_operation_metrics(request: Request, userId: Optional[str] = Query(
         raise
     except Exception as e:
         print(f"Error computing operation metrics: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/jobs/operations/{job_id}")
+async def get_operation_job(job_id: str, request: Request, userId: Optional[str] = Query(None)):
+    """Get a single operation job owned by the requesting user."""
+    try:
+        effective_user_id = resolve_request_user_id(request, claimed_user_id=userId, required=API_REQUIRE_AUTH)
+        enforce_rate_limit("job-get", effective_user_id, RATE_LIMIT_READ_PER_WINDOW)
+
+        job_doc = db.collection("operation_jobs").document(job_id).get()
+        if not job_doc.exists:
+            raise HTTPException(status_code=404, detail="Operation job not found.")
+
+        job_data = job_doc.to_dict() or {}
+        if job_data.get("userId") != effective_user_id:
+            raise HTTPException(status_code=403, detail="You do not have access to this operation job.")
+
+        return format_operation_job(job_id, job_data)
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"Error fetching operation job: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 

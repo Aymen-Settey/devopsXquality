@@ -1,0 +1,140 @@
+# Analyze — Plan d'action consolidé
+
+**Consolidation :** A (Aymen Settey) · **Phase DMAIC :** Analyze (§3.4) · **État relevé le :** 25/12/2026, `develop` au commit `5d4b154`
+**Entrées :** `plan-action-backend.md` (K), `plan-action-fiabilite.md` (L), contrat qualité (`docs/contrat-qualite.md`), audit (`docs/audit-devops.md`, défauts D-01 à D-06), DORA v0 (`docs/mesures/v0/dora.md`), interprétations v0 (`docs/mesures/v0/interpretation/`), Pareto et Ishikawa des quatre périmètres (`docs/analyse/`).
+
+Ce tableau est la feuille de route de la phase Improve. **Chaque PR cite l'ID d'une ligne** (`PA-xx`) et donne la métrique témoin avant/après. Un ID attribué ne change plus ; une nouvelle ligne prend le numéro suivant.
+
+**Lecture :**
+- Les valeurs v0 portent sur le tag `v0-baseline`.
+- Les cibles sont celles du contrat qualité, sauf PA-02, PA-03, PA-05 et PA-23 : ces actions répondent à une exigence de l'énoncé et n'ont pas de seuil chiffré.
+
+---
+
+## 1. Processus de livraison, interaction et usage — Aymen Settey
+
+| ID | Défaut | Métrique témoin (valeur v0) | Cause racine | Action | Cible | Responsable |
+|---|---|---|---|---|---|---|
+| **PA-01** | Code intégré sans contrôle ni relecture (D-04) | **0** PR, **0** revue, 1 seul auteur ; plus gros lot : 158 fichiers en un commit (`dora.md`) | Travail en solo, sans revue (`ishikawa-backend.md`, défaut 1 ; `ishikawa-fiabilite.md`, cause racine 1) | **Workflow Git et revue de code** : `main` et `develop` protégées, administrateurs compris ; une branche et une PR par action ; PR relue **et commentée** par un autre membre ; commits conventionnels | **≥ 4** PR fusionnées dans `develop` après relecture commentée par un autre membre | Aymen Settey |
+| **PA-02** | Aucune vérification automatique (D-03) | **0** pipeline, **0** test versionné (`audit-devops.md`, §1) | Ni CI ni culture de test dans le processus (`ishikawa-backend.md`, défaut 2) | **Intégration continue** : build, tests, analyse statique et publication de l'artefact, en jobs séparés, à chaque PR et à chaque push sur `develop` et `main` | Build, tests, analyse statique et artefact exécutés sur chaque PR (énoncé, 4.3) | Aymen Settey |
+| **PA-03** | La qualité peut se dégrader sans bloquer | Quality Gate par défaut **vert** malgré 16 bugs et 12 vulnérabilités (`sonar/mesures.txt`) ; **0** seuil du contrat vérifié automatiquement | La note globale masque le problème, et aucun seuil n'est fixé (`ishikawa-backend.md`, défaut 1, Mesure) | **Quality Gate** construit à partir du contrat et bloquant : Sonar, couverture, sécurité, accessibilité (Lighthouse CI). Preuve : un pipeline vert et un rouge provoqué (`demo/red-gate`) | Fusion **refusée** dès qu'un seuil est franchi | Aymen Settey |
+| **PA-04** | L'application n'est jamais livrée (D-05) | **0** déploiement en 61 jours ; délai de mise en production non défini (`dora.md`) | Application pensée pour une démonstration sur un seul poste (`ishikawa-fiabilite.md`, cause racine 1) | **Déploiement continu** : `cd.yml` sur fusion vers `main` : image taguée (version et SHA) → registre GHCR → `scripts/deploy.sh` (PA-18) → smoke test | **100 %** des fusions vers `main` déployées sur staging et vérifiées par un smoke test | Aymen Settey |
+| **PA-05** | Documentation en désaccord avec le code (D-06) | **5** étapes d'installation sur 16 absentes du README ; port annoncé 5173 au lieu de 3000 (`demarrage-manuel.md`) | README écrit une fois, jamais revu avec le code (`ishikawa-fiabilite.md`, défaut 1, Méthodes) | README à jour (installation Docker, règles de branche, Quality Gate et ses seuils, contrôles de sécurité) ; `CONTRIBUTING.md` avec la Definition of Done | README et `CONTRIBUTING.md` couvrent les quatre sujets demandés par l'énoncé (5.4) | Aymen Settey |
+| **PA-06** | Texte illisible sur `/login` | Contraste **2,56:1** (minimum 4,5:1) ; accessibilité Lighthouse **95** ; **1** violation axe (`interaction-usage.md`, § 2.1) | Aucun contrôle d'accessibilité (`ishikawa-interaction.md`, défaut 2, Moyens) | Couleur de texte plus foncée (`pages/Login.tsx`, l. 114) | Lighthouse **100** sur chaque page ; **0** violation axe | Aymen Settey |
+| **PA-07** | Champs muets pour un lecteur d'écran | **16** champs sans étiquette (`typescript:S6853`) : `Treatments.tsx` 11, `Signup.tsx` 3, `Login.tsx` 2 | Étiquettes non reliées aux champs ; pages connectées jamais mesurées (`ishikawa-interaction.md`, défaut 2) | Associer chaque étiquette à son champ (`htmlFor` / `id`) | **0** | Aymen Settey |
+| **PA-08** | Toute l'application est téléchargée dès la connexion | **429 339** octets gzip dans **un seul** fichier JS, inutile à 71 % sur `/login` (`bundle.csv`, `interaction-usage.md`, § 2.3) | Aucun découpage par page (`ishikawa-interaction.md`, défaut 1, Matière) | Pages chargées à la demande (`React.lazy`) ; carte et graphiques hors du fichier principal | Plus gros fichier **≤ 215 000** octets gzip | Aymen Settey |
+| **PA-09** | Premier affichage trop lent | Performance Lighthouse : médianes **53 à 60** ; premier affichage ≈ **12 s** (`interaction-usage.md`, § 2.3) | Aucune étape de build pour la production : Tailwind compilé dans le navigateur (`ishikawa-interaction.md`, défaut 1) | Tailwind compilé au build ; CSS de Leaflet chargé avec la carte. À mesurer après PA-08 | **≥ 80** sur chaque page | Aymen Settey |
+| **PA-10** | Application difficile à utiliser sans aide | SUS **62,5** (5 réponses) ; **18/20** tâches réussies ; temps médian de T3 : **150 s** (`interaction-usage.md`, § 2.6) | L'interface ne dit pas ce qu'elle attend ni ce qu'elle a fait (`ishikawa-interaction.md`, défaut 2) | Clarifier l'existant, **sans nouveau parcours** : champs obligatoires signalés, libellés explicites, texte sous les icônes. Avec PA-07 pour `Treatments.tsx` | SUS **≥ 68** ; tâches réussies **≥ 95 %** (19/20) ; temps médian de T3 **≤ 120 s** | Aymen Settey |
+
+## 2. Fiabilité, conteneurs et infrastructure — Ala Eddine Guidara
+
+Lignes reprises de `plan-action-fiabilite.md`, qui donne le détail.
+
+| ID | Défaut | Métrique témoin (valeur v0) | Cause racine | Action | Cible | Responsable |
+|---|---|---|---|---|---|---|
+| **PA-11** | L'application ne démarre pas sur un poste vierge (D-02) | **16** étapes manuelles, **1 h 29 min** (`demarrage-manuel.md`) | Aucun environnement décrit par du code (`ishikawa-fiabilite.md`, défaut 1) | **Conteneurs et IaC** : `compose.yaml` (frontend, API, émulateur Firebase avec volume et données de démonstration) ; `.env.example` et `server/.env.example` | **≤ 3** étapes | Ala Eddine Guidara |
+| **PA-12** | Démarrage jamais vérifié (D-05) | **0** endpoint de santé ; **0/3** services « healthy » | Rien ne surveillait le démarrage (`ishikawa-fiabilite.md`, défaut 1, Mesure) | `GET /health` ; healthchecks Compose ; job CI `conteneurs-smoke` bloquant | `/health` répond 200 ; **3/3** healthy ; **100 %** des démarrages vérifiés | Ala Eddine Guidara |
+| **PA-13** | Image backend trop lourde | **8,69 Go** (`image-naive.md`) | Dépendances GPU et cache pip inutiles (`ishikawa-fiabilite.md`, défaut 1, Matière) | **Dockerfile multi-stage** (API et frontend) : PyTorch CPU, image `slim`, utilisateur non root, dépendances figées | **≤ 5,21 Go** (−40 %) | Ala Eddine Guidara |
+| **PA-14** | La panne d'un service externe atteint l'utilisateur | **1/5** services tolérés (`tolerance-pannes.md`) | Aucune frontière autour des appels externes (`ishikawa-fiabilite.md`, défaut 2) | Délais courts et repli explicite pour Firebase, Cloudinary, Sentinel Hub et OpenWeather ; modèle exécuté **avant** l'envoi à Cloudinary ; mode `EXTERNAL_APIS=mock` (avec Khouloud) | **5/5** | Ala Eddine Guidara |
+| **PA-15** | Erreurs internes renvoyées au client | **47** `detail=str(e)` dans 8 routers sur 9 ; 5 fichiers = 85,1 % (`pareto-fiabilite.md`) | Patron d'erreur copié sans revue (`ishikawa-fiabilite.md`, défaut 2, Méthodes) | Gestionnaire d'erreurs commun : exception journalisée, message neutre au client ; retrait dans l'ordre du Pareto | **0** | Ala Eddine Guidara |
+| **PA-16** | Un appel lent bloque toute l'API | **6** bugs `python:S7499`, sévérité HIGH (`pareto-fiabilite.md`) | Appels HTTP synchrones dans des routes `async` (`ishikawa-fiabilite.md`, défaut 2, Matière) | Client asynchrone, ou route exécutée hors de la boucle, dans `weather.py`, `treatments.py`, `analysis.py` | **0** bug dans `server/` ; note **A** avec PA-30 | Ala Eddine Guidara |
+| **PA-17** | Cause d'une panne introuvable | **75** `print()`, **0** module `logging` | Journalisation par `print()` (`ishikawa-fiabilite.md`, défaut 2, Mesure) | `logging` structuré : niveau, horodatage, identifiant de requête | **0** `print()` | Ala Eddine Guidara |
+| **PA-18** | Aucun retour arrière possible (D-05) | Aucun mécanisme, aucun environnement hors du poste de l'auteur | Aucun déploiement décrit par du code (`audit-devops.md`, D-05) | **IaC du staging** : `infra/compose.staging.yaml` et `scripts/deploy.sh` (image taguée → démarrage → smoke test → retour à l'image précédente en cas d'échec) | Retour à l'état sain **≤ 2 min** | Ala Eddine Guidara |
+
+## 3. Maintenabilité du backend et tests — Khouloud Hammadi
+
+Lignes reprises de `plan-action-backend.md`, qui donne le détail. Elles portent sur les **5 points chauds** du contrat (§ 2).
+
+| ID | Défaut | Métrique témoin (valeur v0) | Cause racine | Action | Cible | Responsable |
+|---|---|---|---|---|---|---|
+| **PA-19** | Complexité excessive dans les routes | CC max **53** ; **9** fonctions de CCN > 15 ; 3 fichiers = 84,2 % de l'excès (`pareto-backend.md`) | Routes qui mêlent HTTP, règles métier et Firestore, sans revue (`ishikawa-backend.md`, défaut 1) | Extraire la logique vers `services/`, **une PR par fonction**, dans l'ordre : `routers/treatments.py`, `routers/analysis.py`, `services/operations.py` | CC max **≤ 15** ; **0** fonction de CCN > 15 | Khouloud Hammadi |
+| **PA-20** | Fonctions trop longues | NLOC max **135** ; **11** fonctions au-dessus de 60 (`lizard.csv`) | Très gros lots, sans découpage ni revue (`ishikawa-backend.md`, défaut 1) | Découper en étapes nommées, dans les PR de PA-19 | NLOC max **≤ 60** | Khouloud Hammadi |
+| **PA-21** | Fichier point chaud peu maintenable | MI de `routers/treatments.py` : **C (5,68)**, 733 lignes | Toute la gestion des traitements dans un seul fichier (`ishikawa-backend.md`, défaut 1) | Séparer routes, service et modèles, à comportement identique (vérifié par PA-22) | MI **≥ B** (> 9) | Khouloud Hammadi |
+| **PA-22** | Aucun filet de sécurité sur les points chauds (D-03) | Couverture **0 %** des 5 modules | Routes couplées à Firestore et Gemini ; pas de culture de test (`ishikawa-backend.md`, défaut 2) | **Tests automatisés**, écrits avant chaque refactoring : ≥ 5 tests unitaires sur la logique métier ; ≥ 2 tests d'intégration, dont un contre l'émulateur Firebase | **≥ 60 %** par module | Khouloud Hammadi |
+| **PA-23** | Du code backend dégradé peut être fusionné | **0** seuil backend bloquant (D-03) | Rien n'empêche la fusion (`ishikawa-backend.md`, défauts 1 et 2) | Dans la CI : `--cov-fail-under` et Lizard `-C 15` bloquants sur les points chauds ; repris par PA-03 | Pipeline **rouge** dès qu'un seuil du § 2 est franchi | Khouloud Hammadi |
+
+## 4. Sécurité et maintenabilité du frontend — Malek Fitouri et Aymen Settey
+
+Malek a rédigé le contrat (§ 3), mis en place Gitleaks et Dependabot (#16) et traité PA-29 (#15). Aymen reprend les autres lignes depuis le 25/12/2026, pour tenir le délai.
+
+| ID | Défaut | Métrique témoin (valeur v0) | Cause racine | Action | Cible | Responsable |
+|---|---|---|---|---|---|---|
+| **PA-24** | Secrets exposés dans l'historique (D-01) | **4** fuites (`gitleaks-resume.txt`) | Aucune revue ni contrôle automatique (`ishikawa-securite-frontend.md`, défaut 1) | **DevSecOps** : historique abandonné et clés révoquées ; job Gitleaks **bloquant** ; injection de `GEMINI_API_KEY` retirée de `vite.config.ts` | **0** secret, hors faux positifs déclarés | Aymen Settey |
+| **PA-25** | Dépendances npm vulnérables | **19** failles HIGH ou CRITICAL (`npm-audit.json`) | Dépendances ni triées ni suivies (`ishikawa-securite-frontend.md`, défaut 1, Matière) | **DevSecOps** : retirer `pptxgenjs` et `@google/genai`, qu'aucun code frontend n'importe ; `npm audit fix` ; Dependabot ; `npm audit --audit-level=high` **bloquant** | **0** HIGH ou CRITICAL | Aymen Settey |
+| **PA-26** | Dépendances Python vulnérables | **316** failles dans **32** paquets, dont 314 corrigeables (`pip-audit.json`) ; 9 paquets en portent 82,6 % (`pareto-securite-frontend.md`) | Aucune version figée, donc rien à auditer (`ishikawa-securite-frontend.md`, défaut 1, Matière) | **DevSecOps** : versions figées et à jour dans `server/requirements.lock` ; CI installée et auditée depuis ce fichier ; `pip-audit` **bloquant** | **0** faille corrigeable, sauf exception documentée | Aymen Settey |
+| **PA-27** | Vulnérabilités jamais recherchées avant livraison | Trivy : **3** critical, **27** high (`trivy-fs.txt`) | Aucun outil de contrôle (`ishikawa-securite-frontend.md`, défaut 1, Moyens) | **DevSecOps** : Trivy sur le dépôt et sur les images de PA-13, **bloquant** | **0** critical ; **0** high corrigeable | Aymen Settey |
+| **PA-28** | Note de sécurité Sonar E | **12** vulnérabilités : `python:S2245` ×10 (`server/seed.py`), `python:S8392` (`server/main.py`), `Web:S5725` (`index.html`) | Failles jamais comptées avant ce projet (`ishikawa-securite-frontend.md`, défaut 1, Mesure) | Générateur aléatoire du système dans `seed.py` ; contrôle d'intégrité (SRI) sur la feuille de style de Leaflet ; `S8392` justifiée dans le code, car un conteneur doit écouter sur toutes ses interfaces | **0** vulnérabilité ouverte dans le code de l'application | Aymen Settey |
+| **PA-29** | Erreurs de typage non détectées | **10** erreurs `tsc` | Aucune vérification avant fusion (`ishikawa-securite-frontend.md`, défaut 2, Mesure) | Corriger, puis rendre `tsc --noEmit` bloquant en CI | **0**, bloquant | Malek Fitouri |
+| **PA-30** | Appels asynchrones ambigus dans l'interface | **10** bugs : `typescript:S9383` ×9 (promesse non gérée), `typescript:S3923` ×1 (`pareto-fiabilite.md`) | Aucun contrôle statique ni revue (`ishikawa-securite-frontend.md`, défaut 2) | Ces 9 fonctions attrapent déjà leurs erreurs : marquer l'appel `void` pour dire que ne pas attendre est voulu ; supprimer la condition aux branches identiques (`Dashboard.tsx`) | **0** ; note de fiabilité **A** avec PA-16 | Aymen Settey |
+| **PA-31** | Composants trop complexes | **12** fonctions de CCN > 15 ; maximum **48** (`Settings`) (`lizard-ts-alertes.txt`) | Chaque page est un seul composant (`ishikawa-securite-frontend.md`, défaut 2, Méthodes) | Découper `Settings.tsx`, puis les composants au-dessus de 30 (`SatelliteMap`, `UAVInspections`, `Treatments`), après PA-32 | **≤ 4** fonctions > 15 ; maximum **≤ 30** | Aymen Settey |
+| **PA-32** | Frontend sans aucun test (D-03) | Couverture **0 %** | Pas de culture de test (`ishikawa-securite-frontend.md`, défaut 2, Main-d'œuvre) | **Tests automatisés** : Vitest sur `utils/geo.ts`, `utils/schemas.ts` et le mapping de `services/apiService.ts`, dans le job `test-frontend` | **≥ 60 %** sur ces trois modules | Aymen Settey |
+
+---
+
+## 5. Les sept manœuvres DevOps de l'énoncé
+
+| Manœuvre (énoncé, phase 4) | Défaut mesuré en v0 | Lignes |
+|---|---|---|
+| 4.1 Workflow Git et revue de code | 0 PR, 0 revue, 1 auteur | PA-01 |
+| 4.2 Tests automatisés | 0 % de couverture sur les points chauds | PA-22, PA-32 |
+| 4.3 Intégration continue | 0 pipeline | PA-02, PA-23 |
+| 4.4 Conteneurisation | 16 étapes d'installation ; image de 8,69 Go | PA-11, PA-13 |
+| 4.5 Déploiement continu | 0 déploiement en 61 jours | PA-04 |
+| 4.6 Infrastructure as Code | aucun environnement décrit par du code | PA-11, PA-18 |
+| 4.7 DevSecOps | 4 secrets ; 19 failles npm ; 316 failles Python | PA-24, PA-25, PA-26, PA-27 |
+
+La phase Control (énoncé, phase 5) s'appuie sur PA-03 (Quality Gate), PA-12 (smoke test) et PA-05 (documentation).
+
+## 6. Suivi au 25/12/2026
+
+**Priorité 1 :** exigé explicitement par l'énoncé. **Priorité 2 :** nécessaire pour atteindre un seuil du contrat.
+
+| ID | Priorité | État | Valeur actuelle, PR et reste à faire |
+|---|---|---|---|
+| PA-01 | 1 | En cours | Protections en place, PR relues. Reste : appliquer les règles aux administrateurs sur `develop` (#39, fusionnée en échec, a dû être annulée par #47) |
+| PA-02 | 1 | **Fait** | 5 jobs requis (#5), analyse Sonar (#8) |
+| PA-03 | 1 | À faire | Le gate Sonar par défaut est affiché mais non bloquant ; il est rouge sur `develop` (sécurité du nouveau code) |
+| PA-04 | 1 | À faire | Débloquée dès que #55 est fusionnée (`scripts/deploy.sh`) |
+| PA-05 | 1 | À faire | Le README annonce encore le port 5173 et ne mentionne pas Docker ; le guide existe (`docs/installation.md`) |
+| PA-06 | 2 | À faire | Inchangé |
+| PA-07 | 2 | À faire | 16 |
+| PA-08 | 2 | À faire | **548 300** octets gzip, soit **+28 %** depuis v0, à cause des mises à jour de dépendances : Firebase 13 (#38) ajoute 73 Ko à lui seul, Recharts 3.11 (#20) 32 Ko |
+| PA-09 | 2 | À faire | Inchangé (Tailwind toujours chargé depuis le CDN) |
+| PA-10 | 2 | À faire | SUS v0 et tâches calculés ; réponses versées dans `docs/usage/` |
+| PA-11 | 1 | **Fait** | 3 étapes au plus (#36, #41) ; à re-chronométrer sur un poste vierge |
+| PA-12 | 1 | En cours | `/health` (#42), 3 healthchecks (#41) ; job `conteneurs-smoke` en relecture (#46) |
+| PA-13 | 1 | En relecture | Multi-stage (#54) : backend 1,49 Go, soit −82,9 % ; frontend 26,1 Mo |
+| PA-14 | 2 | En cours | Sentinel Hub (#43), OpenWeather dans `weather.py` (#44), Firebase en relecture (#56 : 503 en 10 s au lieu de 500 en 254 s). Reste : Cloudinary, OpenWeather dans `treatments.py` et `analysis.py`, puis la re-mesure |
+| PA-15 | 2 | À faire | 47 |
+| PA-16 | 2 | En cours | 3 (#44) : `treatments.py` 2, `analysis.py` 1 |
+| PA-17 | 2 | À faire | 75 `print()` |
+| PA-18 | 1 | En relecture | #55 : staging et `deploy.sh` ; retour à l'état sain en 115 s au plus |
+| PA-19, PA-20, PA-21 | 2 | À faire | Les 5 fichiers n'ont pas changé depuis v0 : CC 53, NLOC 135, MI C |
+| PA-22 | 1 | À faire | 0 % sur les 5 modules ; des tests existent pour `/health`, Sentinel Hub, OpenWeather et l'UAV |
+| PA-23 | 2 | À faire | Couverture et complexité rapportées, sans seuil |
+| PA-24 | 1 | **Corrigé**, PR à fusionner | 0 secret sur 100 commits ; job `secrets` bloquant ; injection de `GEMINI_API_KEY` retirée |
+| PA-25 | 1 | **Corrigé**, PR à fusionner | 0 (`npm audit`, toutes gravités) ; 2 paquets inutilisés retirés ; contrôle bloquant |
+| PA-26 | 2 | **Corrigé**, PR à fusionner | 2 failles, toutes deux exceptions documentées (`docs/mesures/v1/securite/dependances.md`) ; la CI installe `requirements.lock` |
+| PA-27 | 2 | En cours | Trivy bloquant sur le dépôt : 0 critical, 0 high corrigeable. Reste : l'analyse des images de PA-13, à ajouter après #54 |
+| PA-28 | 2 | **Corrigé**, PR à fusionner | Les 12 sont traitées dans le code ; à confirmer par l'analyse Sonar de la PR |
+| PA-29 | 2 | **Fait** | 0 erreur, bloquant (#15) |
+| PA-30 | 2 | **Corrigé**, PR à fusionner | Les 10 sont traités dans le code ; à confirmer par l'analyse Sonar de la PR |
+| PA-31 | 2 | À faire | Inchangé. À traiter en dernier : aucun test ne couvre encore ces écrans |
+| PA-32 | 2 | **Corrigé**, PR à fusionner | 75 tests ; lignes couvertes : `geo.ts` 100 %, `schemas.ts` 100 %, `apiService.ts` 67 % ; seuil de 60 % par fichier vérifié en CI |
+
+Sources : SonarQube Cloud (projet `Aymen-Settey_devopsXquality`, branche `develop`), `npm audit`, `pip-audit`, Trivy, Gitleaks, Vitest, `git grep` et `git diff v0-baseline`, les 24 et 25/12/2026. Ces valeurs servent au suivi ; les mesures v1 seront refaites sur `v1-final` avec les outils de v0.
+
+**Ordre de traitement :**
+1. **PA-18 (#54 puis #55), puis PA-04** : tout le déploiement en dépend, ainsi que les tests utilisateurs de PA-10 et la mesure des pages connectées.
+2. **PA-22, puis PA-19 à PA-21** : pas de refactoring sans test. Les corrections PA-14, PA-15 et PA-16 dans `treatments.py` et `analysis.py` passent dans les mêmes PR, ou juste après.
+3. **PA-24 à PA-28, PA-30 et PA-32** : corrigées, à fusionner. Ajouter ensuite `secrets` et `dependances` aux checks requis : sans cela, un échec s'affiche mais n'empêche pas la fusion.
+4. **PA-06 à PA-09** : indépendantes du backend, à faire en parallèle.
+5. **PA-03 en dernier** : rendre un seuil bloquant avant de l'atteindre arrêterait toutes les fusions.
+
+## 7. Laissé en l'état, volontairement
+
+- **`ml/tree_segmentation.py`, `services/flight_planner.py`, `anomaly.py`** : 10,3 % de l'excès de complexité à eux trois. Les modifier risquerait de changer les résultats sans gain notable (`pareto-backend.md`).
+- **SEO (82) et bonnes pratiques (96) de Lighthouse** : hors du contrat qualité (`interaction-usage.md`, § 2.5).
+- **Dette technique et duplication Sonar** : note A et 0,9 % dès v0. Un objectif sur ces valeurs ne prouverait rien.
+- **Règles Sonar `typescript:S6848` (×5), `typescript:S7773` (×5) et `typescript:S3516` (×1)** : absentes du contrat ; elles seront re-mesurées en v1, sans cible.
+- **Vite 8** : une mise à jour majeure changerait l'outil de build entre v0 et v1 et fausserait la comparaison de PA-08. Vite 6.4.6 corrige déjà la faille critique (#48).

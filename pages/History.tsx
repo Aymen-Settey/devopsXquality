@@ -64,7 +64,7 @@ export const History: React.FC = () => {
       }
     };
 
-    fetchHistory();
+    void fetchHistory();
   }, []);
 
   const toDate = (ts: any): Date | null => {
