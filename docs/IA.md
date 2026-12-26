@@ -657,6 +657,14 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
 - **Limite trouvée par la mesure :** pendant les 10 s d'attente, `/health` a mis 7,7 s à répondre, parce que `get_treatment_plans` est une route `async def` qui fait des appels bloquants. Le passage en `def` touche `routers/treatments.py` : à faire avec K.
 - **Choix technique à relire :** la bibliothèque n'offre aucun réglage public du délai par défaut pour tout le client ; le module modifie deux attributs internes de `google-api-core` (`_retry`, `_timeout`). Les versions sont figées par `requirements.lock`, et un test vérifie l'effet sur la version installée.
 
+### 26/12/2026 — Mesure de tolérance aux pannes : jeton pour l'API v1
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Claude Code a modifié `infra/mesure-v0/tolerance-pannes.sh` et `tolerance-pannes-donnees.py`, puis la procédure de `docs/mesures/v0/fiabilite/tolerance-pannes.md`.
+- **Tâche :** depuis la connexion obligatoire (PA-33, #74), le script de mesure de PA-14 recevait 401 sur chaque route. Commande `jeton` : jeton personnalisé de l'utilisateur `mesure-l`, échangé contre un ID token ; le script le renouvelle avant chaque cas et l'envoie dans l'en-tête `Authorization`, à partir d'un fichier temporaire. Sans la variable `FIREBASE_WEB_API_KEY`, le protocole v0 est inchangé.
+- **Vérifications faites :** shellcheck sur les lignes modifiées. Commande `jeton` exécutée contre l'émulateur Auth de la pile de staging, avec l'API du `develop` actuel : sans jeton 401, avec jeton 200, avec le jeton mais le `userId` d'un autre 403.
+- **Erreur rattrapée :** le premier essai donnait 401 même avec le jeton. Le script de démarrage de l'image écrit une ligne avant le jeton, et l'en-tête envoyé était invalide. Le script ne garde plus que la dernière ligne.
+- **Limite :** la mesure complète avec le vrai projet Firebase n'a pas été rejouée ici : elle demande les secrets de mon poste, que Claude Code ne lit pas. C'est moi qui la lancerai pour la mesure v1.
+
 ### 26/12/2026 — Journalisation commune (PA-17)
 
 - **Outil :** Claude Code (modèle Claude), dans VS Code. Modification du code applicatif avec mon accord : nouveau `server/logging_config.py`, branché dans `server/config.py` ; `print()` remplacés dans `server/seed.py`, `server/ml/model.py`, `server/services/notifications.py` et `server/services/grove_ops.py` ; `logging_config.py` ajouté à la liste des fichiers copiés par `server/Dockerfile`.
