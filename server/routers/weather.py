@@ -13,6 +13,7 @@ from config import RATE_LIMIT_ALERTS_PER_WINDOW
 from services.notifications import check_weather_alerts
 from services import openweather
 from services.openweather import WeatherUnavailable
+from services.errors import internal_error
 
 router = APIRouter()
 logger = logging.getLogger("oliveguard.weather")
@@ -70,9 +71,10 @@ def get_weather(lat: float, lon: float):
         }
     except (WeatherUnavailable, *_MALFORMED_ANSWER) as exc:
         raise _weather_unavailable("weather", exc) from exc
+    except HTTPException:
+        raise
     except Exception as e:
-        print(f"Weather API error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("fetching weather") from e
 
 
 @router.post("/weather/check-alerts")
@@ -106,5 +108,4 @@ def check_weather_alerts_endpoint(request: Request, userId: str = Form(...), gro
     except HTTPException:
         raise
     except Exception as e:
-        print(f"Weather alert check error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("checking weather alerts") from e

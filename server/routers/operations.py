@@ -23,6 +23,7 @@ from services.operations import (
     compute_operation_metrics,
 )
 from services import operation_rules as rules
+from services.errors import internal_error, log_error, public_message
 
 router = APIRouter()
 
@@ -93,10 +94,9 @@ async def start_operation_job(request: Request, payload: OperationJobStartReques
         audit_operation("operation-job-start", effective_user_id, "error", {
             "action": payload.action,
             "payload": {"groveId": payload.groveId},
-            "error": str(e),
+            "error": public_message(e),
         })
-        print(f"Error creating operation job: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("creating operation job") from e
 
 
 @router.get("/jobs/operations")
@@ -119,8 +119,7 @@ async def list_operation_jobs(request: Request, userId: Optional[str] = Query(No
     except HTTPException:
         raise
     except Exception as e:
-        print(f"Error listing operation jobs: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("listing operation jobs") from e
 
 
 @router.post("/jobs/operations/{job_id}/retry")
@@ -182,10 +181,9 @@ async def retry_operation_job(job_id: str, request: Request, payload: OperationJ
     except Exception as e:
         audit_operation("operation-job-retry", effective_user_id, "error", {
             "sourceJobId": job_id,
-            "error": str(e),
+            "error": public_message(e),
         })
-        print(f"Error retrying operation job: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("retrying operation job") from e
 
 
 @router.post("/jobs/operations/schedules")
@@ -237,10 +235,9 @@ async def create_operation_schedule(request: Request, payload: OperationSchedule
     except Exception as e:
         audit_operation("operation-schedule-create", effective_user_id, "error", {
             "action": payload.action,
-            "error": str(e),
+            "error": public_message(e),
         })
-        print(f"Error creating operation schedule: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("creating operation schedule") from e
 
 
 @router.get("/jobs/operations/schedules")
@@ -264,8 +261,7 @@ async def list_operation_schedules(request: Request, userId: Optional[str] = Que
     except HTTPException:
         raise
     except Exception as e:
-        print(f"Error listing schedules: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("listing schedules") from e
 
 
 @router.put("/jobs/operations/schedules/{schedule_id}")
@@ -325,10 +321,9 @@ async def update_operation_schedule(schedule_id: str, request: Request, payload:
     except Exception as e:
         audit_operation("operation-schedule-update", effective_user_id, "error", {
             "scheduleId": schedule_id,
-            "error": str(e),
+            "error": public_message(e),
         })
-        print(f"Error updating schedule: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("updating schedule") from e
 
 
 @router.delete("/jobs/operations/schedules/{schedule_id}")
@@ -361,10 +356,9 @@ async def delete_operation_schedule(schedule_id: str, request: Request, userId: 
     except Exception as e:
         audit_operation("operation-schedule-delete", effective_user_id, "error", {
             "scheduleId": schedule_id,
-            "error": str(e),
+            "error": public_message(e),
         })
-        print(f"Error deleting schedule: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("deleting schedule") from e
 
 
 @router.post("/jobs/operations/schedules/{schedule_id}/run")
@@ -432,10 +426,9 @@ async def run_operation_schedule_now(
     except Exception as e:
         audit_operation("operation-schedule-run", effective_user_id, "error", {
             "scheduleId": schedule_id,
-            "error": str(e),
+            "error": public_message(e),
         })
-        print(f"Error running schedule: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("running schedule") from e
 
 
 def _run_claimed_schedule(request, background_tasks, user_id, schedule_id, now, trigger, outcome):
@@ -466,9 +459,11 @@ def _run_claimed_schedule(request, background_tasks, user_id, schedule_id, now, 
             queued_job["id"], datetime.datetime.now(datetime.timezone.utc)), merge=True)
         outcome["createdJobs"].append({"scheduleId": schedule_id, "jobId": queued_job["id"], "action": action})
     except Exception as e:
+        log_error("running due schedule")
+        message = public_message(e)
         schedule_ref.set(rules.run_due_failure_update(
-            now, datetime.datetime.now(datetime.timezone.utc), str(e)), merge=True)
-        outcome["failures"].append({"scheduleId": schedule_id, "action": action, "error": str(e)})
+            now, datetime.datetime.now(datetime.timezone.utc), message), merge=True)
+        outcome["failures"].append({"scheduleId": schedule_id, "action": action, "error": message})
 
 
 @router.post("/jobs/operations/schedules/run-due")
@@ -517,10 +512,9 @@ async def run_due_operation_schedules(
     except Exception as e:
         audit_operation("operation-schedule-run-due", effective_user_id, "error", {
             "trigger": payload.trigger,
-            "error": str(e),
+            "error": public_message(e),
         })
-        print(f"Error running due schedules: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("running due schedules") from e
 
 
 @router.get("/jobs/operations/metrics")
@@ -533,8 +527,7 @@ async def get_operation_metrics(request: Request, userId: Optional[str] = Query(
     except HTTPException:
         raise
     except Exception as e:
-        print(f"Error computing operation metrics: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("computing operation metrics") from e
 
 
 @router.get("/jobs/operations/{job_id}")
@@ -556,8 +549,7 @@ async def get_operation_job(job_id: str, request: Request, userId: Optional[str]
     except HTTPException:
         raise
     except Exception as e:
-        print(f"Error fetching operation job: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("fetching operation job") from e
 
 
 @router.get("/operations/history")
@@ -585,5 +577,4 @@ async def get_operations_history(request: Request, userId: Optional[str] = Query
     except HTTPException:
         raise
     except Exception as e:
-        print(f"Error fetching operation history: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("fetching operation history") from e

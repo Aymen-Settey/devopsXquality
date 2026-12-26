@@ -32,6 +32,8 @@ import cloudinary.uploader
 
 from shapely.geometry import Polygon as ShapelyPolygon, shape
 
+from services.errors import ClientMessageError
+
 
 UPLOADS_DIR = Path(os.getenv("UAV_UPLOADS_DIR", "uploads/uav")).resolve()
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
@@ -62,7 +64,7 @@ class OrthomosaicMetadata:
     warnings: list[str] = field(default_factory=list)
 
 
-class OrthomosaicValidationError(ValueError):
+class OrthomosaicValidationError(ClientMessageError):
     """Raised when the uploaded raster fails preflight checks."""
 
 

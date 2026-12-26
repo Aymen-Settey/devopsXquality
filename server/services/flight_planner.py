@@ -30,6 +30,8 @@ from typing import Dict, List, Tuple
 from shapely.geometry import LineString, Polygon, shape
 from shapely.ops import transform
 
+from services.errors import ClientMessageError
+
 
 EARTH_R = 6_378_137.0  # meters (WGS84 equatorial)
 
@@ -115,11 +117,11 @@ def generate_flight_plan(
         Serializable plan ready to merge into Firestore.
     """
     if not isinstance(geometry, dict) or "coordinates" not in geometry:
-        raise ValueError("geometry must be a GeoJSON Polygon dict")
+        raise ClientMessageError("geometry must be a GeoJSON Polygon dict")
 
     projected, lon0, lat0 = _project_polygon(geometry)
     if projected.is_empty:
-        raise ValueError("polygon is empty after projection")
+        raise ClientMessageError("polygon is empty after projection")
 
     area_m2 = projected.area
     area_ha = area_m2 / 10_000.0
@@ -184,7 +186,7 @@ def generate_flight_plan(
         direction *= -1
 
     if not waypoints_local:
-        raise ValueError("no waypoints could be generated for this polygon")
+        raise ClientMessageError("no waypoints could be generated for this polygon")
 
     # Densify if needed to satisfy front-overlap (capture trigger spacing).
     trigger_spacing = max(

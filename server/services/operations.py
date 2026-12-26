@@ -21,6 +21,7 @@ from services.grove_ops import (
     run_sync_satellite_core, run_grove_health_core, run_check_alerts_core,
 )
 from services import operation_rules as rules
+from services.errors import ClientMessageError, log_error, public_message
 
 _GROVE_ACTIONS = ("sync_satellite", "compute_health", "sync_and_compute")
 
@@ -251,10 +252,10 @@ def _run_action(action: Any, payload: Dict[str, Any], user_id: str) -> Any:
     if action == "check_alerts":
         return run_check_alerts_core(user_id)
     if action not in _GROVE_ACTIONS:
-        raise ValueError(f"Unsupported operation action: {action}")
+        raise ClientMessageError(f"Unsupported operation action: {action}")
     grove_id = payload.get("groveId")
     if not grove_id:
-        raise ValueError(f"Missing groveId for {action} job.")
+        raise ClientMessageError(f"Missing groveId for {action} job.")
     if action == "sync_satellite":
         return run_sync_satellite_core(grove_id)
     if action == "compute_health":
@@ -288,7 +289,8 @@ def _retry_or_dead_letter(job_id: str, job: Dict[str, Any], settings: Dict[str, 
             return rules.failure_outcome(should_retry=True, retry_job_id=retry_job_id, next_retry_time=next_retry_time,
                                          retry_backoff_seconds=retry_backoff_seconds)
         except Exception as schedule_error:
-            retry_schedule_error = str(schedule_error)
+            log_error("scheduling the next attempt of a job")
+            retry_schedule_error = public_message(schedule_error)
             dead_letter_reason = "retry-schedule-failed"
             return rules.failure_outcome(
                 retry_schedule_error=retry_schedule_error, dead_letter_reason=dead_letter_reason,
@@ -318,8 +320,10 @@ def process_operation_job(job_id: str):
         job_ref.set(rules.completed_update(_utc_now(), to_json_safe(result)), merge=True)
         audit_operation("operation-job", settings["user_id"], "success", rules.success_audit(job_id, settings))
     except Exception as e:
+        log_error(f"processing operation job {job_id}")
+        message = public_message(e)
         now = _utc_now()
         outcome = _retry_or_dead_letter(job_id, job, settings, now)
-        job_ref.set(rules.failure_update(now, str(e), settings, outcome), merge=True)
+        job_ref.set(rules.failure_update(now, message, settings, outcome), merge=True)
         audit_operation("operation-job", settings["user_id"], "error",
-                        rules.failure_audit(job_id, settings, outcome, str(e)))
+                        rules.failure_audit(job_id, settings, outcome, message))
