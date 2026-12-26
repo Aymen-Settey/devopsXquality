@@ -74,8 +74,10 @@ def send_push_if_allowed(user_id: str, alert_type: str, severity: str, title: st
             "data": {"type": alert_type},
         }, timeout=5)
     except Exception as e:
-        # Type de l'erreur seulement : le message peut contenir le jeton push de l'appareil.
-        logger.warning("Push notification to user %s failed: %s", user_id, type(e).__name__)
+        # Type de l'erreur seulement : le message peut contenir le jeton push de l'appareil. Pas de
+        # user_id, qui vient de la requête (log injection, pythonsecurity:S5145) : l'identifiant de
+        # requête [req=...] de la ligne suffit à retrouver l'appel.
+        logger.warning("Push notification failed: %s", type(e).__name__)
 
 
 def check_weather_alerts(user_id: str, grove_id: str, grove_name: str, weather: dict):
