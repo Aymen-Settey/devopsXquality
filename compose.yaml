@@ -35,8 +35,10 @@ services:
     # SIGINT laisse le temps à l'émulateur d'exporter les données dans le volume
     stop_signal: SIGINT
     stop_grace_period: 30s
+    # Healthy seulement quand Firestore (8080) ET Auth (9099) répondent : sinon le seed et l'API
+    # peuvent démarrer avant l'émulateur Auth (constaté en CI le 23/12 : « Connection refused » sur 9099).
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://localhost:8080').then(()=>process.exit(0)).catch(()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "Promise.all([fetch('http://localhost:8080'),fetch('http://localhost:9099')]).then(()=>process.exit(0)).catch(()=>process.exit(1))"]
       interval: 5s
       timeout: 3s
       retries: 30

@@ -96,13 +96,44 @@ jobs:
       - name: Installation des dépendances et des outils de test
         run: |
           pip install -r server/requirements.lock
-          pip install pytest==9.0.3 pytest-cov==7.1.0
+          pip install pytest==9.0.3 pytest-cov==7.1.0 lizard==1.26.1
       - name: Tests et couverture
         working-directory: server
         run: >
           python -m pytest tests
           --cov=. --cov-report=xml:coverage.xml --cov-report=term
           --junitxml=pytest-report.xml
+      # PA-23 : seuils de couverture bloquants (contrat qualité, § 2). Ils relisent le fichier
+      # .coverage produit par l'étape précédente.
+      # - Seuil global : server/ hors tests/ (même périmètre que Sonar, qui exclut server/tests/**),
+      #   fixé juste sous la valeur mesurée le 25/12/2026 (65,20 %, seuil 65) pour bloquer toute régression.
+      #   À relever à chaque gain de couverture.
+      # - Points chauds refondus (routers/ et services/ treatments.py, analysis.py et operations.py,
+      #   plus services/operation_rules.py) : ≥ 60 % pour chaque fichier (un --include par fichier :
+      #   avec plusieurs fichiers ensemble, coverage vérifierait leur total commun, pas chacun d'eux).
+      # - Complexité des points chauds refondus : aucune fonction de CCN > 15 ni de NLOC > 60
+      #   (contrat, § 2). -T nloc=60 et non -L 60 : -L limite la longueur, commentaires et lignes
+      #   vides compris, alors que le contrat porte sur le NLOC. Lizard sort en erreur dès une alerte.
+      - name: Seuil de couverture global (PA-23)
+        working-directory: server
+        run: python -m coverage report --omit="tests/*" --fail-under=65
+      - name: Seuil de couverture des points chauds refondus (PA-23)
+        working-directory: server
+        run: |
+          python -m coverage report --include=routers/treatments.py --fail-under=60
+          python -m coverage report --include=services/treatments.py --fail-under=60
+          python -m coverage report --include=routers/analysis.py --fail-under=60
+          python -m coverage report --include=services/analysis.py --fail-under=60
+          python -m coverage report --include=routers/operations.py --fail-under=60
+          python -m coverage report --include=services/operations.py --fail-under=60
+          python -m coverage report --include=services/operation_rules.py --fail-under=60
+      - name: Complexité des points chauds refondus (PA-23)
+        working-directory: server
+        run: >
+          lizard -l python -C 15 -T nloc=60 -w
+          routers/treatments.py services/treatments.py
+          routers/analysis.py services/analysis.py
+          routers/operations.py services/operations.py services/operation_rules.py
       - name: Résumé de la couverture
         if: always()
         working-directory: server
@@ -277,6 +308,53 @@ jobs:
         if: env.SONAR_TOKEN == ''
         run: |
           echo "### SonarQube Cloud : analyse sautée (SONAR_TOKEN indisponible pour ce déclencheur)" >> "$GITHUB_STEP_SUMMARY"
+
+  conteneurs-smoke:
+    # Démarrage vérifié (plan d'action Fiabilité, L) : construit les images de compose.yaml, démarre
+    # la pile comme un évaluateur (docker compose up), puis vérifie /health, le frontend, le seed et
+    # une lecture de l'API avec le compte de démonstration. Échoue si un service ne devient pas healthy.
+    # Aucun secret : la base est l'émulateur Firebase et l'API reçoit une clé jetable.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Libérer de l'espace disque (images de plus de 6 Go une fois décompressées)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Construction des images
+        run: docker compose build
+      - name: Démarrage (attente de l'état healthy)
+        run: |
+          debut=$(date +%s)
+          docker compose up -d --wait --wait-timeout 600
+          echo "DUREE_DEMARRAGE=$(( $(date +%s) - debut ))" >> "$GITHUB_ENV"
+          docker compose ps -a
+      - name: Vérifications
+        run: |
+          set -euo pipefail
+          curl -fsS http://localhost:8000/health | tee /dev/stderr | grep -q '"status":"ok"'
+          curl -fsS -o /dev/null http://localhost:3000
+          test "$(docker inspect -f '{{.State.ExitCode}}' "$(docker compose ps -a -q seed)")" = "0"
+          # Réponses enregistrées dans des fichiers puis lues avec jq (aucune réponse n'est exécutée).
+          curl -fsS -o connexion.json -X POST "http://localhost:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-api-key" \
+            -H "Content-Type: application/json" \
+            -d '{"email":"aymen@gmail.tn","password":"oliveguard-demo","returnSecureToken":true}'
+          uid=$(jq -r '.localId' connexion.json)
+          curl -fsS -o alertes.json "http://localhost:8000/alerts?userId=$uid"
+          alertes=$(jq '.alerts | length' alertes.json)
+          test "$alertes" -gt 0
+          {
+            echo "### Démarrage vérifié (compose.yaml)"
+            echo "- 3 services healthy en ${DUREE_DEMARRAGE} s ; seed terminé (code 0)"
+            echo "- /health : 200 ; frontend : 200 ; $alertes alertes lues par l'API pour le compte de démonstration"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Journaux des services (en cas d'échec)
+        if: failure()
+        run: docker compose logs --no-color --tail 200
+      - name: Arrêt
+        if: always()
+        run: docker compose down -v
 
   publish-artifact:
     # Livrable versionné seulement pour le code intégré (push sur develop ou main), pas pour les PR.

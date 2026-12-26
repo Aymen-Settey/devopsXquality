@@ -11,6 +11,7 @@ import cloudinary.uploader
 from config import db, GEMINI_API_KEY, OPENWEATHER_API_KEY
 from utils import haversine_meters, normalize_geometry
 from ml.constants import TREATMENT_SCHEDULES
+from services import treatments as step_rules
 
 router = APIRouter()
 
@@ -28,6 +29,40 @@ class StepUpdate(BaseModel):
     completionLng: Optional[float] = None
 
 
+def _fetch_weather(latitude, longitude):
+    """Current weather at the scan point, or None (no key, no position, or API failure)."""
+    if not (latitude and longitude and OPENWEATHER_API_KEY):
+        return None
+    try:
+        wr = http_requests.get(
+            f"https://api.openweathermap.org/data/2.5/weather?lat={latitude}&lon={longitude}&appid={OPENWEATHER_API_KEY}&units=metric",
+            timeout=5).json()
+        return step_rules.parse_weather(wr)
+    except Exception:
+        return None
+
+
+def _safe_context(read) -> str:
+    """Prompt section built from Firestore, or "" if reading or formatting fails."""
+    try:
+        return read()
+    except Exception:
+        return ""
+
+
+def _ask_gemini(prompt):
+    """Steps proposed by Gemini, or None (no key, API failure or unreadable answer)."""
+    try:
+        if GEMINI_API_KEY:
+            from google import genai
+            client = genai.Client(api_key=GEMINI_API_KEY)
+            response = client.models.generate_content(model="gemini-2.0-flash", contents=prompt)
+            return step_rules.parse_gemini_steps(response.text)
+    except Exception as e:
+        print(f"Gemini treatment generation failed (using fallback): {e}")
+    return None
+
+
 @router.post("/treatment-plans/ai-generate")
 async def ai_generate_treatment_plan(
     userId: str = Form(...),
@@ -40,8 +75,6 @@ async def ai_generate_treatment_plan(
 ):
     """AI-powered treatment plan generation. Returns preview steps (NOT saved yet)."""
     try:
-        import json as json_module
-
         # 1. Gather context
         grove_name = "Unknown Grove"
         grove_area = 0
@@ -51,137 +84,29 @@ async def ai_generate_treatment_plan(
             grove_name = gd.get("name", grove_name)
             grove_area = gd.get("areaHectares", 0)
 
-        # Weather
-        weather_ctx = ""
-        weather_data = None
-        if latitude and longitude and OPENWEATHER_API_KEY:
-            try:
-                wr = http_requests.get(
-                    f"https://api.openweathermap.org/data/2.5/weather?lat={latitude}&lon={longitude}&appid={OPENWEATHER_API_KEY}&units=metric",
-                    timeout=5).json()
-                weather_data = {
-                    "temp": wr["main"]["temp"], "humidity": wr["main"]["humidity"],
-                    "wind": wr["wind"]["speed"], "description": wr["weather"][0]["description"]
-                }
-                weather_ctx = f"Weather: {weather_data['temp']}\u00b0C, {weather_data['humidity']}% humidity, {weather_data['wind']} m/s wind, {weather_data['description']}"
-            except Exception:
-                pass
+        weather_data = _fetch_weather(latitude, longitude)
+        now = datetime.datetime.now()
+        season = step_rules.season_for_month(now.month)
 
-        # Season
-        month = datetime.datetime.now().month
-        season = "Winter" if month in [12,1,2] else "Spring" if month in [3,4,5] else "Summer" if month in [6,7,8] else "Autumn"
+        # 2. Build prompt (grove history: scans, treatments, NDVI trend)
+        prompt = step_rules.build_treatment_prompt(
+            disease_name=diseaseName, confidence=confidence, severity=severity,
+            grove_name=grove_name, grove_area=grove_area, season=season,
+            month_year=now.strftime("%B %Y"),
+            weather_ctx=step_rules.weather_context(weather_data),
+            scans_ctx=_safe_context(lambda: step_rules.scans_context(
+                s.to_dict() for s in db.collection("analysis_history").where("groveId", "==", groveId).get())),
+            treatments_ctx=_safe_context(lambda: step_rules.treatments_context(
+                log.to_dict() for log in db.collection("treatment_logs").where("groveId", "==", groveId).get())),
+            ndvi_ctx=_safe_context(lambda: step_rules.ndvi_context(
+                v.to_dict() for v in db.collection("groves").document(groveId).collection("vi_timeseries").get())),
+        )
 
-        # Grove history: last 5 scans
-        scans_ctx = ""
-        try:
-            scans = db.collection("analysis_history").where("groveId", "==", groveId).get()
-            scan_list = sorted([s.to_dict() for s in scans], key=lambda x: str(x.get("timestamp", "")), reverse=True)[:5]
-            if scan_list:
-                scans_ctx = "Recent scans: " + ", ".join(
-                    f"{s.get('diseaseName','')} ({str(s.get('timestamp',''))[:10]})" for s in scan_list)
-        except Exception:
-            pass
+        # 3. Try Gemini, 4. fallback to enhanced templates
+        steps = _ask_gemini(prompt) or step_rules.fallback_steps(
+            diseaseName, weather_data, grove_area, TREATMENT_SCHEDULES)
 
-        # Recent treatments
-        treatments_ctx = ""
-        try:
-            logs = db.collection("treatment_logs").where("groveId", "==", groveId).get()
-            log_list = sorted([l.to_dict() for l in logs], key=lambda x: str(x.get("date", "")), reverse=True)[:5]
-            if log_list:
-                treatments_ctx = "Recent treatments: " + ", ".join(
-                    f"{l.get('product','')} on {str(l.get('date',''))[:10]}" for l in log_list)
-        except Exception:
-            pass
-
-        # NDVI trend
-        ndvi_ctx = ""
-        try:
-            vi_docs = db.collection("groves").document(groveId).collection("vi_timeseries").get()
-            vi_list = sorted([v.to_dict() for v in vi_docs], key=lambda x: x.get("date", ""), reverse=True)[:5]
-            if vi_list:
-                ndvi_vals = [v.get("ndvi", {}).get("mean", 0) for v in vi_list if isinstance(v.get("ndvi"), dict)]
-                if ndvi_vals:
-                    ndvi_ctx = f"NDVI trend (recent\u2192old): {' \u2192 '.join(f'{v:.3f}' for v in ndvi_vals)}"
-        except Exception:
-            pass
-
-        # 2. Build prompt
-        prompt = f"""You are an expert olive tree agronomist. Generate a personalized treatment plan.
-
-Disease: {diseaseName} ({confidence*100:.0f}% confidence, {severity} severity)
-Location: {grove_name} ({grove_area} ha)
-Season: {season} ({datetime.datetime.now().strftime('%B %Y')})
-{weather_ctx}
-
-Grove History:
-{scans_ctx if scans_ctx else '- No previous scans'}
-{treatments_ctx if treatments_ctx else '- No previous treatments'}
-{ndvi_ctx if ndvi_ctx else '- No NDVI data available'}
-
-Generate exactly 5-7 treatment steps as a JSON array. Each step must have:
-- "title": short action name (e.g., "Apply copper fungicide")
-- "description": detailed instructions specific to the conditions above (2-3 sentences)
-- "dayOffset": days from today (0 = today, 3 = in 3 days, etc.)
-- "priority": "high", "medium", or "low"
-
-IMPORTANT:
-- Don't repeat treatments already recently applied
-- Adjust timing for current weather (e.g., delay spraying if rain expected)
-- Include product quantities appropriate for {grove_area} hectares
-- Consider {season} season timing for olive trees
-- If NDVI is declining, increase urgency
-
-Return ONLY the JSON array, no other text."""
-
-        # 3. Try Gemini
-        steps = None
-        try:
-            if GEMINI_API_KEY:
-                from google import genai
-                client = genai.Client(api_key=GEMINI_API_KEY)
-                response = client.models.generate_content(model="gemini-2.0-flash", contents=prompt)
-                text = response.text.strip()
-                # Extract JSON from response
-                if "```json" in text:
-                    text = text.split("```json")[1].split("```")[0].strip()
-                elif "```" in text:
-                    text = text.split("```")[1].split("```")[0].strip()
-                steps = json_module.loads(text)
-        except Exception as e:
-            print(f"Gemini treatment generation failed (using fallback): {e}")
-
-        # 4. Fallback to enhanced templates
-        if not steps:
-            base = TREATMENT_SCHEDULES.get(diseaseName, [
-                {"title": "Consult agronomist", "description": "Get professional diagnosis.", "dayOffset": 0},
-                {"title": "Apply recommended treatment", "description": "Follow agronomist advice.", "dayOffset": 3},
-                {"title": "Monitor and re-assess", "description": "Check for improvement.", "dayOffset": 14},
-            ])
-            steps = []
-            for s in base:
-                desc = s["description"]
-                if weather_data and weather_data.get("temp", 20) > 35:
-                    desc += f" Note: High temperature ({weather_data['temp']}\u00b0C) \u2014 apply in early morning or evening."
-                if weather_data and weather_data.get("humidity", 50) > 80:
-                    desc += f" Note: High humidity ({weather_data['humidity']}%) \u2014 monitor for secondary fungal issues."
-                if grove_area > 0:
-                    desc += f" Coverage: {grove_area} hectares."
-                steps.append({
-                    "title": s["title"],
-                    "description": desc,
-                    "dayOffset": s["dayOffset"],
-                    "priority": "high" if s["dayOffset"] == 0 else "medium",
-                })
-
-        return {
-            "steps": steps,
-            "context": {
-                "weather": weather_data,
-                "season": season,
-                "groveName": grove_name,
-                "groveArea": grove_area,
-            }
-        }
+        return {"steps": steps, "context": step_rules.plan_context(weather_data, season, grove_name, grove_area)}
 
     except Exception as e:
         print(f"Error AI-generating treatment plan: {e}")
@@ -290,117 +215,53 @@ async def get_treatment_plans(userId: str = Query(...)):
 async def update_treatment_step(plan_id: str, step_id: str, body: StepUpdate):
     """Update a treatment plan step. Auto-creates log on completion. Supports undo."""
     try:
-        step_ref = db.collection("treatment_plans").document(plan_id) \
-            .collection("steps").document(step_id)
+        plan_ref = db.collection("treatment_plans").document(plan_id)
+        step_ref = plan_ref.collection("steps").document(step_id)
         step_doc = step_ref.get()
         if not step_doc.exists:
             raise HTTPException(status_code=404, detail="Step not found")
 
         now = datetime.datetime.now(datetime.timezone.utc)
         current_step = step_doc.to_dict()
-        update_data = {}
+        fields = body.model_dump()
 
         # Sequential enforcement: can't complete a step if previous steps aren't done
-        if body.completed and body.completed is True:
-            current_order = current_step.get("order", 0)
-            if current_order > 0:
-                all_steps_snap = db.collection("treatment_plans").document(plan_id) \
-                    .collection("steps").get()
-                for s in all_steps_snap:
-                    sd = s.to_dict()
-                    if sd.get("order", 0) < current_order and not sd.get("completed", False):
-                        raise HTTPException(status_code=400, detail="Complete previous steps first")
+        current_order = current_step.get("order", 0)
+        if body.completed is True and current_order > 0:
+            all_steps = [s.to_dict() for s in plan_ref.collection("steps").get()]
+            if step_rules.previous_steps_incomplete(current_order, all_steps):
+                raise HTTPException(status_code=400, detail="Complete previous steps first")
 
-        if body.completed is not None:
-            update_data["completed"] = body.completed
-            if body.completed:
-                update_data["completedAt"] = now
-            else:
-                update_data["completedAt"] = None
-        if body.title is not None:
-            update_data["title"] = body.title
-        if body.description is not None:
-            update_data["description"] = body.description
-        if body.dueDate is not None:
-            update_data["dueDate"] = body.dueDate
-        if body.notes is not None:
-            update_data["notes"] = body.notes
-        if body.photoUrl is not None:
-            update_data["photoUrl"] = body.photoUrl
-        if body.product is not None:
-            update_data["product"] = body.product or ""
-        if body.quantity is not None:
-            update_data["quantity"] = body.quantity or ""
+        update_data = step_rules.build_step_update(fields, now)
 
         # Store completion GPS location and compute distance from scan
-        distance_from_scan = None
-        if body.completionLat is not None and body.completionLng is not None:
-            update_data["completionLocation"] = {
-                "lat": body.completionLat,
-                "lng": body.completionLng,
-                "timestamp": now,
-            }
-            plan_doc_for_loc = db.collection("treatment_plans").document(plan_id).get()
+        location = step_rules.completion_location(body.completionLat, body.completionLng, now)
+        if location:
+            update_data["completionLocation"] = location
+            plan_doc_for_loc = plan_ref.get()
             if plan_doc_for_loc.exists:
-                scan_loc = plan_doc_for_loc.to_dict().get("scanLocation")
-                if scan_loc and scan_loc.get("lat") and scan_loc.get("lng"):
-                    distance_from_scan = round(haversine_meters(
-                        scan_loc["lat"], scan_loc["lng"],
-                        body.completionLat, body.completionLng
-                    ), 1)
-                    update_data["distanceFromScan"] = distance_from_scan
+                update_data.update(step_rules.distance_field(
+                    plan_doc_for_loc.to_dict().get("scanLocation"),
+                    body.completionLat, body.completionLng, haversine_meters))
 
         if update_data:
             step_ref.update(update_data)
 
         # If a step was undone, revert plan to active
-        if not body.completed:
-            plan_snap = db.collection("treatment_plans").document(plan_id).get()
-            if plan_snap.exists and plan_snap.to_dict().get("status") == "completed":
-                db.collection("treatment_plans").document(plan_id).update({"status": "active"})
+        if body.completed is False:
+            plan_snap = plan_ref.get()
+            if step_rules.should_reopen_plan(plan_snap.to_dict()):
+                plan_ref.update({"status": "active"})
 
         # Auto-create treatment log when step is completed
         if body.completed:
-            plan_doc = db.collection("treatment_plans").document(plan_id).get()
+            plan_doc = plan_ref.get()
             if plan_doc.exists:
-                plan = plan_doc.to_dict()
-                step_data = step_doc.to_dict()
-                title_lower = (step_data.get("title", "") or "").lower()
-                if "spray" in title_lower or "fungicide" in title_lower or "acaricide" in title_lower or "sulfur" in title_lower or "copper" in title_lower:
-                    t_type = "spray"
-                elif "prune" in title_lower or "pruning" in title_lower or "remov" in title_lower:
-                    t_type = "pruning"
-                elif "mite" in title_lower or "biological" in title_lower or "predator" in title_lower:
-                    t_type = "biological"
-                elif "fertil" in title_lower or "nitrogen" in title_lower:
-                    t_type = "fertilizer"
-                else:
-                    t_type = "other"
-
-                db.collection("treatment_logs").add({
-                    "userId": plan.get("userId"),
-                    "groveId": plan.get("groveId"),
-                    "groveName": plan.get("groveName"),
-                    "date": now,
-                    "treatmentType": t_type,
-                    "product": body.product or step_data.get("title", ""),
-                    "quantity": body.quantity or "",
-                    "targetDisease": plan.get("diseaseName"),
-                    "notes": body.notes or f"Completed step: {step_data.get('title', '')}",
-                    "photoUrl": body.photoUrl,
-                    "weather": None,
-                    "createdAt": now,
-                    "planId": plan_id,
-                    "stepId": step_id,
-                })
+                db.collection("treatment_logs").add(step_rules.build_treatment_log(
+                    plan_doc.to_dict(), current_step, fields, plan_id, step_id, now))
 
         # Return updated step
-        updated = step_ref.get().to_dict()
-        updated["id"] = step_id
-        for field in ["dueDate", "completedAt"]:
-            if updated.get(field) and hasattr(updated[field], "isoformat"):
-                updated[field] = updated[field].isoformat()
-        return updated
+        return step_rules.serialize_step(step_ref.get().to_dict(), step_id)
 
     except HTTPException:
         raise
@@ -534,6 +395,17 @@ async def unarchive_treatment_plan(plan_id: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+def _log_weather_at(lat, lon):
+    """Current weather at the grove centroid for a manual log, or None."""
+    if lat is None or lon is None or not OPENWEATHER_API_KEY:
+        return None
+    try:
+        weather_url = f"https://api.openweathermap.org/data/2.5/weather?lat={lat}&lon={lon}&appid={OPENWEATHER_API_KEY}&units=metric"
+        return step_rules.log_weather(http_requests.get(weather_url, timeout=5).json())
+    except Exception:
+        return None
+
+
 @router.post("/treatment-logs")
 async def create_treatment_log(
     userId: str = Form(...),
@@ -556,26 +428,10 @@ async def create_treatment_log(
         if grove_doc.exists:
             grove = grove_doc.to_dict()
             grove_name = grove.get("name", grove_name)
-            geom = normalize_geometry(grove.get("geometry", {}))
-            ring = geom.get("coordinates", [[]])[0]
-            if ring and len(ring) >= 3:
-                lat = sum(c[1] for c in ring) / len(ring)
-                lon = sum(c[0] for c in ring) / len(ring)
+            lat, lon = step_rules.ring_centroid(normalize_geometry(grove.get("geometry", {})))
 
         # Auto-fetch weather at grove centroid
-        weather_data = None
-        if lat is not None and lon is not None and OPENWEATHER_API_KEY:
-            try:
-                weather_url = f"https://api.openweathermap.org/data/2.5/weather?lat={lat}&lon={lon}&appid={OPENWEATHER_API_KEY}&units=metric"
-                weather_resp = http_requests.get(weather_url, timeout=5).json()
-                weather_data = {
-                    "temp": weather_resp["main"]["temp"],
-                    "humidity": weather_resp["main"]["humidity"],
-                    "windSpeed": weather_resp["wind"]["speed"],
-                    "description": weather_resp["weather"][0]["description"],
-                }
-            except Exception:
-                pass
+        weather_data = _log_weather_at(lat, lon)
 
         # Upload photo to Cloudinary if provided
         photo_url = None
@@ -584,20 +440,11 @@ async def create_treatment_log(
             upload_result = cloudinary.uploader.upload(photo_bytes, folder="treatment_logs")
             photo_url = upload_result.get("secure_url")
 
-        log_data = {
-            "userId": userId,
-            "groveId": groveId,
-            "groveName": grove_name,
-            "date": date,
-            "treatmentType": treatmentType,
-            "product": product,
-            "quantity": quantity,
-            "targetDisease": targetDisease,
-            "notes": notes,
-            "photoUrl": photo_url,
-            "weather": weather_data,
-            "createdAt": now,
-        }
+        log_data = step_rules.build_manual_log(
+            user_id=userId, grove_id=groveId, grove_name=grove_name, date=date,
+            treatment_type=treatmentType, product=product, quantity=quantity,
+            target_disease=targetDisease, notes=notes, photo_url=photo_url,
+            weather=weather_data, now=now)
         log_ref = db.collection("treatment_logs").add(log_data)
 
         return {"id": log_ref[1].id, **log_data, "createdAt": now.isoformat()}
@@ -633,100 +480,43 @@ async def get_treatment_logs(userId: str = Query(...), groveId: str = Query(None
         raise HTTPException(status_code=500, detail=str(e))
 
 
+def _ndvi_events(grove_id: str) -> list:
+    """Last 10 NDVI readings as events; on error, keeps the events built so far."""
+    events = []
+    try:
+        ndvi_docs = db.collection("groves").document(grove_id) \
+            .collection("vi_timeseries").order_by("date", direction="DESCENDING").limit(10).get()
+        for doc in ndvi_docs:
+            events.append(step_rules.ndvi_event(doc.to_dict()))
+    except Exception as ndvi_err:
+        print(f"Warning: Could not fetch NDVI timeseries for grove {grove_id}: {ndvi_err}")
+    return events
+
+
 @router.get("/groves/{grove_id}/timeline")
 async def grove_timeline(grove_id: str, limit: int = Query(50)):
     """Aggregate events from multiple sources into a unified grove timeline."""
     try:
-        events = []
-
-        # 1. Disease detections from analysis_history
-        analyses = db.collection("analysis_history") \
-            .where("groveId", "==", grove_id).get()
-        for doc in analyses:
-            d = doc.to_dict()
-            ts = d.get("timestamp")
-            date_str = ts.isoformat() if ts and hasattr(ts, "isoformat") else str(ts) if ts else ""
-            events.append({
-                "type": "detection",
-                "date": date_str,
-                "title": d.get("diseaseName", "Unknown"),
-                "description": f"Detected with {d.get('confidence', 0)*100:.0f}% confidence. Severity: {d.get('severity', 'N/A')}",
-                "metadata": {"analysisId": doc.id, "imageUrl": d.get("imageUrl")},
-            })
-
-        # 2. Treatment logs
-        logs = db.collection("treatment_logs") \
-            .where("groveId", "==", grove_id).get()
-        for doc in logs:
-            d = doc.to_dict()
-            ts = d.get("date")
-            date_str = ts.isoformat() if ts and hasattr(ts, "isoformat") else str(ts) if ts else ""
-            events.append({
-                "type": "treatment",
-                "date": date_str,
-                "title": d.get("product", "Treatment"),
-                "description": f"{d.get('treatmentType', '')} \u2014 {d.get('quantity', '')}",
-                "metadata": {"logId": doc.id, "photoUrl": d.get("photoUrl")},
-            })
-
-        # 3. Alerts
-        alerts = db.collection("alerts") \
-            .where("groveId", "==", grove_id).get()
-        for doc in alerts:
-            d = doc.to_dict()
-            ts = d.get("date")
-            date_str = ts.isoformat() if ts and hasattr(ts, "isoformat") else str(ts) if ts else ""
-            events.append({
-                "type": "alert",
-                "date": date_str,
-                "title": f"{d.get('groveName', 'Grove')} alert",
-                "description": d.get("message", ""),
-                "metadata": {"alertId": doc.id, "severity": d.get("severity")},
-            })
+        # 1. Disease detections, 2. treatment logs, 3. alerts
+        events = [step_rules.detection_event(doc.id, doc.to_dict())
+                  for doc in db.collection("analysis_history").where("groveId", "==", grove_id).get()]
+        events += [step_rules.treatment_event(doc.id, doc.to_dict())
+                   for doc in db.collection("treatment_logs").where("groveId", "==", grove_id).get()]
+        events += [step_rules.alert_event(doc.id, doc.to_dict())
+                   for doc in db.collection("alerts").where("groveId", "==", grove_id).get()]
 
         # 4. Completed treatment plan steps
-        plans = db.collection("treatment_plans") \
-            .where("groveId", "==", grove_id).get()
-        for plan_doc in plans:
+        for plan_doc in db.collection("treatment_plans").where("groveId", "==", grove_id).get():
             steps_snap = db.collection("treatment_plans").document(plan_doc.id) \
                 .collection("steps").where("completed", "==", True).get()
             plan_data = plan_doc.to_dict()
-            for step_doc in steps_snap:
-                s = step_doc.to_dict()
-                ts = s.get("completedAt") or s.get("dueDate")
-                date_str = ts.isoformat() if ts and hasattr(ts, "isoformat") else str(ts) if ts else ""
-                events.append({
-                    "type": "plan_step",
-                    "date": date_str,
-                    "title": s.get("title", "Plan step"),
-                    "description": f"Plan: {plan_data.get('diseaseName', '')} \u2014 {s.get('description', '')}",
-                    "metadata": {"planId": plan_doc.id, "stepId": step_doc.id},
-                })
+            events += [step_rules.plan_step_event(plan_doc.id, plan_data, step_doc.id, step_doc.to_dict())
+                       for step_doc in steps_snap]
 
         # 5. NDVI readings (last 10)
-        try:
-            ndvi_docs = db.collection("groves").document(grove_id) \
-                .collection("vi_timeseries").order_by("date", direction="DESCENDING").limit(10).get()
-            for doc in ndvi_docs:
-                d = doc.to_dict()
-                ts = d.get("date")
-                ndvi_date_str = ts.isoformat() if ts and hasattr(ts, "isoformat") else str(ts) if ts else ""
-                ndvi_val = d.get("ndvi", {}).get("mean") if isinstance(d.get("ndvi"), dict) else d.get("ndvi")
-                events.append({
-                    "type": "ndvi",
-                    "date": ndvi_date_str,
-                    "title": "NDVI Reading",
-                    "description": f"NDVI value: {ndvi_val:.4f}" if ndvi_val is not None else "NDVI value: N/A",
-                    "metadata": {"ndvi": d.get("ndvi")},
-                })
-        except Exception as ndvi_err:
-            print(f"Warning: Could not fetch NDVI timeseries for grove {grove_id}: {ndvi_err}")
+        events += _ndvi_events(grove_id)
 
-        # Sort by date descending and limit
-        events.sort(key=lambda e: e["date"] or "", reverse=True)
-        events = events[:limit]
-
-        return {"groveId": grove_id, "events": events}
+        return {"groveId": grove_id, "events": step_rules.merge_timeline(events, limit)}
 
     except Exception as e:
         print(f"Error building grove timeline: {e}")
