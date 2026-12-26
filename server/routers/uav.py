@@ -32,6 +32,7 @@ from services.orthomosaic import (
     stream_to_disk, inspect_and_preview,
     OrthomosaicValidationError, MAX_UPLOAD_BYTES,
 )
+from services import uav_rules
 from services.errors import ClientMessageError, internal_error, log_error, public_message
 
 router = APIRouter()
@@ -142,6 +143,41 @@ async def create_flight_plan(payload: FlightPlanRequest, request: Request):
 # ─── Phase 2: orthomosaic upload ─────────────────────────────────────────────
 
 
+def _grove_geometry(grove_id):
+    """Normalised outline of the inspection's grove, or None (no grove, or grove not found)."""
+    if grove_id:
+        grove_snap = db.collection("groves").document(grove_id).get()
+        if grove_snap.exists:
+            return normalize_geometry((grove_snap.to_dict() or {}).get("geometry", {}))
+    return None
+
+
+def _store_orthomosaic(file, inspection_id, grove_geometry):
+    """Streams the upload to disk, then validates it and builds its preview.
+
+    Returns (file_size, meta). A rejected file gives a 400, an unreadable one a 500; once on
+    disk, the file is deleted when it cannot be read.
+    """
+    try:
+        disk_path, file_size = stream_to_disk(file, inspection_id, file.filename or "ortho.tif")
+    except OrthomosaicValidationError as e:
+        raise HTTPException(status_code=400, detail=public_message(e)) from e
+
+    try:
+        meta = inspect_and_preview(
+            disk_path,
+            grove_geometry=grove_geometry,
+            inspection_id=inspection_id,
+        )
+    except OrthomosaicValidationError as e:
+        disk_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=400, detail=public_message(e)) from e
+    except Exception as e:
+        disk_path.unlink(missing_ok=True)
+        raise internal_error("reading orthomosaic") from e
+    return file_size, meta
+
+
 @router.post("/uav/{inspection_id}/upload-orthomosaic")
 async def upload_orthomosaic(
     inspection_id: str,
@@ -168,56 +204,16 @@ async def upload_orthomosaic(
         )
 
         ref, inspection = _load_inspection_for_user(inspection_id, effective_user_id)
-        grove_id = inspection.get("groveId")
-        grove_geometry = None
-        if grove_id:
-            grove_snap = db.collection("groves").document(grove_id).get()
-            if grove_snap.exists:
-                grove_geometry = normalize_geometry((grove_snap.to_dict() or {}).get("geometry", {}))
+        grove_geometry = _grove_geometry(inspection.get("groveId"))
+        file_size, meta = _store_orthomosaic(file, inspection_id, grove_geometry)
 
-        # Stream + validate.
-        try:
-            disk_path, file_size = stream_to_disk(file, inspection_id, file.filename or "ortho.tif")
-        except OrthomosaicValidationError as e:
-            raise HTTPException(status_code=400, detail=public_message(e)) from e
-
-        try:
-            meta = inspect_and_preview(
-                disk_path,
-                grove_geometry=grove_geometry,
-                inspection_id=inspection_id,
-            )
-        except OrthomosaicValidationError as e:
-            disk_path.unlink(missing_ok=True)
-            raise HTTPException(status_code=400, detail=public_message(e)) from e
-        except Exception as e:
-            disk_path.unlink(missing_ok=True)
-            raise internal_error("reading orthomosaic") from e
-
-        artifact_id = f"ortho-{uuid.uuid4().hex[:12]}"
-        uploaded_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
-        artifact = {
-            "id": artifact_id,
-            "fileName": file.filename or "orthomosaic.tif",
-            "mimeType": "image/tiff",
-            "size": file_size,
-            "source": "auto",
-            "status": "uploaded",
-            "uploadedAt": uploaded_at,
-            "url": meta.preview_url,
-            "kind": "orthomosaic",
-            "orthomosaic": {
-                "filePath": meta.file_path,
-                "width": meta.width,
-                "height": meta.height,
-                "bandCount": meta.band_count,
-                "crs": meta.crs,
-                "boundsLngLat": list(meta.bounds_4326),
-                "gsdCm": meta.gsd_cm,
-                "isMultispectral": meta.is_multispectral,
-                "warnings": meta.warnings,
-            },
-        }
+        artifact = uav_rules.orthomosaic_artifact(
+            f"ortho-{uuid.uuid4().hex[:12]}",
+            file.filename or "orthomosaic.tif",
+            file_size,
+            datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            meta,
+        )
 
         ref.update({
             "artifacts": fb_firestore.ArrayUnion([artifact]),
@@ -225,12 +221,8 @@ async def upload_orthomosaic(
             "updatedAt": datetime.datetime.now(datetime.timezone.utc),
         })
 
-        audit_operation("uav-upload", effective_user_id, "success", {
-            "inspectionId": inspection_id,
-            "bytes": file_size,
-            "gsdCm": meta.gsd_cm,
-            "bandCount": meta.band_count,
-        })
+        audit_operation("uav-upload", effective_user_id, "success",
+                        uav_rules.upload_audit(inspection_id, file_size, meta))
 
         return {
             "inspectionId": inspection_id,
@@ -265,6 +257,77 @@ def _latest_orthomosaic(inspection: dict) -> Optional[dict]:
     return orthos[0]
 
 
+def _segment_crowns(ref, raster_path):
+    """Tree crowns detected on the raster. On failure, the inspection goes back to 'uploaded'
+    and the error is mapped to 503 (model unavailable), 410 (file missing) or 500."""
+    try:
+        from ml.tree_segmentation import (
+            segment_crowns, CrownSegmentationUnavailable,
+        )
+    except Exception as e:
+        ref.update({"processingStatus": "uploaded"})
+        log_error("importing the tree detection module")
+        raise HTTPException(status_code=503, detail=TREE_DETECTION_UNAVAILABLE) from e
+
+    try:
+        return segment_crowns(raster_path)
+    except CrownSegmentationUnavailable as e:
+        ref.update({"processingStatus": "uploaded"})
+        log_error("loading the tree detection model")
+        raise HTTPException(status_code=503, detail=TREE_DETECTION_UNAVAILABLE) from e
+    except FileNotFoundError:
+        ref.update({"processingStatus": "uploaded"})
+        raise HTTPException(
+            status_code=410,
+            detail="Orthomosaic file is missing on the server.",
+        )
+    except Exception as e:
+        ref.update({"processingStatus": "uploaded"})
+        raise internal_error("detecting trees") from e
+
+
+def _classify_trees(raster_path, crowns, is_multispectral):
+    """Per-tree health (multispectral NDVI, else the RGB classifier).
+
+    Returns (healths, track, summarise): ml.tree_health is imported once, here, as before.
+    """
+    from ml.tree_health import (
+        classify_multispectral, classify_rgb, summarise,
+    )
+
+    if is_multispectral:
+        healths = classify_multispectral(raster_path, crowns)
+    else:
+        healths = classify_rgb(raster_path, crowns)
+    return healths, uav_rules.classification_track(is_multispectral), summarise
+
+
+def _replace_tree_records(ref, healths):
+    """Replaces the inspection's tree records; returns the run date written on each of them.
+
+    Previous records are deleted first (stale crowns). Writes go in batches of 400 documents
+    (Firestore limit: 500).
+    """
+    trees_col = ref.collection("trees")
+    for stale in trees_col.limit(500).stream():
+        stale.reference.delete()
+
+    batch = db.batch()
+    in_batch = 0
+    generated_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    for record in healths:
+        tree_doc = trees_col.document(record.id)
+        batch.set(tree_doc, uav_rules.tree_payload(record.to_dict(), generated_at))
+        in_batch += 1
+        if in_batch >= 400:
+            batch.commit()
+            batch = db.batch()
+            in_batch = 0
+    if in_batch > 0:
+        batch.commit()
+    return generated_at
+
+
 @router.post("/uav/{inspection_id}/analyze")
 async def analyze_inspection(
     inspection_id: str,
@@ -295,15 +358,13 @@ async def analyze_inspection(
         )
 
         ref, inspection = _load_inspection_for_user(inspection_id, effective_user_id)
-        ortho = _latest_orthomosaic(inspection)
-        if not ortho or not ortho.get("orthomosaic", {}).get("filePath"):
+        source = uav_rules.orthomosaic_source(_latest_orthomosaic(inspection))
+        if source is None:
             raise HTTPException(
                 status_code=400,
                 detail="No orthomosaic uploaded for this inspection.",
             )
-
-        raster_path = ortho["orthomosaic"]["filePath"]
-        is_multispectral = bool(ortho["orthomosaic"].get("isMultispectral"))
+        raster_path, is_multispectral = source
 
         # Mark as processing immediately so the UI reflects progress.
         ref.update({
@@ -311,95 +372,17 @@ async def analyze_inspection(
             "updatedAt": datetime.datetime.now(datetime.timezone.utc),
         })
 
-        try:
-            from ml.tree_segmentation import (
-                segment_crowns, CrownSegmentationUnavailable,
-            )
-        except Exception as e:
-            ref.update({"processingStatus": "uploaded"})
-            log_error("importing the tree detection module")
-            raise HTTPException(status_code=503, detail=TREE_DETECTION_UNAVAILABLE) from e
-
-        try:
-            crowns = segment_crowns(raster_path)
-        except CrownSegmentationUnavailable as e:
-            ref.update({"processingStatus": "uploaded"})
-            log_error("loading the tree detection model")
-            raise HTTPException(status_code=503, detail=TREE_DETECTION_UNAVAILABLE) from e
-        except FileNotFoundError:
-            ref.update({"processingStatus": "uploaded"})
-            raise HTTPException(
-                status_code=410,
-                detail="Orthomosaic file is missing on the server.",
-            )
-        except Exception as e:
-            ref.update({"processingStatus": "uploaded"})
-            raise internal_error("detecting trees") from e
-
+        crowns = _segment_crowns(ref, raster_path)
         if not crowns:
-            ref.update({
-                "processingStatus": "reviewed",
-                "resultsSummary": {
-                    "treesAnalyzed": 0,
-                    "healthyTrees": 0,
-                    "anomalyTrees": 0,
-                    "avgConfidence": 0,
-                    "generatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-                },
-                "updatedAt": datetime.datetime.now(datetime.timezone.utc),
-            })
-            return {
-                "inspectionId": inspection_id,
-                "treeCount": 0,
-                "summary": {"treesAnalyzed": 0, "healthyTrees": 0, "anomalyTrees": 0},
-            }
+            ref.update(uav_rules.empty_results_update(
+                datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                datetime.datetime.now(datetime.timezone.utc),
+            ))
+            return uav_rules.empty_analysis_response(inspection_id)
 
-        from ml.tree_health import (
-            classify_multispectral, classify_rgb, summarise,
-        )
-
-        if is_multispectral:
-            healths = classify_multispectral(raster_path, crowns)
-            track = "multispectral_ndvi"
-        else:
-            healths = classify_rgb(raster_path, crowns)
-            track = "rgb_classifier"
-
-        # Persist per-tree records into a subcollection. Use a batched
-        # write capped at 400 docs per batch (Firestore limit is 500).
-        trees_col = ref.collection("trees")
-        # Wipe any previous run to avoid stale crowns.
-        for stale in trees_col.limit(500).stream():
-            stale.reference.delete()
-
-        batch = db.batch()
-        in_batch = 0
-        generated_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
-        for record in healths:
-            tree_doc = trees_col.document(record.id)
-            payload = record.to_dict()
-            payload["generatedAt"] = generated_at
-            # Firestore disallows nested arrays. Convert geo_polygon
-            # from List[List[float]] to List[Map(lng, lat)].
-            ring = payload.get("geo_polygon")
-            if isinstance(ring, list):
-                payload["geo_polygon"] = [
-                    {"lng": float(pt[0]), "lat": float(pt[1])}
-                    for pt in ring
-                    if isinstance(pt, (list, tuple)) and len(pt) >= 2
-                ]
-            batch.set(tree_doc, payload)
-            in_batch += 1
-            if in_batch >= 400:
-                batch.commit()
-                batch = db.batch()
-                in_batch = 0
-        if in_batch > 0:
-            batch.commit()
-
-        summary = summarise(healths)
-        summary["generatedAt"] = generated_at
-        summary["pipeline"] = track
+        healths, track, summarise = _classify_trees(raster_path, crowns, is_multispectral)
+        generated_at = _replace_tree_records(ref, healths)
+        summary = uav_rules.analysis_summary(summarise(healths), generated_at, track)
 
         ref.update({
             "resultsSummary": summary,
@@ -407,18 +390,10 @@ async def analyze_inspection(
             "updatedAt": datetime.datetime.now(datetime.timezone.utc),
         })
 
-        audit_operation("uav-analyze", effective_user_id, "success", {
-            "inspectionId": inspection_id,
-            "trees": summary["treesAnalyzed"],
-            "anomalies": summary["anomalyTrees"],
-            "pipeline": track,
-        })
+        audit_operation("uav-analyze", effective_user_id, "success",
+                        uav_rules.analysis_audit(inspection_id, summary, track))
 
-        return {
-            "inspectionId": inspection_id,
-            "treeCount": summary["treesAnalyzed"],
-            "summary": summary,
-        }
+        return uav_rules.analysis_response(inspection_id, summary)
 
     except HTTPException as e:
         audit_operation("uav-analyze", effective_user_id, "error", {
