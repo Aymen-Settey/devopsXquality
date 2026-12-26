@@ -1,7 +1,6 @@
 """Analysis & AI recommendation endpoints."""
 
 import datetime
-import numpy as np
 import requests as http_requests
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Query
 import cloudinary.uploader
@@ -12,9 +11,35 @@ from ml.constants import (
     LOCAL_RECOMMENDATIONS, generate_local_recommendation,
 )
 from ml.model import model, preprocess_image
+from services import analysis as analysis_rules
+from services import treatments as step_rules
 from services.notifications import send_push_if_allowed
 
 router = APIRouter()
+
+
+def _auto_link_grove(user_id, latitude, longitude):
+    """Id of the user's grove containing the scan point, or None (not found or read error)."""
+    try:
+        user_groves = db.collection("groves").where("userId", "==", user_id).get()
+        found = analysis_rules.grove_containing(
+            latitude, longitude, ((gdoc.id, gdoc.to_dict()) for gdoc in user_groves))
+        if found:
+            grove_id, grove_name = found
+            print(f"Auto-linked scan to grove: {grove_name} ({grove_id})")
+            return grove_id
+    except Exception as e:
+        print(f"Auto-detect grove error (non-fatal): {e}")
+    return None
+
+
+def _alert_grove_name(grove_id):
+    """Name shown in the disease alert ("Field scan" without a known grove)."""
+    if grove_id:
+        grove_doc = db.collection("groves").document(grove_id).get()
+        if grove_doc.exists:
+            return grove_doc.to_dict().get("name", "Field scan")
+    return "Field scan"
 
 
 @router.post("/analyze")
@@ -34,92 +59,28 @@ async def analyze_image(
         upload_result = cloudinary.uploader.upload(contents, folder="olive_analysis")
         image_url = upload_result.get("secure_url")
 
-        preprocessed_img = preprocess_image(contents)
-        predictions = model.predict(preprocessed_img)
-        class_idx = np.argmax(predictions[0])
-        confidence = float(predictions[0][class_idx])
-
-        if class_idx >= len(CLASS_NAMES):
-            disease_name = "Unknown"
-        else:
-            disease_name = CLASS_NAMES[class_idx]
-
-        info = DISEASE_INFO.get(disease_name, {
-            "description": "Unknown disease or pest detected.",
-            "severity": "Low"
-        })
+        predictions = model.predict(preprocess_image(contents))
+        disease_name, confidence = analysis_rules.disease_from_prediction(predictions[0], CLASS_NAMES)
+        info = analysis_rules.disease_info(disease_name, DISEASE_INFO)
 
         if latitude is not None and longitude is not None and not groveId:
-            try:
-                from shapely.geometry import Point, Polygon as ShapelyPolygon
-                scan_point = Point(longitude, latitude)
-                user_groves = db.collection("groves").where("userId", "==", userId).get()
-                for gdoc in user_groves:
-                    g = gdoc.to_dict()
-                    raw_coords = g.get("geometry", {}).get("coordinates", [])
-                    if not raw_coords:
-                        continue
-                    ring = raw_coords
-                    if isinstance(raw_coords[0], list) and isinstance(raw_coords[0][0], list):
-                        ring = raw_coords[0]
-                    poly_coords = [(c[0], c[1]) if isinstance(c, list) else (c.get("lng", 0), c.get("lat", 0)) for c in ring]
-                    if len(poly_coords) >= 3 and ShapelyPolygon(poly_coords).contains(scan_point):
-                        groveId = gdoc.id
-                        print(f"Auto-linked scan to grove: {g.get('name')} ({gdoc.id})")
-                        break
-            except Exception as e:
-                print(f"Auto-detect grove error (non-fatal): {e}")
+            groveId = _auto_link_grove(userId, latitude, longitude) or groveId
 
-        analysis_data = {
-            "userId": userId,
-            "diseaseName": disease_name,
-            "confidence": confidence,
-            "severity": info["severity"],
-            "description": info["description"],
-            "imageUrl": image_url,
-            "timestamp": datetime.datetime.now(datetime.timezone.utc),
-        }
-        if latitude is not None and longitude is not None:
-            analysis_data["location"] = {"lat": latitude, "lng": longitude}
-        if groveId:
-            analysis_data["groveId"] = groveId
-        analysis_ref = db.collection("analysis_history").add(analysis_data)
-        analysis_id = analysis_ref[1].id
+        analysis_data = analysis_rules.build_analysis_record(
+            user_id=userId, disease_name=disease_name, confidence=confidence, info=info,
+            image_url=image_url, now=datetime.datetime.now(datetime.timezone.utc),
+            latitude=latitude, longitude=longitude, grove_id=groveId)
+        analysis_id = db.collection("analysis_history").add(analysis_data)[1].id
 
         if disease_name != "Healthy":
-            grove_name = "Field scan"
-            if groveId:
-                grove_doc = db.collection("groves").document(groveId).get()
-                if grove_doc.exists:
-                    grove_name = grove_doc.to_dict().get("name", grove_name)
-
-            disease_alert = {
-                "userId": userId,
-                "groveId": groveId or "",
-                "groveName": grove_name,
-                "type": "disease_detection",
-                "severity": "anomaly" if info["severity"] == "High" else "watch",
-                "message": f"{disease_name} detected with {confidence*100:.0f}% confidence. Use AI recommendation for treatment guidance.",
-                "ndviCurrent": None,
-                "ndviBaseline": None,
-                "deviation": 0,
-                "date": datetime.datetime.now(datetime.timezone.utc),
-                "read": False,
-                "metadata": {"diseaseName": disease_name, "confidence": confidence, "imageUrl": image_url},
-            }
+            disease_alert = analysis_rules.build_disease_alert(
+                user_id=userId, grove_id=groveId, grove_name=_alert_grove_name(groveId),
+                disease_name=disease_name, confidence=confidence, info=info, image_url=image_url,
+                now=datetime.datetime.now(datetime.timezone.utc))
             db.collection("alerts").add(disease_alert)
-            send_push_if_allowed(userId, "disease_detection", disease_alert["severity"],
-                f"Disease Detected: {disease_name}",
-                f"{confidence*100:.0f}% confidence. Use AI recommendation for treatment guidance.")
+            send_push_if_allowed(*analysis_rules.disease_push(userId, disease_alert))
 
-        return {
-            "analysisId": analysis_id,
-            "diseaseName": disease_name,
-            "confidence": confidence,
-            "severity": info["severity"],
-            "description": info["description"],
-            "imageUrl": image_url
-        }
+        return analysis_rules.analysis_response(analysis_id, analysis_data)
 
     except Exception as e:
         print(f"Error during analysis: {e}")
@@ -182,6 +143,65 @@ async def delete_analysis(analysis_id: str, userId: str = Query(...)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+def _recommendation_weather(lat, lon):
+    """Current weather at the point, or None (no key, no position, or API failure)."""
+    if not (lat is not None and lon is not None and OPENWEATHER_API_KEY):
+        return None
+    try:
+        weather_url = f"https://api.openweathermap.org/data/2.5/weather?lat={lat}&lon={lon}&appid={OPENWEATHER_API_KEY}&units=metric"
+        return step_rules.parse_weather(http_requests.get(weather_url, timeout=5).json())
+    except Exception:
+        return None
+
+
+def _safe(read, default=""):
+    """Value read from Firestore, or the default if reading or formatting fails."""
+    try:
+        return read()
+    except Exception:
+        return default
+
+
+def _grove_name_and_area(grove_id):
+    gd = db.collection("groves").document(grove_id).get()
+    if gd.exists:
+        return gd.to_dict().get("name", ""), gd.to_dict().get("areaHectares", 0)
+    return "", 0
+
+
+def _grove_history(grove_id):
+    """Grove name and area plus the scans, treatments and NDVI sections of the prompt.
+
+    Each part is read separately: a failure only empties that part, as in the original route.
+    """
+    if not grove_id:
+        return {"name": "", "area": 0, "scans": "", "treatments": "", "ndvi": ""}
+    name, area = _safe(lambda: _grove_name_and_area(grove_id), ("", 0))
+    return {
+        "name": name,
+        "area": area,
+        "scans": _safe(lambda: step_rules.scans_context(
+            s.to_dict() for s in db.collection("analysis_history").where("groveId", "==", grove_id).get())),
+        "treatments": _safe(lambda: analysis_rules.recent_treatments_brief(
+            log.to_dict() for log in db.collection("treatment_logs").where("groveId", "==", grove_id).get())),
+        "ndvi": _safe(lambda: analysis_rules.ndvi_trend(
+            v.to_dict() for v in db.collection("groves").document(grove_id).collection("vi_timeseries").get())),
+    }
+
+
+def _ask_gemini_recommendation(prompt, context):
+    """Recommendation from Gemini, or None (API failure, invalid JSON or not a JSON object)."""
+    try:
+        from google import genai
+        client = genai.Client(api_key=GEMINI_API_KEY)
+        response = client.models.generate_content(model="gemini-2.0-flash", contents=prompt)
+        data = step_rules.parse_gemini_steps(response.text)
+        return analysis_rules.gemini_recommendation(data, context)
+    except Exception as e:
+        print(f"Gemini API error (falling back to local): {e}")
+        return None
+
+
 @router.post("/smart-recommendation")
 async def smart_recommendation(
     diseaseName: str = Form(...),
@@ -192,140 +212,24 @@ async def smart_recommendation(
     groveId: str = Form(None),
 ):
     """Single AI call that returns BOTH text advice AND structured treatment steps."""
-    import json as json_module
-
-    weather_context = ""
-    weather_data = None
-    if lat is not None and lon is not None and OPENWEATHER_API_KEY:
-        try:
-            weather_url = f"https://api.openweathermap.org/data/2.5/weather?lat={lat}&lon={lon}&appid={OPENWEATHER_API_KEY}&units=metric"
-            weather = http_requests.get(weather_url, timeout=5).json()
-            weather_data = {
-                "temp": weather["main"]["temp"], "humidity": weather["main"]["humidity"],
-                "wind": weather["wind"]["speed"], "description": weather["weather"][0]["description"],
-            }
-            weather_context = (
-                f"Temperature: {weather_data['temp']}\u00b0C, "
-                f"Humidity: {weather_data['humidity']}%, "
-                f"Wind: {weather_data['wind']} m/s, "
-                f"Conditions: {weather_data['description']}"
-            )
-        except Exception:
-            pass
-
-    month = datetime.datetime.now().month
-    season = "Winter" if month in [12,1,2] else "Spring" if month in [3,4,5] else "Summer" if month in [6,7,8] else "Autumn"
-
-    grove_name = ""
-    grove_area = 0
-    scans_ctx = ""
-    treatments_ctx = ""
-    ndvi_ctx = ""
-    if groveId:
-        try:
-            gd = db.collection("groves").document(groveId).get()
-            if gd.exists:
-                grove_name = gd.to_dict().get("name", "")
-                grove_area = gd.to_dict().get("areaHectares", 0)
-        except Exception:
-            pass
-        try:
-            scans = db.collection("analysis_history").where("groveId", "==", groveId).get()
-            scan_list = sorted([s.to_dict() for s in scans], key=lambda x: str(x.get("timestamp", "")), reverse=True)[:5]
-            if scan_list:
-                scans_ctx = "Recent scans: " + ", ".join(f"{s.get('diseaseName','')} ({str(s.get('timestamp',''))[:10]})" for s in scan_list)
-        except Exception:
-            pass
-        try:
-            logs = db.collection("treatment_logs").where("groveId", "==", groveId).get()
-            log_list = sorted([l.to_dict() for l in logs], key=lambda x: str(x.get("date", "")), reverse=True)[:5]
-            if log_list:
-                treatments_ctx = "Recent treatments: " + ", ".join(f"{l.get('product','')} ({str(l.get('date',''))[:10]})" for l in log_list)
-        except Exception:
-            pass
-        try:
-            vi_docs = db.collection("groves").document(groveId).collection("vi_timeseries").get()
-            vi_list = sorted([v.to_dict() for v in vi_docs], key=lambda x: x.get("date", ""), reverse=True)[:5]
-            ndvi_vals = [v.get("ndvi", {}).get("mean", 0) for v in vi_list if isinstance(v.get("ndvi"), dict)]
-            if ndvi_vals:
-                ndvi_ctx = f"NDVI trend: {' \u2192 '.join(f'{v:.3f}' for v in ndvi_vals)}"
-        except Exception:
-            pass
-
-    grove_info = f"Grove: {grove_name} ({grove_area} ha)" if grove_name else ""
+    weather_data = _recommendation_weather(lat, lon)
+    weather_context = analysis_rules.weather_line(weather_data)
+    now = datetime.datetime.now()
+    season = step_rules.season_for_month(now.month)
+    grove = _grove_history(groveId)
+    context = step_rules.plan_context(weather_data, season, grove["name"], grove["area"])
 
     if GEMINI_API_KEY:
-        try:
-            from google import genai
-
-            prompt = f"""You are an expert olive tree agronomist. Based on this diagnosis, provide BOTH a text recommendation AND a structured treatment plan.
-
-Diagnosis: {diseaseName} ({confidence * 100:.1f}% confidence, {severity} severity)
-{grove_info}
-Season: {season} ({datetime.datetime.now().strftime('%B %Y')})
-{f"Weather: {weather_context}" if weather_context else ""}
-{scans_ctx}
-{treatments_ctx}
-{ndvi_ctx}
-
-Respond in this EXACT JSON format (no other text):
-{{
-  "advice": "A detailed 150-200 word recommendation covering: assessment of the situation, key considerations based on weather/season, when to act (immediate/this week/this month), and one preventive tip.",
-  "steps": [
-    {{
-      "title": "Short action name",
-      "description": "Detailed 2-3 sentence instructions specific to the conditions above. Include product quantities for {grove_area} ha if relevant.",
-      "dayOffset": 0,
-      "priority": "high"
-    }}
-  ]
-}}
-
-Generate 5-7 steps. Consider:
-- Don't repeat treatments already recently applied
-- Adjust timing for current weather and season
-- {f"Product quantities for {grove_area} hectares" if grove_area else "Practical quantities"}
-- Include monitoring/inspection steps between treatment steps"""
-
-            client = genai.Client(api_key=GEMINI_API_KEY)
-            response = client.models.generate_content(model="gemini-2.0-flash", contents=prompt)
-            text = response.text.strip()
-            if "```json" in text:
-                text = text.split("```json")[1].split("```")[0].strip()
-            elif "```" in text:
-                text = text.split("```")[1].split("```")[0].strip()
-            data = json_module.loads(text)
-            return {
-                "recommendation": data.get("advice", ""),
-                "steps": data.get("steps", []),
-                "source": "gemini",
-                "context": {"weather": weather_data, "season": season, "groveName": grove_name, "groveArea": grove_area},
-            }
-
-        except Exception as e:
-            print(f"Gemini API error (falling back to local): {e}")
+        prompt = analysis_rules.build_recommendation_prompt(
+            disease_name=diseaseName, confidence=confidence, severity=severity,
+            grove_name=grove["name"], grove_area=grove["area"], season=season,
+            month_year=now.strftime("%B %Y"), weather_ctx=weather_context,
+            scans_ctx=grove["scans"], treatments_ctx=grove["treatments"], ndvi_ctx=grove["ndvi"])
+        result = _ask_gemini_recommendation(prompt, context)
+        if result is not None:
+            return result
 
     recommendation = generate_local_recommendation(diseaseName, confidence, severity, weather_context)
-
-    info = LOCAL_RECOMMENDATIONS.get(diseaseName, LOCAL_RECOMMENDATIONS["Healthy"])
-    fallback_steps = []
-    day_offsets = [0, 3, 7, 14, 21]
-    for i, action in enumerate(info["actions"]):
-        desc = action
-        if grove_area > 0:
-            desc += f" Coverage: {grove_area} hectares."
-        if weather_data and weather_data.get("temp", 20) > 35:
-            desc += " Apply in early morning or evening due to high temperature."
-        fallback_steps.append({
-            "title": action.split("\u2014")[0].split("(")[0].strip()[:50],
-            "description": desc,
-            "dayOffset": day_offsets[i] if i < len(day_offsets) else (i * 7),
-            "priority": "high" if i == 0 else "medium" if i < 3 else "low",
-        })
-
-    return {
-        "recommendation": recommendation,
-        "steps": fallback_steps,
-        "source": "local",
-        "context": {"weather": weather_data, "season": season, "groveName": grove_name, "groveArea": grove_area},
-    }
+    steps = analysis_rules.local_steps(
+        analysis_rules.local_actions(diseaseName, LOCAL_RECOMMENDATIONS), grove["area"], weather_data)
+    return analysis_rules.recommendation_response(recommendation, steps, context)
