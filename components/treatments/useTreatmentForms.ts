@@ -50,21 +50,6 @@ export function useLogForm({ groves, load }: TreatmentStore) {
   return { visible, setVisible, form, change, errors, submitting, submit };
 }
 
-/** Écrit dans le journal le traitement appliqué par une étape. */
-async function logStep(userId: string, { step, plan }: OpenStep, form: StepForm) {
-  await createTreatmentLog(toFormData({
-    userId,
-    groveId: plan.groveId,
-    groveName: plan.groveName,
-    date: today(),
-    treatmentType: 'other',
-    product: form.product || step.title,
-    quantity: form.quantity,
-    planId: plan.id,
-    stepId: step.id,
-  }, { targetDisease: plan.diseaseName, notes: form.notes }));
-}
-
 /** Fenêtre « Complete Step ». */
 export function useStepCompletion({ patchStep, refreshLogs }: TreatmentStore) {
   const [target, setTarget] = useState<OpenStep | null>(null);
@@ -80,17 +65,16 @@ export function useStepCompletion({ patchStep, refreshLogs }: TreatmentStore) {
   };
   const choosePhoto = (file: File | null) => setPhoto(file && { file, preview: URL.createObjectURL(file) });
 
-  const save = async (opened: OpenStep) => {
-    const { step, plan } = opened;
+  const save = async ({ step, plan }: OpenStep) => {
     const photoUrl = photo ? (await uploadStepPhoto(plan.id, step.id, photo.file)).photoUrl || '' : '';
     const done = { ...form, completed: true, completedAt: new Date().toISOString(), photoUrl };
     await updateTreatmentStep(plan.id, step.id, done);
 
-    const user = auth.currentUser;
-    if (user) await logStep(user.uid, opened, form);
     patchStep(plan.id, step.id, done);
     reset(null);
     toast.success('Step completed.');
+    // L'API a écrit la ligne du journal en enregistrant l'étape : il suffit de le relire.
+    const user = auth.currentUser;
     if (user) await refreshLogs(user.uid);
   };
 

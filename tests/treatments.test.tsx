@@ -222,7 +222,7 @@ describe('actions sur un plan', () => {
 });
 
 describe('terminer une étape', () => {
-  it('envoie la photo, enregistre et ajoute une ligne au journal', async () => {
+  it('envoie la photo, enregistre et relit le journal', async () => {
     api.uploadStepPhoto.mockResolvedValue({ photoUrl: 'https://exemple.test/neuve.jpg' });
     await afficher();
     ouvrir('p1');
@@ -241,10 +241,8 @@ describe('terminer une étape', () => {
     expect(api.updateTreatmentStep).toHaveBeenCalledWith('p1', 's1', {
       completed: true, completedAt: MAINTENANT.toISOString(), notes: 'Fait', photoUrl: 'https://exemple.test/neuve.jpg', product: 'Cuivre', quantity: '2L',
     });
-    expect(formulaire()).toEqual({
-      userId: 'u1', groveId: 'g1', groveName: 'Nord', date: '2026-12-26', treatmentType: 'other', product: 'Cuivre', quantity: '2L',
-      targetDisease: 'Peacock Spot', notes: 'Fait', planId: 'p1', stepId: 's1',
-    });
+    // L'API écrit elle-même la ligne du journal : la page n'en ajoute pas une deuxième.
+    expect(api.createTreatmentLog).not.toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalledWith('Step completed.');
     expect(api.fetchTreatmentLogs).toHaveBeenCalledTimes(2);
     expect(within(ligne('Étape 1')).getByText('Done')).toBeTruthy();
@@ -253,7 +251,6 @@ describe('terminer une étape', () => {
   });
 
   it('refuse une note trop longue, puis enregistre sans photo ni note', async () => {
-    api.fetchTreatmentPlans.mockResolvedValue({ plans: [{ ...actif(), diseaseName: '' }] });
     await afficher();
     ouvrir('p1');
     await cocher('Étape 1');
@@ -268,9 +265,7 @@ describe('terminer une étape', () => {
     remplir(screen.getByLabelText('Quantity'), '');
     await cliquer('Mark as Done');
     expect(api.uploadStepPhoto).not.toHaveBeenCalled();
-    expect(formulaire()).toEqual({
-      userId: 'u1', groveId: 'g1', groveName: 'Nord', date: '2026-12-26', treatmentType: 'other', product: 'Étape 1', quantity: '', planId: 'p1', stepId: 's1',
-    });
+    expect(api.updateTreatmentStep).toHaveBeenCalledWith('p1', 's1', expect.objectContaining({ completed: true, notes: '', photoUrl: '', product: '' }));
   });
 
   it("garde la fenêtre ouverte après une erreur, et la vide à l'annulation", async () => {
@@ -287,7 +282,7 @@ describe('terminer une étape', () => {
     expect((screen.getByLabelText('Notes (optional)') as HTMLTextAreaElement).value).toBe('');
   });
 
-  it("n'écrit pas dans le journal si la session est fermée, et montre l'attente", async () => {
+  it("ne relit pas le journal si la session est fermée, et montre l'attente", async () => {
     let finir!: (v: unknown) => void;
     api.updateTreatmentStep.mockReturnValue(new Promise((r) => { finir = r; }));
     await afficher();
@@ -297,7 +292,7 @@ describe('terminer une étape', () => {
     await cliquer('Mark as Done');
     expect(bouton('Completing...').disabled).toBe(true);
     await act(async () => finir({}));
-    expect(api.createTreatmentLog).not.toHaveBeenCalled();
+    expect(api.fetchTreatmentLogs).toHaveBeenCalledTimes(1);
     expect(within(ligne('Étape 1')).getByText('Done')).toBeTruthy();
   });
 });
