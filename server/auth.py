@@ -2,9 +2,10 @@
 
 import datetime
 import secrets
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Mapping, Optional, Tuple
 
-from fastapi import HTTPException, Request
+from fastapi import Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from firebase_admin import auth as firebase_auth
 
 from config import (
@@ -145,18 +146,61 @@ def _is_scheduler_call(request: Request) -> bool:
     )
 
 
-def require_authentication(request: Request) -> None:
-    """Guard applied to every router except /health (main.py).
+def require_authentication(request: Request) -> Optional[str]:
+    """Guard applied to every router except /health (main.py). Returns the authenticated user id.
 
     Without it, a route that forgets to check the token is open to everyone.
     Plain ``def``: token verification can block, so FastAPI runs it in a worker thread.
     """
     if not API_REQUIRE_AUTH or _is_scheduler_call(request):
-        return
+        return None
     auth_uid = get_authenticated_user_id(request, required=True)
     claimed_user_id = request.query_params.get("userId")
     if claimed_user_id and claimed_user_id != auth_uid:
         raise HTTPException(status_code=403, detail="Authenticated user does not match userId.")
+    return auth_uid
+
+
+# Identifier sent by the client -> Firestore collection whose documents hold their owner (``userId``).
+OWNED_FORM_FIELDS = {"groveId": "groves", "analysisId": "analysis_history"}
+OWNED_PATH_PARAMETERS = {"plan_id": "treatment_plans", "grove_id": "groves"}
+
+
+def _refuse_foreign_documents(owned_fields: Dict[str, str], values: Mapping[str, Any], auth_uid: str) -> None:
+    """403 if one of the identifiers designates someone else's document.
+
+    A missing document is left to the route, which answers 404 or works without it.
+    """
+    for field, collection in owned_fields.items():
+        document_id = values.get(field)
+        if not document_id:
+            continue
+        document = db.collection(collection).document(document_id).get()
+        if document.exists and document.to_dict().get("userId") != auth_uid:
+            raise HTTPException(status_code=403, detail="This document belongs to another user.")
+
+
+async def require_own_form(request: Request, auth_uid: Optional[str] = Depends(require_authentication)) -> None:
+    """Refuse a form sent for another user, or about another user's grove or analysis.
+
+    FastAPI has already parsed the form: ``request.form()`` returns it without reading the body again.
+    """
+    if auth_uid is None or "form" not in request.headers.get("content-type", ""):
+        return
+    form = await request.form()
+    if any(claimed != auth_uid for claimed in form.getlist("userId")):
+        raise HTTPException(status_code=403, detail="Authenticated user does not match userId.")
+    # Firestore reads block: run them outside the event loop.
+    await run_in_threadpool(_refuse_foreign_documents, OWNED_FORM_FIELDS, form, auth_uid)
+
+
+def require_document_owner(request: Request, auth_uid: Optional[str] = Depends(require_authentication)) -> None:
+    """Refuse a treatment plan or a grove of the address that belongs to someone else.
+
+    Plain ``def``: Firestore reads block, so FastAPI runs it in a worker thread.
+    """
+    if auth_uid is not None:
+        _refuse_foreign_documents(OWNED_PATH_PARAMETERS, request.path_params, auth_uid)
 
 
 def resolve_request_user_id(request: Request, claimed_user_id: Optional[str] = None, required: bool = False) -> str:

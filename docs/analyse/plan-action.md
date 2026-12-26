@@ -127,8 +127,8 @@ Lignes mises à jour le 26/12 : PA-03 à PA-10 et PA-27. Les autres décrivent l
 | PA-30 | 2 | **Corrigé**, PR à fusionner | Les 10 sont traités dans le code ; à confirmer par l'analyse Sonar de la PR |
 | PA-31 | 2 | **Corrigé** | `Settings` : CCN **48 → 10** au plus ; `SatelliteMap` : **35 → 6** ; `UAVInspections` : **34 → 10** ; `Treatments` : **31 → 8**. 85 tests écrits avant les découpages. Il reste **3** fonctions au-dessus de 15, maximum **29** (`Analysis`) : objectif atteint |
 | PA-32 | 2 | **Corrigé**, PR à fusionner | 75 tests ; lignes couvertes : `geo.ts` 100 %, `schemas.ts` 100 %, `apiService.ts` 67 % ; seuil de 60 % par fichier vérifié en CI |
-| PA-33 | 2 | **Corrigé**, PR à fusionner | 1 seule route publique, vérifiée par `test_authentication.py` et par `conteneurs-smoke`. Reste : vérifier qu'un plan de traitement appartient à l'utilisateur connecté |
-| PA-34 | 2 | **Corrigé**, PR à fusionner | 3 en-têtes sur 3, sur les pages, `/assets/` et les erreurs 404. Pas de CSP : elle peut bloquer Firebase ou la carte, et demande un essai de chaque page |
+| PA-33 | 2 | **Corrigé** | 1 seule route publique, vérifiée par `test_authentication.py` et par `conteneurs-smoke`. Un formulaire au nom d'un autre, ou sur le plan, la parcelle ou l'analyse d'un autre : 403 |
+| PA-34 | 2 | **Corrigé** | 3 en-têtes sur 3, sur les pages, `/assets/` et les erreurs 404. Pas de CSP : elle peut bloquer Firebase ou la carte, et demande un essai de chaque page |
 | PA-35 | 2 | **Corrigé** | 1 ligne par étape terminée |
 | PA-36 | 2 | **Corrigé** | La parcelle et sa suppression sont deux boutons, avec un nom lu par les lecteurs d'écran |
 
