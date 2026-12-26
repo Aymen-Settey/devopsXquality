@@ -1,5 +1,6 @@
 """Analysis & AI recommendation endpoints."""
 
+import logging
 import datetime
 import requests as http_requests
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Query
@@ -17,6 +18,7 @@ from services.notifications import send_push_if_allowed
 from services.errors import internal_error
 
 router = APIRouter()
+logger = logging.getLogger("oliveguard.analysis")
 
 
 def _auto_link_grove(user_id, latitude, longitude):
@@ -26,11 +28,11 @@ def _auto_link_grove(user_id, latitude, longitude):
         found = analysis_rules.grove_containing(
             latitude, longitude, ((gdoc.id, gdoc.to_dict()) for gdoc in user_groves))
         if found:
-            grove_id, grove_name = found
-            print(f"Auto-linked scan to grove: {grove_name} ({grove_id})")
+            grove_id, _ = found
+            logger.info("Scan auto-linked to grove %s", grove_id)
             return grove_id
-    except Exception as e:
-        print(f"Auto-detect grove error (non-fatal): {e}")
+    except Exception:
+        logger.warning("Grove auto-detection failed; scan not linked", exc_info=True)
     return None
 
 
@@ -198,8 +200,8 @@ def _ask_gemini_recommendation(prompt, context):
         response = client.models.generate_content(model="gemini-2.0-flash", contents=prompt)
         data = step_rules.parse_gemini_steps(response.text)
         return analysis_rules.gemini_recommendation(data, context)
-    except Exception as e:
-        print(f"Gemini API error (falling back to local): {e}")
+    except Exception:
+        logger.warning("Gemini recommendation failed; using local rules", exc_info=True)
         return None
 
 

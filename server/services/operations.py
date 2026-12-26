@@ -109,8 +109,8 @@ def schedule_operation_job_processing(job_id: str, delay_seconds: int = 0):
     def _run():
         try:
             process_operation_job(job_id)
-        except Exception as e:
-            print(f"Operation-job timer processing error for {job_id}: {e}")
+        except Exception:
+            log_error("processing a scheduled operation job")
 
     if delay_seconds <= 0:
         worker = threading.Thread(target=_run, daemon=True)

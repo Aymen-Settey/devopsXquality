@@ -1,5 +1,6 @@
 """Treatment plans, treatment logs, and grove timeline endpoints."""
 
+import logging
 import datetime
 from typing import Optional
 from fastapi import APIRouter, HTTPException, Query, Form, UploadFile, File
@@ -15,6 +16,7 @@ from services import treatments as step_rules
 from services.errors import internal_error
 
 router = APIRouter()
+logger = logging.getLogger("oliveguard.treatments")
 
 
 class StepUpdate(BaseModel):
@@ -59,8 +61,8 @@ def _ask_gemini(prompt):
             client = genai.Client(api_key=GEMINI_API_KEY)
             response = client.models.generate_content(model="gemini-2.0-flash", contents=prompt)
             return step_rules.parse_gemini_steps(response.text)
-    except Exception as e:
-        print(f"Gemini treatment generation failed (using fallback): {e}")
+    except Exception:
+        logger.warning("Gemini treatment generation failed; using default schedule", exc_info=True)
     return None
 
 
@@ -489,8 +491,8 @@ def _ndvi_events(grove_id: str) -> list:
             .collection("vi_timeseries").order_by("date", direction="DESCENDING").limit(10).get()
         for doc in ndvi_docs:
             events.append(step_rules.ndvi_event(doc.to_dict()))
-    except Exception as ndvi_err:
-        print(f"Warning: Could not fetch NDVI timeseries for grove {grove_id}: {ndvi_err}")
+    except Exception:
+        logger.warning("NDVI timeseries unavailable; timeline built without it", exc_info=True)
     return events
 
 

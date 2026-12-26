@@ -1,5 +1,6 @@
 """User role management, push tokens, and notification preferences."""
 
+import logging
 import datetime
 from typing import Optional
 from fastapi import APIRouter, HTTPException, Query, Request, Form
@@ -21,6 +22,7 @@ from services.notifications import get_user_prefs
 from services.errors import internal_error, public_message
 
 router = APIRouter()
+logger = logging.getLogger("oliveguard.users")
 
 
 class UserRoleUpdateRequest(BaseModel):
@@ -106,7 +108,7 @@ async def update_user_role(request: Request, payload: UserRoleUpdateRequest):
         except Exception as e:
             claims_synced = False
             claims_error = public_message(e)
-            print(f"Custom-claims sync warning for user {target_user_id}: {e}")
+            logger.warning("Custom-claims sync failed; role saved in Firestore only", exc_info=True)
 
         audit_operation("role-update", admin_user_id, "success", {
             "targetUserId": target_user_id,
