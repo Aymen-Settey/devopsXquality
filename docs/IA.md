@@ -603,6 +603,13 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
 - **Erreur rattrapée :** avec l'analyse HTTPS d'Avast réactivée, le conteneur de test ne pouvait plus installer `pytest`. Les 3 paquets de test ont été téléchargés par Windows (qui fait confiance au certificat d'Avast) puis installés hors ligne dans le conteneur, sans désactiver la vérification des certificats.
 - **Reste à faire :** `routers/analysis.py` et `routers/treatments.py` (points chauds de K) appellent aussi OpenWeather avec l'ancienne méthode ; à basculer sur `services/openweather.py` avec K.
 
+### 24/12/2026 — Dockerfiles multi-stage (backend et frontend)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Claude Code a écrit `server/Dockerfile`, `infra/frontend/Dockerfile` et `infra/frontend/nginx.conf`, modifié `compose.yaml` et `.dockerignore`, lancé les builds et les mesures sur mon poste, puis rédigé `docs/mesures/v1/conteneurs/image-multistage.md`.
+- **Tâche :** demande de A à la relecture de la PR #45 : le multi-stage est exigé par l'énoncé (§ 4.4) et par le barème (critère Conteneurisation). Backend : dépendances installées dans `/opt/venv` à l'étape de build, image d'exécution `python:3.12-slim` sans `pip`. Frontend : `vite build` à l'étape Node, fichiers servis par nginx non root (`nginx-unprivileged`) ; la configuration Firebase de démonstration passe en `build.args` dans `compose.yaml`.
+- **Vérifications faites :** mesure selon le protocole v0 (`git archive` du commit `04d1d3d`, build `--no-cache`, CONTENT SIZE). Backend : 1 486 385 953 octets (−0,07 % par rapport à la v1 intermédiaire, −82,9 % par rapport à v0). Frontend : 26 130 317 octets contre 208 833 968 avant (−87,5 %). Pile complète : 3 services healthy, seed terminé, connexion au compte de démonstration et 7 alertes lues ; tableau de bord vérifié dans le navigateur.
+- **Erreur rattrapée :** le frontend restait « unhealthy » : dans le conteneur, `localhost` désigne `::1` (IPv6) et nginx n'écoutait qu'en IPv4. Ajout de `listen [::]:3000;`.
+- **Limite :** le gain de taille du backend est négligeable ; l'intérêt du multi-stage y est l'absence de `pip` à l'exécution. Mesure à refaire sur `v1-final`.
 ### 23/12/2026 — Mesure intermédiaire de la taille de l'image backend
 
 - **Outil :** Claude Code (modèle Claude), dans VS Code. Claude Code a lancé le build et les commandes de mesure sur mon poste, puis rédigé `docs/mesures/v1/conteneurs/image-backend.md` et `pip-freeze-image-v1.txt`.

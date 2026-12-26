@@ -98,15 +98,14 @@ services:
     build:
       context: .
       dockerfile: infra/frontend/Dockerfile
-    environment:
-      # Configuration web Firebase de démonstration : aucune valeur réelle n'est nécessaire avec
-      # l'émulateur, mais le SDK refuse une clé d'API vide.
-      VITE_FIREBASE_API_KEY: demo-api-key
-      VITE_FIREBASE_AUTH_DOMAIN: ${FIREBASE_PROJECT_ID:-demo-oliveguard}.firebaseapp.com
-      VITE_FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-demo-oliveguard}
-      VITE_FIREBASE_STORAGE_BUCKET: ${FIREBASE_PROJECT_ID:-demo-oliveguard}.appspot.com
-      VITE_FIREBASE_MESSAGING_SENDER_ID: "0"
-      VITE_FIREBASE_APP_ID: demo-app-id
+      # Configuration web Firebase de démonstration, sans valeur réelle ; Vite l'écrit dans les
+      # fichiers au build. La clé d'API de démonstration est dans .env.emulator.
+      args:
+        VITE_FIREBASE_AUTH_DOMAIN: ${FIREBASE_PROJECT_ID:-demo-oliveguard}.firebaseapp.com
+        VITE_FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-demo-oliveguard}
+        VITE_FIREBASE_STORAGE_BUCKET: ${FIREBASE_PROJECT_ID:-demo-oliveguard}.appspot.com
+        VITE_FIREBASE_MESSAGING_SENDER_ID: "0"
+        VITE_FIREBASE_APP_ID: demo-app-id
     ports:
       - "3000:3000"
     depends_on:
@@ -115,7 +114,7 @@ services:
       seed:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://localhost:3000').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test: ["CMD", "wget", "--quiet", "--spider", "http://localhost:3000/"]
       interval: 5s
       timeout: 3s
       retries: 30
