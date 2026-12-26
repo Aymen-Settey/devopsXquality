@@ -768,6 +768,15 @@ Bilan de mon usage de l'IA (Claude Code), demandé par l'énoncé (§ XI). Il s'
 - **Tests modifiés :** `tests/test_analysis.py` (K) : le test « envoi d'image en erreur → 500 » décrivait le défaut v0 ; il vérifie maintenant le diagnostic sans image et la ligne de journal ; un test vérifie le délai passé à Cloudinary. `tests/test_internal_errors_routes.py` (M) : le faux modèle lève le refus 429 comme les autres fonctions, car le modèle tourne maintenant avant Cloudinary. Suite backend : 454 tests réussis.
 - **Choix :** OpenWeather n'est pas changé dans ces fichiers : il est déjà toléré (délai de 5 s, repli), et une dizaine de tests de K vérifient l'URL appelée. Les autres routers en `async def` (alerts, operations, uav, users) sont laissés, en limite écrite.
 
+### 26/12/2026 — Mesure officielle de tolérance aux pannes v1 (PA-14)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Claude Code m'a guidé commande par commande, a lu les résultats et les journaux masqués, et a rédigé `docs/mesures/v1/fiabilite/tolerance-pannes.md` et la ligne Tolérance de ma section du rapport (`docs/mesures/v1/interpretation/fiabilite.md`). **C'est moi qui ai lancé la mesure**, avec les secrets de mon poste, que Claude Code n'a pas lus.
+- **Résultat :** 5/5 services tolérés sur l'image de `develop` `642c47e`, contre 1/5 en v0. Chaque coupure est vérifiée dans le journal de l'API. Aucune clé (`appid=`, `AIza`) n'apparaît dans les résultats.
+- **Réglages du projet Firebase de mesure (console, sans code) :** activation d'Authentication (`CONFIGURATION_NOT_FOUND`) et ajout d'une application web, pour avoir une clé d'API web du même projet (`CREDENTIAL_MISMATCH` avec la clé d'un autre projet).
+- **Erreur de l'IA rattrapée (1) :** ma modification du script pour le jeton (#86) créait le fichier d'en-tête avec `mktemp`, sous `/tmp`. Sous Git Bash, `curl` et `python` sont des programmes Windows natifs et ne voient pas ce chemin. La première exécution a échoué (`curl: option -H: error`, `FileNotFoundError`). Le test de la #86 sur la pile de staging ne l'avait pas montré. Correction avec `cygpath -m`. Les résultats de la première exécution ont été écartés et la mesure a été refaite.
+- **Erreur rattrapée (2) :** le nettoyage (`tolerance-pannes-donnees.py supprimer`) plantait sur l'analyse enregistrée pendant la coupure Cloudinary. Son `imageUrl` vaut `null` depuis la #89, et `.get("imageUrl", "")` renvoie alors `None`. Corrigé (`… or ""`), puis relancé : le compte, la parcelle, 2 analyses, 1 image Cloudinary et 2 alertes ont été effacés.
+- **Limite :** Sentinel Hub (identifiants invalides) et Gemini (modèle `gemini-2.0-flash` en 404) ne fonctionnent pas même sans coupure, comme en v0. La mesure prouve que l'API tolère leur panne, pas qu'elle rend ces services.
+
 ## M — Malek Fitouri
 
 Outil pour toutes les entrées : Claude Code (modèle Claude). Le code et les textes des PR sont écrits par l'IA, à ma demande.

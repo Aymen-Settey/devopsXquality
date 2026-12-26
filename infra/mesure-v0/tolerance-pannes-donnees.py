@@ -91,7 +91,9 @@ def supprimer():
     for nom in ("analysis_history", "alerts", "operation_logs"):
         n = 0
         for doc in db.collection(nom).where("userId", "==", USER_ID).stream():
-            url = (doc.to_dict() or {}).get("imageUrl", "")
+            # imageUrl vaut null (None) quand l'envoi Cloudinary a échoué (v1, PA-14) :
+            # l'analyse est quand même enregistrée, sans image à effacer.
+            url = (doc.to_dict() or {}).get("imageUrl") or ""
             if nom == "analysis_history" and "/olive_analysis/" in url:
                 public_id = "olive_analysis/" + url.rsplit("/olive_analysis/", 1)[1].rsplit(".", 1)[0]
                 print(f"  Cloudinary {public_id} :", cloudinary.uploader.destroy(public_id).get("result"))
