@@ -49,8 +49,8 @@ def configure(level: str | None = None, stream=None) -> logging.Logger:
         handler.setFormatter(logging.Formatter(FORMAT, DATE_FORMAT))
         handler.addFilter(_RequestIdFilter())
         logger.addHandler(handler)
-        # Pas de double affichage par le journal racine (uvicorn a le sien).
-        logger.propagate = False
+        # Les lignes remontent aussi au journal racine (propagation par défaut) : ni l'API ni uvicorn
+        # n'y mettent de handler, donc pas de double affichage, et caplog (pytest) les voit.
     logger.setLevel((level or os.getenv("LOG_LEVEL", "INFO")).upper())
     return logger
 

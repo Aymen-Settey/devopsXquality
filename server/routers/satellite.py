@@ -13,6 +13,7 @@ from auth import (
     get_grove_and_authorize, audit_operation,
 )
 from satellite import get_ndvi_timeseries, get_ndvi_map, SentinelHubUnavailable
+from services.errors import internal_error, public_message
 
 router = APIRouter()
 logger = logging.getLogger("oliveguard.satellite")
@@ -75,8 +76,7 @@ def grove_ndvi_timeseries(grove_id: str, start_date: str, end_date: str, request
     except HTTPException:
         raise
     except Exception as e:
-        print(f"Error fetching NDVI timeseries: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("fetching NDVI timeseries") from e
 
 
 @router.get("/groves/{grove_id}/ndvi-map")
@@ -98,8 +98,7 @@ def grove_ndvi_map(grove_id: str, date: str, request: Request):
     except HTTPException:
         raise
     except Exception as e:
-        print(f"Error fetching NDVI map: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("fetching NDVI map") from e
 
 
 @router.post("/groves/{grove_id}/sync-satellite")
@@ -158,7 +157,6 @@ def sync_grove_satellite(grove_id: str, request: Request):
     except Exception as e:
         audit_operation("sync-satellite", effective_user_id, "error", {
             "groveId": grove_id,
-            "error": str(e),
+            "error": public_message(e),
         })
-        print(f"Error syncing satellite data: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("syncing satellite data") from e

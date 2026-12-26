@@ -32,8 +32,11 @@ from services.orthomosaic import (
     stream_to_disk, inspect_and_preview,
     OrthomosaicValidationError, MAX_UPLOAD_BYTES,
 )
+from services.errors import ClientMessageError, internal_error, log_error, public_message
 
 router = APIRouter()
+
+TREE_DETECTION_UNAVAILABLE = "Détection des arbres indisponible. Réessayez plus tard."
 
 
 def _load_inspection_for_user(inspection_id: str, user_id: str):
@@ -123,15 +126,17 @@ async def create_flight_plan(payload: FlightPlanRequest, request: Request):
             "error": str(e.detail),
         })
         raise
+    except ClientMessageError as e:
+        raise HTTPException(status_code=400, detail=public_message(e)) from e
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        log_error("reading flight plan parameters")
+        raise HTTPException(status_code=400, detail="Invalid flight plan parameters.") from e
     except Exception as e:
         audit_operation("uav-flight-plan", effective_user_id, "error", {
             "groveId": payload.groveId,
-            "error": str(e),
+            "error": public_message(e),
         })
-        print(f"Error generating UAV flight plan: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("generating UAV flight plan") from e
 
 
 # ─── Phase 2: orthomosaic upload ─────────────────────────────────────────────
@@ -174,7 +179,7 @@ async def upload_orthomosaic(
         try:
             disk_path, file_size = stream_to_disk(file, inspection_id, file.filename or "ortho.tif")
         except OrthomosaicValidationError as e:
-            raise HTTPException(status_code=400, detail=str(e))
+            raise HTTPException(status_code=400, detail=public_message(e)) from e
 
         try:
             meta = inspect_and_preview(
@@ -184,10 +189,10 @@ async def upload_orthomosaic(
             )
         except OrthomosaicValidationError as e:
             disk_path.unlink(missing_ok=True)
-            raise HTTPException(status_code=400, detail=str(e))
+            raise HTTPException(status_code=400, detail=public_message(e)) from e
         except Exception as e:
             disk_path.unlink(missing_ok=True)
-            raise HTTPException(status_code=500, detail=f"Failed to read orthomosaic: {e}")
+            raise internal_error("reading orthomosaic") from e
 
         artifact_id = f"ortho-{uuid.uuid4().hex[:12]}"
         uploaded_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
@@ -241,10 +246,9 @@ async def upload_orthomosaic(
     except Exception as e:
         audit_operation("uav-upload", effective_user_id, "error", {
             "inspectionId": inspection_id,
-            "error": str(e),
+            "error": public_message(e),
         })
-        print(f"Error uploading orthomosaic: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("uploading orthomosaic") from e
 
 
 # ─── Phase 3 + 4: tree-crown analysis ────────────────────────────────────────
@@ -313,16 +317,15 @@ async def analyze_inspection(
             )
         except Exception as e:
             ref.update({"processingStatus": "uploaded"})
-            raise HTTPException(
-                status_code=503,
-                detail=f"Crown segmentation module unavailable: {e}",
-            )
+            log_error("importing the tree detection module")
+            raise HTTPException(status_code=503, detail=TREE_DETECTION_UNAVAILABLE) from e
 
         try:
             crowns = segment_crowns(raster_path)
         except CrownSegmentationUnavailable as e:
             ref.update({"processingStatus": "uploaded"})
-            raise HTTPException(status_code=503, detail=str(e))
+            log_error("loading the tree detection model")
+            raise HTTPException(status_code=503, detail=TREE_DETECTION_UNAVAILABLE) from e
         except FileNotFoundError:
             ref.update({"processingStatus": "uploaded"})
             raise HTTPException(
@@ -331,7 +334,7 @@ async def analyze_inspection(
             )
         except Exception as e:
             ref.update({"processingStatus": "uploaded"})
-            raise HTTPException(status_code=500, detail=f"Segmentation failed: {e}")
+            raise internal_error("detecting trees") from e
 
         if not crowns:
             ref.update({
@@ -426,10 +429,9 @@ async def analyze_inspection(
     except Exception as e:
         audit_operation("uav-analyze", effective_user_id, "error", {
             "inspectionId": inspection_id,
-            "error": str(e),
+            "error": public_message(e),
         })
-        print(f"Error analyzing UAV inspection: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("analyzing UAV inspection") from e
 
 
 @router.get("/uav/{inspection_id}/trees")
