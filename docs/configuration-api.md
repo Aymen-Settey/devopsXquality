@@ -36,7 +36,7 @@ API_OPERATION_JOB_BASE_BACKOFF_SECONDS=30
 API_OPERATION_JOB_MAX_BACKOFF_SECONDS=600
 ```
 
-`API_REQUIRE_AUTH` is `true` by default: every endpoint except `GET /health` requires a valid Firebase ID token in the `Authorization: Bearer <token>` header (401 otherwise). A `userId` query parameter that does not match the token is refused (403). The only other exception is `POST /jobs/operations/schedules/run-due` called by the scheduler, when `API_SCHEDULE_RUN_DUE_REQUIRE_SECRET=true`: the shared secret replaces the token.
+`API_REQUIRE_AUTH` is `true` by default: every endpoint except `GET /health` requires a valid Firebase ID token in the `Authorization: Bearer <token>` header (401 otherwise). A `userId` that does not match the token is refused (403), in the query string or in a form. On the treatment routes, a plan (`plan_id`) or a grove (`grove_id`) owned by another user is refused too (403). The only other exception is `POST /jobs/operations/schedules/run-due` called by the scheduler, when `API_SCHEDULE_RUN_DUE_REQUIRE_SECRET=true`: the shared secret replaces the token.
 
 When `API_ENFORCE_OPERATOR_ROLE=true`, sensitive operational endpoints require an operator role in addition to auth:
 - `POST /groves/{grove_id}/sync-satellite`
