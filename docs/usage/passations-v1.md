@@ -7,8 +7,8 @@
 | Mesure | v0 (5 participants) | **v1 (3 participants)** | Cible | Lecture |
 |---|---|---|---|---|
 | SUS moyen | 62,5 (IC 95 % : 34,1 à 90,9) | **76,7** (écart-type 11,3 ; IC 95 % : 48,7 à 100) | ≥ 68 | moyenne au-dessus de la cible, **mais non concluante** (voir § 2) |
-| Tâches T1 à T4 réussies | 18/20 (90 %) | **12/12 (100 %)**, toutes sans difficulté | ≥ 95 % | atteint sur 3 participants |
-| Temps médian de T3 | 150 s | **51 s** | ≤ 120 s | atteint |
+| Tâches T1 à T4 réussies | 18/20 (90 %) | **12/12 (100 %)**, toutes sans difficulté | ≥ 95 % (19/20) | favorable mais **non concluant** : 3 participants sur les 5 du contrat |
+| Temps médian de T3 | 150 s | **51 s** | ≤ 120 s | favorable mais **non concluant** : 3 participants sur les 5 du contrat |
 | Temps médians T1 · T2 · T4 | 118 · 100 · 164 s | 31 · 12 · 22 s | — | — |
 
 | Participant | Profil | SUS | Gêne citée | Recommande |

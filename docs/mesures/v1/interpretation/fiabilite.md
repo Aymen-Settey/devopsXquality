@@ -9,7 +9,7 @@
 
 | Sous-caractéristique (ISO/IEC 25010:2023) | Mesure | v0 | v1 | Seuil v1 | Atteint | Action (plan) |
 |---|---|---|---|---|---|---|
-| Absence de défaillance | Note de fiabilité Sonar | **C** | **A** (SonarQube local 26.11, 0 bug ; SonarCloud donne aussi A) | A | oui | PA-16 (backend), M (frontend) |
+| Absence de défaillance | Note de fiabilité Sonar | **C** | **A** (SonarQube local 26.11, 0 bug ; SonarCloud donne aussi A) | A | oui | PA-16 (backend), PA-30 (frontend, A) |
 | Absence de défaillance | Bugs Sonar dans `server/` | **6** `S7499` | **0** | 0 | oui, **mais** voir § 2.1 | PA-16 |
 | Disponibilité | Endpoint de santé ; démarrages vérifiés | **0 ; 0 %** | `/health` 200 ; vérifiés à chaque PR (`conteneurs-smoke`) et à chaque déploiement (`deploy.sh`) | `/health` 200 ; 100 % | oui | PA-12 |
 | Disponibilité | Services « healthy » au démarrage | **0/3** | **3/3** | 3/3 | oui | PA-11, PA-12 |
@@ -68,7 +68,7 @@ Mesure officielle : `docs/mesures/v1/fiabilite/tolerance-pannes.md`, faite le 26
 
 | Acquis | Verrou | Où |
 |---|---|---|
-| Démarrage vérifié | job `conteneurs-smoke` : le pipeline échoue si un service n'est pas « healthy » ou si `/health` ne répond pas 200 | `.github/workflows/ci.yml` ; à ajouter aux contrôles requis de `develop` (A) |
+| Démarrage vérifié | job `conteneurs-smoke` : le pipeline échoue si un service n'est pas « healthy » ou si `/health` ne répond pas 200 | `.github/workflows/ci.yml` ; contrôle requis sur `develop` (protection de branche) |
 | Pas de bug de fiabilité | Quality Gate SonarCloud bloquant (note de fiabilité A sur le nouveau code) | `sonar-project.properties`, PA-03 (A) |
 | Pas d'erreur interne renvoyée au client | test qui parcourt toutes les routes avec une panne provoquée | `server/tests/test_internal_errors_routes.py` (M) |
 | Firebase, Cloudinary, OpenWeather, Sentinel Hub tolérés | tests de panne de chaque service | `test_firestore_tolerance.py`, `test_analysis.py`, `test_weather_tolerance.py`, `test_satellite_tolerance.py` |
