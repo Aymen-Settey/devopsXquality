@@ -121,7 +121,7 @@ Lignes mises à jour le 26/12 : PA-03 à PA-10 et PA-27. Les autres décrivent l
 | PA-28 | 2 | **Corrigé**, PR à fusionner | Les 12 sont traitées dans le code ; à confirmer par l'analyse Sonar de la PR |
 | PA-29 | 2 | **Fait** | 0 erreur, bloquant (#15) |
 | PA-30 | 2 | **Corrigé**, PR à fusionner | Les 10 sont traités dans le code ; à confirmer par l'analyse Sonar de la PR |
-| PA-31 | 2 | En cours | `Settings` : CCN **48 → 10** au plus ; `SatelliteMap` : **35 → 6** au plus. 37 tests écrits avant les découpages. Reste **8** fonctions au-dessus de 15, maximum **34** (`UAVInspections`). Reste : `UAVInspections` et `Treatments` |
+| PA-31 | 2 | En cours | `Settings` : CCN **48 → 10** au plus ; `SatelliteMap` : **35 → 6** ; `UAVInspections` : **34 → 10**. 62 tests écrits avant les découpages. Reste **6** fonctions au-dessus de 15, maximum **31** (`Treatments`). Reste : `Treatments` |
 | PA-32 | 2 | **Corrigé**, PR à fusionner | 75 tests ; lignes couvertes : `geo.ts` 100 %, `schemas.ts` 100 %, `apiService.ts` 67 % ; seuil de 60 % par fichier vérifié en CI |
 
 Sources : SonarQube Cloud (projet `Aymen-Settey_devopsXquality`, branche `develop`), `npm audit`, `pip-audit`, Trivy, Gitleaks, Vitest, `git grep` et `git diff v0-baseline`, les 24 et 25/12/2026. Ces valeurs servent au suivi ; les mesures v1 seront refaites sur `v1-final` avec les outils de v0.
