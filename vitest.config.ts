@@ -4,11 +4,11 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     environment: 'node',
-    include: ['tests/**/*.test.ts'],
+    include: ['tests/**/*.test.{ts,tsx}'],
     coverage: {
       provider: 'v8',
-      // Les trois modules visés par le plan d'action : logique pure, sans interface.
-      include: ['utils/geo.ts', 'utils/schemas.ts', 'services/apiService.ts'],
+      // Modules de PA-32 (logique pure), puis page Settings découpée par PA-31.
+      include: ['utils/geo.ts', 'utils/schemas.ts', 'services/apiService.ts', 'utils/settings.ts', 'pages/Settings.tsx', 'components/settings/**'],
       reporter: ['text', 'lcovonly'],
       reportsDirectory: 'coverage',
       // Seuil du contrat qualité, vérifié fichier par fichier : la commande échoue en dessous.
