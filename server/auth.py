@@ -136,6 +136,29 @@ def get_authenticated_user_id(request: Request, required: bool = False) -> Optio
     return uid
 
 
+def _is_scheduler_call(request: Request) -> bool:
+    """Cron call to run-due: it has no user token, the route checks its shared secret instead."""
+    return (
+        API_SCHEDULE_RUN_DUE_REQUIRE_SECRET
+        and request.url.path == "/jobs/operations/schedules/run-due"
+        and "x-operation-scheduler-secret" in request.headers
+    )
+
+
+def require_authentication(request: Request) -> None:
+    """Guard applied to every router except /health (main.py).
+
+    Without it, a route that forgets to check the token is open to everyone.
+    Plain ``def``: token verification can block, so FastAPI runs it in a worker thread.
+    """
+    if not API_REQUIRE_AUTH or _is_scheduler_call(request):
+        return
+    auth_uid = get_authenticated_user_id(request, required=True)
+    claimed_user_id = request.query_params.get("userId")
+    if claimed_user_id and claimed_user_id != auth_uid:
+        raise HTTPException(status_code=403, detail="Authenticated user does not match userId.")
+
+
 def resolve_request_user_id(request: Request, claimed_user_id: Optional[str] = None, required: bool = False) -> str:
     auth_uid = get_authenticated_user_id(request, required=required)
     if auth_uid and claimed_user_id and auth_uid != claimed_user_id:

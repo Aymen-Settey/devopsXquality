@@ -5,20 +5,27 @@ Shared configuration lives in ``config.py``; helpers in ``utils.py``,
 ``auth.py``, and the ``services/`` and ``ml/`` packages.
 """
 
+from fastapi import Depends
+
+from auth import require_authentication
 from config import app
 
 from routers import analysis, weather, satellite, alerts, operations, users, treatments, uav, bench, health
 
+# Seule route publique : Docker et le déploiement l'appellent sans compte.
 app.include_router(health.router)
-app.include_router(analysis.router)
-app.include_router(weather.router)
-app.include_router(satellite.router)
-app.include_router(alerts.router)
-app.include_router(operations.router)
-app.include_router(users.router)
-app.include_router(treatments.router)
-app.include_router(uav.router)
-app.include_router(bench.router)
+
+# Toutes les autres routes exigent un jeton Firebase valide (API_REQUIRE_AUTH, true par défaut).
+PROTECTED = [Depends(require_authentication)]
+app.include_router(analysis.router, dependencies=PROTECTED)
+app.include_router(weather.router, dependencies=PROTECTED)
+app.include_router(satellite.router, dependencies=PROTECTED)
+app.include_router(alerts.router, dependencies=PROTECTED)
+app.include_router(operations.router, dependencies=PROTECTED)
+app.include_router(users.router, dependencies=PROTECTED)
+app.include_router(treatments.router, dependencies=PROTECTED)
+app.include_router(uav.router, dependencies=PROTECTED)
+app.include_router(bench.router, dependencies=PROTECTED)
 
 if __name__ == "__main__":
     import uvicorn
