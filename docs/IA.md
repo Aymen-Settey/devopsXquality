@@ -43,6 +43,24 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
   2. **Justification non sourcée** (« téléphone et réseau mobile ») absente de la fiche de cadrage : retirée.
   3. **« 53 à 60 selon le passage »** : ce sont des médianes ; les passages isolés vont de 46 à 69. Corrigé.
 
+### 24/12/2026 — Relecture des PR ouvertes et plan d'action consolidé
+
+- **Tâche :** 11 relectures de PR rédigées par l'IA et publiées depuis mon compte, après mon accord ; `docs/analyse/plan-action.md`, qui réunit les lignes de K, de L, de M et les miennes (32 lignes).
+- **Conservé :** les défauts et les cibles des plans de K et de L, repris sans changement ; les valeurs v0, relues dans les rapports archivés.
+- **Erreurs de l'IA rattrapées :**
+  1. **`Web:S5725` mal attribuée** : le plan disait que cette vulnérabilité disparaîtrait avec Tailwind (PA-09). L'API SonarQube Cloud désigne la ligne de Leaflet : corrigée à part (PA-28).
+  2. **PA-30 mal décrite** (« erreurs ignorées ») : la lecture du code montre que les 9 fonctions attrapent déjà leurs erreurs. Défaut reformulé.
+
+### 25/12/2026 — Sécurité, tests frontend et phase Analyze (lignes reprises de M)
+
+- **Tâche :** corrections PA-24 à PA-28 et PA-30, tests Vitest (PA-32), contrôles de sécurité bloquants dans `ci.yml` ; Pareto et Ishikawa « sécurité et frontend » et « interaction », avec `scripts/pareto_interface_securite.py` ; calcul du SUS (`scripts/analyser_usage.py`) ; `interpretation/securite.md` ; cibles ajoutées au contrat (§ 1, 3, 4 et 5).
+- **Décidé par moi :** retirer les deux paquets npm inutilisés ; compter les 5 participants dans le SUS ; ne garder dans le contrat que les cibles utiles à la soutenance ; reprendre les lignes de Malek pour tenir le délai.
+- **Vérifications :** `npm audit`, `pip-audit`, Trivy, Gitleaks, `tsc`, build et 75 tests exécutés sur mon poste ; pages `/login` et `/signup` ouvertes dans un navigateur ; test négatif : longitude et latitude inversées exprès dans `geo.ts`, 2 tests échouent ; Pareto comparés aux sources par `--verifier`.
+- **Rejeté :** la mise à jour de `transformers` vers 5.25.0. Elle corrige une faille, mais fait revenir `deepforest` de 2.1.0 à 1.5.2 (exception documentée dans `docs/mesures/v1/securite/dependances.md`).
+- **Erreurs de l'IA rattrapées :**
+  1. **« Aucun message de succès dans l'application »** : `git grep` en trouve un dans `History.tsx`. Limité à `Analysis.tsx` et `Treatments.tsx`.
+  2. **« Un Pareto des failles npm n'a pas d'intérêt car il y a une faille par paquet »** : `npm audit` compte des paquets, pas des failles. Explication corrigée.
+
 ## K — Khouloud Hammadi
 
 ### 04/12/2026 — Interprétation v0 de la maintenabilité du backend
@@ -158,6 +176,309 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
 - **Point signalé par l'IA :** la restriction exclut aussi 3 fonctions de plus de 60 NLOC qui ne figuraient pas dans la liste des fichiers laissés en l'état, car leur CCN est ≤ 15 : `services/orthomosaic.py` `inspect_and_preview` (106), `routers/alerts.py` `check_alerts` (78) et `routers/users.py` `update_user_role` (68). Elles sont nommées dans la note, plutôt que de disparaître sans le dire.
 - **Ordre :** mon entrée du 06/12 avait été placée avant celle du 05/12 de L ; elle a été remise dans l'ordre chronologique, sans changer le contenu.
 
+### 25/12/2026 — Improve : tests unitaires de `routers/treatments.py` (avant refonte)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** écrire des tests avant toute refonte du point chaud `routers/treatments.py`, sans modifier le code applicatif. Fichier créé : `server/tests/test_treatments.py`.
+- **Méthode :** la même que les tests de L (`test_weather_tolerance.py`, `test_satellite_tolerance.py`, `test_health.py`). `config`, `cloudinary` et `requests.get` sont remplacés par `sys.modules` et `monkeypatch`, et Firestore par un faux en mémoire. Aucun mode `EXTERNAL_APIS` n'a été ajouté. `utils.haversine_meters` et `ml.constants` sont les vrais modules.
+- **Couverture :** 12 fonctions de test, soit 16 cas.
+  - `update_treatment_step` :
+    - ordre obligatoire des étapes : 400, sans aucune écriture ;
+    - distance GPS ;
+    - type de traitement déduit du titre (5 cas) ;
+    - journal créé à la fin d'une étape ;
+    - produit et notes saisis ;
+    - retour du plan en « active » quand on annule une étape.
+  - `ai_generate_treatment_plan` : modèle de secours, avec et sans météo.
+  - `grove_timeline` : fusion et tri, limite, erreur NDVI tolérée.
+- **Bug connu :** modifier seulement le titre d'une étape repasse un plan terminé en « active ». Le test est marqué `xfail(strict=True)` avec son explication. La correction viendra dans une PR `fix:` séparée.
+- **Résultats** (conteneur `python:3.12-slim` + `requirements.lock`, `pytest --cov=.`) :
+  - `routers/treatments.py` : **0 % avant** (433 lignes, 433 non couvertes), **48 % après** (223 lignes non couvertes) ;
+  - suite complète : 38 réussis, 1 xfail, 0 échec ;
+  - les 23 tests existants passent toujours.
+- **Reste à faire :** le plan d'action vise ≥ 60 % par point chaud, plus ≥ 2 tests d'intégration. Les 48 % ne l'atteignent pas : les routes `confirm`, `get`, `delete`, `complete`, `archive` et `treatment-logs` ne faisaient pas partie du périmètre demandé.
+- **Erreurs de l'IA rattrapées :**
+  1. **Mauvais nombre de tests existants.** J'avais annoncé 21 tests existants, mais le lancement en compte 23 (health 2, satellite 6, uav 9, weather 6). J'avais compté 5 tests pour satellite et 5 pour weather.
+  2. **Installation interminable.** Le premier lancement installait `requirements.txt`, non figé : PyTorch avec CUDA, plus de 2,5 Go, toujours en cours après 24 min. Il a été arrêté, et l'installation refaite depuis `requirements.lock`, figé avec empreintes et PyTorch CPU.
+  3. **Bibliothèque système manquante.** `python:3.12-slim` n'a pas `libexpat1`, dont rasterio a besoin : la collecte de `test_uav_smoke.py` échouait. Ajouté par `apt-get`, comme dans `server/Dockerfile`.
+
+### 25/12/2026 — Improve (PA-22) : tests des routes simples de `routers/treatments.py`
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** atteindre la cible du contrat (≥ 60 % de couverture par point chaud) sur `routers/treatments.py`, sans toucher au code applicatif. Routes ajoutées : `confirm`, `GET /treatment-plans`, suppression d'une étape, suppression d'un plan, `complete`, `archive`, `unarchive`, `POST` et `GET /treatment-logs`.
+- **Méthode :** même fichier et même faux Firestore. Ajouts au faux : `delete()` et `reference`, nécessaires aux suppressions.
+- **22 cas ajoutés**, dont :
+  - le plan et ses étapes enregistrés : ordre, titre par défaut, échéance dayOffset ou idx × 3 jours ;
+  - renumérotation des étapes après une suppression ;
+  - un plan supprimé avec toutes ses étapes, sans toucher aux autres plans ;
+  - 404 sans aucune écriture, sur 6 routes ;
+  - 7 transitions de statut autorisées ou refusées (400) ;
+  - météo demandée au centre du verger (lat 36,5, lon 10,5) et photo envoyée à Cloudinary (faux) ;
+  - filtre et tri des journaux.
+- **Résultats** (conteneur `python:3.12-slim` + `requirements.lock`, cache pip dans le volume `oliveguard-pip-cache`, `pytest --cov=.`) :
+  - `routers/treatments.py` : 0 % (v0) → 48 % (entrée précédente) → **84 %** (70 lignes non couvertes sur 433) ;
+  - suite complète : **60 réussis, 1 xfail, 0 échec** ;
+  - les 23 tests existants passent toujours.
+- **Non couvert :**
+  - la branche Gemini (l. 140-151) ;
+  - les `except` génériques qui renvoient 500 ;
+  - la route `upload-photo` (hors liste demandée).
+- **Rattachement :** ligne **PA-22** du plan consolidé (`docs/analyse/plan-action.md`, § 3, sur `origin/develop`). Elle demande aussi ≥ 2 tests d'intégration, dont un contre l'émulateur Firebase : ils restent à faire.
+- **Erreur de l'IA rattrapée** (rappel de l'entrée précédente) : j'avais annoncé 21 tests existants, mais pytest en compte 23 (health 2, satellite 6, uav 9, weather 6).
+
+### 25/12/2026 — Fix (PA-22) : statut du plan après modification du seul titre d'une étape
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Bug** (trouvé par les tests de PA-22) : dans `update_treatment_step`, `if not body.completed:` est vrai aussi quand `completed` vaut `None`. Modifier seulement le titre d'une étape repassait donc un plan terminé en « active ».
+- **Correction :** une seule ligne, `if not body.completed:` → `if body.completed is False:` (`server/routers/treatments.py`, l. 357). Aucune autre modification : ni refonte, ni nouvelle fonctionnalité.
+- **Test :** marqueur `xfail(strict=True)` retiré de `test_modifier_seulement_le_titre_ne_change_pas_le_statut_du_plan`. Le test d'annulation (`completed=False` → plan « active ») vérifie que le comportement voulu est conservé.
+- **Résultat** (conteneur `python:3.12-slim` + `requirements.lock`, volume `oliveguard-pip-cache`) : **61 réussis, 0 échec, 0 xfail**. Le test qui était xfail passe. `routers/treatments.py` reste à 84 %.
+
+### 25/12/2026 — Refonte (PA-19, PA-20, PA-21) : `update_treatment_step`
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** réduire la complexité de `update_treatment_step` sans changer son comportement.
+  - **Fonctions pures** extraites dans `server/services/treatments.py` : `previous_steps_incomplete`, `build_step_update`, `completion_location`, `distance_from_scan`, `distance_field`, `should_reopen_plan`, `treatment_type_from_title`, `build_treatment_log`, `serialize_step`. Elles n'utilisent ni Firestore ni FastAPI.
+  - **Route :** elle ne garde que l'orchestration et les appels Firestore, dans le même ordre qu'avant.
+  - **Tests :** 45 cas purs dans `server/tests/test_treatments_service.py`. `test_treatments.py` n'est pas modifié.
+- **Choix :**
+  - **Distance.** La fonction de distance est passée en paramètre (`haversine_meters`), donc le service reste pur.
+  - **Ordre des mots-clés.** La table du type de traitement est ordonnée, pour garder la priorité des `if/elif` d'origine.
+  - **Plan absent.** `should_reopen_plan` reçoit `to_dict()`, qui vaut `None` pour un document absent dans Firestore.
+- **Mesures** (radon 6.0.1 et lizard 1.26.1, image `oliveguard-analyse:etape2` ; commandes de `mesurer.sh` limitées aux fichiers) :
+
+  | | v0 | Avant (branche fix) | Après | Cible |
+  |---|---|---|---|---|
+  | CC Radon de `update_treatment_step` | F (53) | F (53) | **C (15)** | ≤ 15 |
+  | CCN / NLOC Lizard | 53 / 104 | 53 / 104 | **15 / 41** | ≤ 15 / ≤ 60 |
+  | MI de `routers/treatments.py` | C (5,68) | C (5,67) | **B (14,12)** | ≥ B (> 9) |
+  | CC max de `services/treatments.py` | — | — | 8 (`build_step_update`) | ≤ 15 |
+  | MI de `services/treatments.py` | — | — | A (58,15) | — |
+  | Couverture `routers/treatments.py` | 0 % | 84 % | 83 % (67/394 non couvertes) | ≥ 60 % |
+  | Couverture `services/treatments.py` | — | — | 100 % | ≥ 60 % |
+
+- **Tests :** 106 réussis, 0 échec : les 61 existants, inchangés, et les 45 nouveaux.
+- **Lecture des résultats :**
+  - PA-19 et PA-20 sont atteints pour cette fonction. `ai_generate_treatment_plan` (CCN 40, 135 NLOC) et `grove_timeline` (CCN 28) restent au-dessus des seuils et feront l'objet de PR suivantes (une PR par fonction).
+  - PA-21 est atteint pour le MI du fichier (B), mais la séparation complète du fichier en routes, service et modèles n'est pas finie.
+  - La couverture du routeur baisse d'un point (84 → 83 %) : des lignes couvertes sont parties dans le service, couvert à 100 %.
+- **Erreur de l'IA rattrapée :** j'avais estimé la CCN de la route à environ 14, mais le premier jet mesurait **17**, au-dessus de la cible. Deux branches ont été retirées sans changer le comportement : `distance_field` dans le service, et l'appel direct à `to_dict()`. Résultat : 15. Le chiffre retenu est celui mesuré par radon et lizard, pas l'estimation.
+
+### 25/12/2026 — PA-22 (fin) : tests d'intégration du backend
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** au moins 2 tests d'intégration conformes à l'énoncé (§ 4.2 : « chargement du contexte applicatif, ou appel d'un contrôleur de bout en bout »), dans `server/tests/test_integration.py`. Aucun code applicatif modifié.
+- **Méthode :**
+  - **Application réelle.** Le test charge la vraie application depuis `main.py` : le vrai `config.py` et les 10 routers.
+  - **Frontière Firestore.** Seules les frontières externes sont remplacées. `firebase_admin.credentials.Certificate`, `initialize_app` et `firestore.client` sont remplacés par `monkeypatch` et renvoient le faux Firestore de `test_treatments.py`, importé et non recopié.
+  - **Frontière du modèle ML.** `ml.model` devient un module factice.
+  - **Aucun réseau.** `socket.connect` fait échouer le test en cas de connexion.
+  - **Isolation.** Les modules du projet sont mis de côté, puis restaurés après chaque test.
+- **Test 1 :** l'application complète démarre. Son schéma OpenAPI contient les 13 routes de traitements, `/health` et `/bench`, et une route de traitements répond à travers l'application.
+- **Test 2, parcours de bout en bout :**
+  1. création d'un plan de 2 étapes (`confirm`) ;
+  2. refus de terminer la 2ᵉ étape avant la 1ʳᵉ (400) ;
+  3. fin de la 1ʳᵉ étape avec position GPS (`distanceFromScan` ≈ 1 112 m) ;
+  4. relecture du plan (étape 1 terminée, étape 2 non) ;
+  5. relecture du journal créé automatiquement (planId, stepId, type spray, produit) ;
+  6. lecture de la chronologie du verger, qui contient bien l'étape et le traitement.
+- **Résultat** (conteneur `python:3.12-slim` + `requirements.lock`, volume `oliveguard-pip-cache`, FastAPI 0.168.4) : **108 réussis, 0 échec**. Même résultat en lançant les fichiers dans l'ordre inverse, ce qui vérifie l'isolation de `sys.modules`.
+- **État de PA-22** pour `routers/treatments.py` :
+  - ≥ 5 tests unitaires : fait ;
+  - ≥ 2 tests d'intégration : fait ;
+  - couverture : 83 %, pour une cible ≥ 60 % ;
+  - reste à faire : le test contre l'émulateur Firebase, à lancer comme service dans le job CI (PA-23), et les 4 autres points chauds.
+- **Erreurs rattrapées :**
+  1. **Téléchargement caché.** Importer `main.py` charge `ml/model.py`, qui appelle `EfficientNetB0(weights="imagenet")` et télécharge donc des poids sur le réseau. Je l'ai repéré en lisant le code avant le premier lancement, et `ml.model` a été remplacé par un module factice.
+  2. **Routes introuvables.** Mon premier test cherchait les routes dans `app.routes`. Avec FastAPI 0.168.4, les routes ajoutées par `include_router` n'y figurent plus directement : le test échouait alors que les routes répondaient (le test 2 passait). La vérification passe maintenant par le schéma OpenAPI public.
+
+### 25/12/2026 — PA-23 : seuils de couverture bloquants dans la CI
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** rendre la couverture backend bloquante dans le job `test-backend` de `.github/workflows/ci.yml`. C'est le seul job modifié (18 lignes ajoutées, aucune retirée). Le fichier appartient à A : relecture demandée à Aymen.
+- **Mesure préalable** (conteneur `python:3.12-slim` + `requirements.lock`, 108 tests) :
+  - `server/` hors `tests/` : **41,41 %** ;
+  - avec les fichiers de tests (`--cov=.`) : 54,63 % ;
+  - `routers/treatments.py` : 82,99 % ;
+  - `services/treatments.py` : 100 %.
+- **Choix :**
+  - **Seuil global de 41 %** sur `server/` hors `tests/`, avec `coverage report --omit="tests/*" --fail-under=41`. Un `--cov-fail-under` simple aurait compté les fichiers de tests, couverts à environ 99 %, et masqué une régression du code applicatif. Le périmètre est le même que celui de Sonar.
+  - **Points chauds refondus :** ≥ 60 % (cible du contrat), avec **une commande par fichier**. Un seul `--include` avec les deux fichiers vérifierait leur total commun (84,84 %), pas chacun d'eux.
+  - **Lizard `-C 15` non bloquant pour l'instant**, et expliqué en commentaire : `ai_generate_treatment_plan` (CCN 40) et `grove_timeline` (CCN 28) font échouer ce contrôle.
+- **Vérification locale** (mêmes commandes que le job) :
+  - code actuel : pytest 0, seuil global 0 (41 %), `routers/treatments.py` 0 (83 %), `services/treatments.py` 0 (100 %) ;
+  - sans `test_treatments.py` : `test_integration.py`, qui en importe le faux Firestore, échoue dès la collecte, donc pytest renvoie le code 2 et le job s'arrête déjà là ;
+  - sans `test_treatments.py` ni `test_integration.py` : pytest 0 (68 réussis), mais **seuil global en échec** (20 % < 41, code 2) et **`routers/treatments.py` en échec** (0 % < 60, code 2). Le seuil bloque donc vraiment.
+- **Erreur de l'IA rattrapée :** mon premier script de vérification affichait le code 0 dans tous les cas, parce que le pipe `| tail -1` masquait le code de sortie. Corrigé en relevant `$?` sans pipe. Le contrôle YAML (9 jobs, étapes de `test-backend` dans l'ordre) a été fait avec PyYAML.
+
+### 25/12/2026 — Refonte (PA-19, PA-20) : `ai_generate_treatment_plan`
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Étape 1, les tests d'abord, sans code modifié :** 9 cas ajoutés à `server/tests/test_treatments.py`.
+  - **Gemini simulé** par un faux module `google.genai`, sans réseau : réponse valide (3 formats), JSON invalide, erreur de l'API, liste vide (dans ces trois derniers cas, repli sur le calendrier).
+  - **Contenu du prompt** vérifié : 5 analyses les plus récentes, traitements, tendance NDVI, météo.
+  - **Pannes :** historique et météo en panne tolérés ; verger illisible → 500.
+  - **Résultat :** 117 réussis. Les lignes 33-189 de la route sont toutes couvertes, et `routers/treatments.py` passe de 83 à 90 %.
+- **Étape 2, refonte :**
+  - 12 fonctions pures ajoutées à `server/services/treatments.py` : `season_for_month`, `parse_weather`, `weather_context`, `scans_context`, `treatments_context`, `ndvi_context`, `build_treatment_prompt`, `parse_gemini_steps`, `describe_step`, `fallback_steps`, `plan_context`, et la constante `DEFAULT_PLAN_STEPS` ;
+  - 3 fonctions d'entrée-sortie dans le routeur : `_fetch_weather`, `_safe_context`, `_ask_gemini` ;
+  - 31 cas purs ajoutés à `test_treatments_service.py`.
+- **Choix :**
+  - **Prompt.** Son texte a été extrait automatiquement de l'ancienne route, pour être identique au caractère près.
+  - **Réponse Gemini qui n'est pas une liste** : renvoyée telle quelle, comme avant (décision de K). Un test le fixe.
+  - **Appels Firestore.** Ils restent dans le routeur. `_safe_context` reproduit les trois `try/except` (lecture **et** mise en forme).
+  - **`datetime.now()`** est appelé une fois au lieu de deux.
+- **Équivalence vérifiée** par un script hors dépôt : l'ancienne et la nouvelle route, lancées côte à côte sur **51 scénarios**, donnent **0 écart** (code, réponse et prompt envoyé). Les scénarios combinent Gemini (absent, valide, invalide, erreur, objet, vide), la météo (absente, chaude, en panne, douce), l'historique (présent ou en panne), une maladie inconnue, une surface de 0 et un verger absent.
+- **Mesures** (radon 6.0.1 et lizard 1.26.1, image `oliveguard-analyse:etape2`) :
+
+  | | v0 | Avant | Après | Cible |
+  |---|---|---|---|---|
+  | CC Radon de `ai_generate_treatment_plan` | E (40) | E (40) | **B (7)** | ≤ 15 |
+  | CCN / NLOC Lizard | 40 / 135 | 40 / 135 | **7 / 38** | ≤ 15 / ≤ 60 |
+  | MI de `routers/treatments.py` | C (5,68) | B (14,12) | **B (18,44)** | ≥ B |
+  | Alertes Lizard (CCN > 15) dans le fichier | 3 | 2 | **1** (`grove_timeline`, 28) | 0 |
+  | CC max / MI de `services/treatments.py` | — | 8 / A (58,15) | 8 / A (41,91) | ≤ 15 |
+  | Couverture routeur / service | 0 % / — | 83 % / 100 % | **89 % / 100 %** | ≥ 60 % |
+
+- **Tests :** **148 réussis, 0 échec**. Les tests existants ne sont pas modifiés : `git diff --numstat` montre 136 lignes ajoutées et 0 retirée dans `test_treatments.py`. Les 3 seuils PA-23 passent : global 43 %, routeur 89 %, service 100 %.
+- **Point signalé :** `build_treatment_prompt` prend 11 paramètres. Ils sont nommés et obligatoires (`*`), ce qui reste sous le seuil Sonar par défaut de `python:S107` (13).
+- **Erreurs de l'IA :** aucune erreur de fond à signaler sur cette tâche.
+
+### 25/12/2026 — Refonte de `grove_timeline` et `create_treatment_log`, Lizard bloquant (PA-19, PA-20, PA-23)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Point relevé pendant la préparation :** dans lizard 1.26.1, `-L 60` limite la *longueur* d'une fonction, commentaires et lignes vides compris, alors que le contrat porte sur le *NLOC* (`-T nloc=60`). De plus, `create_treatment_log` (NLOC 61, longueur 70) aurait fait échouer l'étape dès son ajout. **Décision de K :** refondre aussi `create_treatment_log` et bloquer avec `-C 15 -T nloc=60`.
+- **Commit 1, tests sans code modifié :** 8 cas ajoutés à `test_treatments.py`.
+  - **`grove_timeline` :** valeurs par défaut de chaque type d'événement, dates en chaîne ou absentes, `dueDate` à défaut de `completedAt`, NDVI brut ou absent, NDVI illisible en 2ᵉ lecture (la 1ʳᵉ lecture reste, comportement actuel fixé par le test), source en erreur → 500.
+  - **`create_treatment_log` :** verger absent, moins de 3 sommets, coordonnées `{lng, lat}`, météo en panne, verger illisible → 500.
+  - **Résultat :** 156 réussis.
+- **Commit 2, refonte :**
+  - 13 fonctions pures ajoutées à `services/treatments.py` : `iso_date`, un constructeur par type d'événement, `merge_timeline`, `ring_centroid`, `log_weather`, `build_manual_log` ;
+  - 2 fonctions d'entrée-sortie dans le routeur : `_ndvi_events`, qui garde les lectures déjà faites en cas d'erreur, et `_log_weather_at`, qui garde sa condition `is not None` d'origine ;
+  - 22 cas purs ajoutés.
+- **Équivalence vérifiée** par un script hors dépôt : ancienne et nouvelle versions comparées sur **218 scénarios** (formats de date × NDVI × sources pleines ou vides × limites × pannes ; géométries × météo × photo), avec **0 écart** sur le code HTTP, le JSON et les documents écrits.
+- **Commit 3, CI :** dans le job `test-backend` seulement, ajout de `lizard==1.26.1` à l'installation et d'une étape `lizard -l python -C 15 -T nloc=60 -w routers/treatments.py services/treatments.py`. Le commentaire « Lizard n'est pas encore bloquant » est remplacé. L'étape a été vérifiée dans l'image `oliveguard-analyse:etape2` :
+  - code refondu → 0 ;
+  - ancienne version du routeur → 1 (2 alertes) ;
+  - fonction de 62 NLOC ajoutée → 1 ;
+  - limite exacte : 60 NLOC → 0, 61 → 1.
+- **Mesures** (radon 6.0.1, lizard 1.26.1) :
+
+  | | Avant | Après | Cible |
+  |---|---|---|---|
+  | `grove_timeline` : CC radon / CCN / NLOC | D (28) / 28 / 82 | **B (7) / 7 / 19** | ≤ 15 / ≤ 60 |
+  | `create_treatment_log` : CC radon / NLOC | C (12) / 61 | **A (4) / 36** | ≤ 15 / ≤ 60 |
+  | Routeur : CCN max / NLOC max | 28 / 82 | **15 / 49** | ≤ 15 / ≤ 60 |
+  | Service : CCN max / NLOC max | 8 / 30 | 8 / 30 | ≤ 15 / ≤ 60 |
+  | MI de `routers/treatments.py` | B (18,44) | **A (22,88)** | ≥ B |
+  | MI de `services/treatments.py` | A (41,91) | A (35,63) | — |
+  | Alertes `-C 15 -T nloc=60` | 2 (code 1) | **0 (code 0)** | 0 |
+  | Couverture routeur / service | 91 % / 100 % | 90 % / 100 % | ≥ 60 % |
+
+- **Tests :** **178 réussis, 0 échec**. `test_treatments.py` a 139 lignes ajoutées et 0 retirée. Les 3 seuils de couverture PA-23 passent (43 %, 90 %, 100 %).
+- **Erreur de l'IA rattrapée :** le cas de test « fonction de 61 NLOC » que j'avais généré mesurait en réalité 62 NLOC (j'avais oublié de compter la ligne `def`). J'ai ajouté une vérification à la limite exacte (60 → passe, 61 → échoue), et c'est elle qui est retenue.
+
+### 25/12/2026 — Refonte de `routers/analysis.py` : `analyze_image` et `smart_recommendation` (PA-19, PA-20, PA-22, PA-23)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Plan validé par K avant toute modification.
+- **Commit 1, tests sans code modifié :** nouveau fichier `server/tests/test_analysis.py`, 20 cas.
+  - **Faux utilisés :** Firestore, Cloudinary, modèle ML (`ml.model`), notifications, OpenWeather et Gemini. Le faux Firestore et le faux Gemini sont importés de `test_treatments.py`. `ml.constants`, numpy et shapely sont les vrais modules. Aucun réseau.
+  - **`analyze_image` :** modèle absent, feuille saine, maladie avec alerte et notification, gravité High → `anomaly`, classe hors liste → « Unknown », association GPS (2 formats de contour), point hors verger, lecture des vergers en panne, échec Cloudinary.
+  - **`smart_recommendation` :** recommandation locale (titres, jours, priorités), maladie inconnue, surface et chaleur, Gemini valide (contenu du prompt), Gemini sans verger ni météo, 3 échecs Gemini, verger inexistant, toutes les lectures en panne.
+  - **Résultat :** couverture de `routers/analysis.py` **0 % → 80 %** (v0 : 0 %), 198 tests réussis.
+- **Commit 2, refonte :**
+  - nouveau fichier `server/services/analysis.py` : 16 fonctions pures. 4 fonctions de `services/treatments.py` sont réutilisées là où le code d'origine était identique : saison, lecture de la météo, contexte des analyses, lecture de la réponse Gemini ;
+  - la route ne fait plus qu'orchestrer, avec 7 fonctions d'entrée-sortie dans le routeur ;
+  - 34 cas purs dans `server/tests/test_analysis_service.py`.
+- **Équivalence vérifiée** par un script hors dépôt qui compare l'ancienne et la nouvelle version sur **3 315 scénarios** : 435 pour `analyze_image`, 2 880 pour `smart_recommendation`. Résultat : **0 écart** sur le code HTTP, le JSON, les documents écrits, les notifications, les appels Cloudinary, les prompts Gemini et les messages console. Contrôle du script : une modification volontaire (« watch » → « Watch ») produit 270 écarts.
+- **Deux différences assumées, sans effet visible dans les tests :**
+  - `datetime.now()` n'est plus appelé qu'une fois dans `smart_recommendation`, au lieu de 2 quand Gemini est utilisé ;
+  - shapely est importé après la lecture des vergers, et non avant. Cela ne change rien tant que shapely est installé.
+- **Commit 3, CI :** job `test-backend` seulement. `routers/analysis.py` et `services/analysis.py` sont ajoutés au seuil de couverture de 60 % (un `--include` par fichier) et à l'étape Lizard (`-C 15 -T nloc=60`). Les étapes ont été vérifiées telles qu'écrites dans `ci.yml` (lecture du YAML, puis `bash -e`) :
+  - code actuel → toutes les étapes passent ;
+  - sans les 2 fichiers de tests d'analyse → le seuil échoue (18 % < 60) ;
+  - ancien routeur → Lizard échoue (2 alertes).
+- **Mesures** (image `oliveguard-analyse:etape2`, radon 6.0.1, lizard 1.26.1) :
+
+  | | Avant (= v0) | Après | Cible |
+  |---|---|---|---|
+  | `smart_recommendation` : CC radon / CCN / NLOC | E (39) / 39 / 134 | **A (3) / 3 / 27** | ≤ 15 / ≤ 60 |
+  | `analyze_image` : CC radon / CCN / NLOC | D (24) / 24 / 95 | **B (8) / 8 / 34** | ≤ 15 / ≤ 60 |
+  | Routeur : CCN max / NLOC max | 39 / 134 | **13 / 46** (`delete_analysis`, non modifiée) | ≤ 15 / ≤ 60 |
+  | Service : CCN max / NLOC max | — | 8 / 32 | ≤ 15 / ≤ 60 |
+  | MI de `routers/analysis.py` | A (19,25) | **A (37,78)** | ≥ B |
+  | MI de `services/analysis.py` | — | A (48,38) | — |
+  | Alertes `-C 15 -T nloc=60` | 2 (code 1) | **0 (code 0)** | 0 |
+  | Couverture routeur / service | 0 % → 80 % (commit 1) | 74 % / 100 % | ≥ 60 % |
+  | Couverture globale (hors `tests/`) | 43 % | 48 % | seuil CI : 48 % |
+
+- **Tests :** **232 réussis, 0 échec**. `test_analysis.py` est inchangé entre les commits 1 et 2, et ses 20 cas passent sur les deux versions du routeur.
+- **À signaler à Ala (L) :** ses actions PA-14 à PA-17 visent aussi ce fichier (ordre Cloudinary/modèle, `detail=str(e)`, appels HTTP synchrones, `print`). La refonte **les conserve à l'identique** ; elles sont maintenant chacune à un seul endroit.
+- **Erreurs de l'IA rattrapées :**
+  - mon script Python a réécrit les fichiers en fins de ligne Windows (CRLF), alors que le dépôt impose LF. Git l'a signalé, et les fichiers ont été reconvertis avant toute mesure ;
+  - dans le premier jet du service, j'avais sorti le test de chaleur de la boucle et changé l'ordre des clés de la réponse JSON. J'ai rétabli le code d'origine avant la comparaison ;
+  - dans un contrôle, un `| tail` a de nouveau masqué un code de sortie. Le résultat a été lu sur le nombre d'écarts, pas sur ce code.
+
+### 25/12/2026 — Refonte de `services/operations.py` et `routers/operations.py` (PA-19, PA-20, PA-22, PA-23)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Plan validé par K avant toute modification.
+- **Point de départ** (`docs/mesures/v0/backend/lizard.csv` l. 46, 103, 105 ; fichiers inchangés depuis `v0-baseline`) :
+  - `compute_operation_metrics` : CCN 34, NLOC 63 ;
+  - `process_operation_job` : CCN 26, NLOC 131 ;
+  - `run_due_operation_schedules` : CCN 20, NLOC 107 ;
+  - couverture 0 %.
+- **Commit 1, tests sans code modifié :** nouveau fichier `server/tests/test_operations.py`, 96 cas.
+  - **Faux utilisés :** Firestore (celui de `test_treatments.py`, avec `set` et les transactions en plus), `auth`, `services.grove_ops`, `firebase_admin.firestore.transactional` et les threads. Aucun réseau.
+  - **Résultat :** couverture **0 % → 99 %** pour le routeur et **0 % → 100 %** pour le service, 328 tests réussis.
+- **Anomalie trouvée par les tests, non corrigée ici :** `GET /jobs/operations/{job_id}` est déclaré avant `GET /jobs/operations/schedules` et `GET /jobs/operations/metrics`. Ces 2 routes ne sont jamais atteintes : elles répondent 404 « Operation job not found. ». Un test fixe ce comportement actuel ; la correction est laissée à une branche `fix/` séparée, sur décision de K.
+- **Commit 2, refonte :**
+  - nouveau module voisin `server/services/operation_rules.py` : 29 fonctions pures, sans horloge (l'heure est passée en paramètre) ;
+  - dans `services/operations.py`, 3 fonctions d'entrée-sortie : `_utc_now`, `_run_action` et `_retry_or_dead_letter` ;
+  - dans le routeur, 1 fonction d'entrée-sortie : `_run_claimed_schedule` ;
+  - 39 cas purs dans `server/tests/test_operation_rules.py`.
+- **Équivalence vérifiée** par un script hors dépôt qui compare l'ancienne et la nouvelle version sur **26 688 scénarios** : 23 328 pour `process_operation_job`, 1 200 jeux de tâches pour les métriques, 2 160 pour `run-due`. Résultat : **0 écart**.
+  - **Comparé :** résultat ou exception, réponse HTTP, écritures Firestore dans l'ordre, état final de la base, audits, limites de débit, appels `grove_ops`, nouvelles tentatives programmées, sortie console, et nombre d'appels à `datetime.now()` (horloge figée).
+  - **Contrôle du script :** 3 modifications volontaires produisent 240, 88 et 146 écarts.
+- **Commit 3, CI :** job `test-backend` seulement.
+  - Seuils de couverture à 60 % et étape Lizard étendus aux 3 fichiers `routers/operations.py`, `services/operations.py` et `services/operation_rules.py`.
+  - Seuil global relevé de 48 à **65** (65,20 % mesuré).
+  - Vérifié en exécutant les étapes de `ci.yml` avec `bash -e` :
+    - code actuel → toutes les étapes passent ;
+    - sans les 2 fichiers de tests → les deux seuils échouent (global 49 % < 65, routeur 17 % < 60) ;
+    - anciens fichiers → Lizard échoue (3 alertes).
+- **Mesures** (image `oliveguard-analyse:etape2`, radon 6.0.1, lizard 1.26.1) :
+
+  | | Avant (= v0) | Après | Cible |
+  |---|---|---|---|
+  | `compute_operation_metrics` : CC radon / CCN / NLOC | E (34) / 34 / 63 | **A (3) / 3 / 8** | ≤ 15 / ≤ 60 |
+  | `process_operation_job` : CC radon / CCN / NLOC | D (26) / 26 / 131 | **A (5) / 5 / 20** | ≤ 15 / ≤ 60 |
+  | `run_due_operation_schedules` : CC radon / CCN / NLOC | C (20) / 20 / 107 | **B (9) / 9 / 43** | ≤ 15 / ≤ 60 |
+  | Routeur : CCN max / NLOC max | 20 / 107 | 14 / 60 (fonctions non modifiées) | ≤ 15 / ≤ 60 |
+  | Service : CCN max / NLOC max | 34 / 131 | 15 / 40 (fonctions non modifiées) | ≤ 15 / ≤ 60 |
+  | `operation_rules.py` : CCN max / NLOC max | — | 11 / 20 | ≤ 15 / ≤ 60 |
+  | MI routeur / service / règles | B (9,89) / B (18,98) / — | B (11,31) / **A (33,38)** / A (39,00) | ≥ B |
+  | Alertes `-C 15 -T nloc=60` | 3 (code 1) | **0 (code 0)** | 0 |
+  | Couverture routeur / service / règles | 0 % / 0 % / — | 99 % / 100 % / 100 % | ≥ 60 % |
+  | Couverture globale (hors `tests/`) | 48,47 % | 65,20 % | seuil CI : 65 % |
+
+- **Tests :** **367 réussis, 0 échec**. `test_operations.py` est inchangé entre les commits 1 et 2.
+- **Erreurs de l'IA rattrapées :**
+  - plusieurs tests de `run-due` lisaient le « dernier audit », alors que les tâches de fond lancées par `TestClient` ajoutent les leurs après la réponse. Ils cherchent désormais l'audit de l'action concernée ;
+  - un premier découpage aurait déplacé l'affectation de l'utilisateur dans une fonction auxiliaire, ce qui aurait changé l'utilisateur noté dans l'audit d'erreur (`anonymous` au lieu de la valeur lue). Le code d'origine a été conservé dans la route ;
+  - le premier lancement de la comparaison a échoué à cause de `time`, absent de `sh`, sans qu'aucune comparaison ait tourné. Elle a été relancée.
+
+### 25/12/2026 — Correction des routes masquées dans `routers/operations.py` (PA-22, bug trouvé par les tests)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Plan validé par K avant toute modification.
+- **Bug :** `GET /jobs/operations/{job_id}` était déclaré avant `GET /jobs/operations/schedules` et `GET /jobs/operations/metrics`. FastAPI essaie les routes dans l'ordre de déclaration, donc ces 2 routes répondaient 404 « Operation job not found. ». Le front les appelle (`services/apiService.ts`, l. 464 et 751).
+- **Correction :** le bloc `get_operation_job` est déplacé après `get_operation_metrics`, sans autre modification. `git diff --numstat` donne 23 lignes ajoutées et 23 retirées, et les deux versions triées sont identiques : mêmes lignes, ordre différent.
+- **Test :** celui qui fixait l'ancien comportement vérifie maintenant le bon. `/schedules` et `/metrics` répondent 200 avec la bonne réponse et leurs limites de débit ; `/jobs/operations/{job_id}` répond toujours 200, ou 404 pour un identifiant inconnu. Sur l'ancien routeur, ce test échoue (404 au lieu de 200).
+- **Vérifications :**
+  - **367 tests réussis**, 0 échec ;
+  - les 3 étapes PA-23 de `ci.yml`, exécutées avec `bash -e`, passent (global 65,20 %, routeur 99 %) ;
+  - Lizard : 0 alerte ; radon : MI du routeur inchangé, B (11,31), et métriques des fonctions identiques (seules les lignes changent).
+- **Erreurs de l'IA :** dans le premier contrôle sur l'ancien routeur, j'ai appelé `git` dans un conteneur qui ne l'a pas. Le contrôle a été refait avec le fichier extrait sur la machine hôte.
+
 ## L — Ala Eddine Guidara
 
 ### 04-05/12/2026 — Chronométrage v0 : tentative de Codex, rejetée
@@ -195,6 +516,56 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
 - **Modifié :** note sur l'origine des 16 bugs corrigée ; ligne « Bugs Sonar dans `server/` : 6 → 0 » ajoutée ; « analysabilité » retiré de la ligne `print()` / `logging` ; dates ajoutées aux valeurs « à mesurer » ; « (à créer) » ajouté aux outils qui n'existent pas encore.
 - **Leçon retenue :** une égalité de nombres (16 = 16) ne prouve pas une origine ; vérifier la définition de la métrique (ici, le type de la règle) avant de conclure.
 
+### 08/12/2026 — Modèles de configuration `.env.example` et `server/.env.example`
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** compléter `.env.example` (frontend) et créer `server/.env.example` (backend), à partir des seules variables lues par le code (`git grep` de `getenv`, `_env_bool` et `import.meta.env`), sans lire les fichiers `.env` réels.
+- **Vérifications faites :** comparaison automatique dans les deux sens entre le code et les modèles (backend : 29 variables lues, 29 dans le modèle, aucune manquante ni inventée ; frontend : 8 variables, plus les 2 de l'émulateur laissées dans `.env.emulator`) ; chaque valeur par défaut du modèle identique à celle du code ; aucune valeur secrète ; `git check-ignore` : les deux modèles sont versionnables, `.env` et `server/.env` restent ignorés. Variables du backend identiques entre `v0-baseline` et `develop`.
+- **Conservé :** les 6 variables `VITE_FIREBASE_*` existantes ; la valeur `adminsdk.json` du README pour `FIREBASE_SERVICE_ACCOUNT_PATH`.
+- **Modifié :** les valeurs non secrètes sont les valeurs par défaut du code (copier le modèle ne change pas le comportement) ; `API_REQUIRE_AUTH=false` est annoncé comme un risque (défaut du code, alors que le README de v0 recommande `true`).
+- **Erreurs de l'IA rattrapées :**
+  1. **`VITE_API_BASE_URL`.** L'explication de la tâche la présentait comme « l'adresse de l'API ». Le code ne s'en sert que pour l'affichage dans la page Paramètres ; l'adresse appelée est écrite en dur (`services/apiService.ts` l. 16, `pages/Analysis.tsx` l. 248). Le modèle le dit explicitement.
+  2. **`GEMINI_API_KEY` côté frontend.** L'explication prévoyait de l'ajouter au `.env.example` du frontend, parce que `vite.config.ts` la lit. Ce serait le piège D-01 de l'audit (clé injectée dans le code du navigateur) : elle n'est pas listée, et le modèle met en garde contre son ajout.
+### 07/12/2026 — Analyze : Pareto, Ishikawa et plan d'action de la Fiabilité
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** rédaction de `docs/analyse/pareto-fiabilite.md`, `ishikawa-fiabilite.md` et `plan-action-fiabilite.md`, et du script `scripts/pareto_fiabilite.py`, sur le modèle de l'analyse de K (PR #19), à partir des mesures archivées, du code du tag `v0-baseline` et des rapports de mes mesures (chronométrage, image naïve, tolérance aux pannes).
+- **Vérifications faites :** les 47 `detail=str(e)` par fichier (`git grep -c` sur `v0-baseline`) ; les 3 règles de type BUG relues sur SonarQube Cloud (mêmes nombres que l'archive : 9, 6, 1 ; fichiers et sévérités) ; les routes coupées par `tolerance-pannes.sh` rattachées à leur fichier (`git grep` des décorateurs `@router`) ; les 7 `timeout=` des appels HTTP directs ; les 16 dépendances sans version de `requirements.txt` ; chaque fait de l'Ishikawa relu dans sa source. `pareto_fiabilite.py --verifier` → IDENTIQUE.
+- **Conservé :** la structure de l'équipe (script `--ecrire` / `--verifier`, graphiques Mermaid, 6M, tableau « fait vérifiable / pratique DevOps corrective », causes racines, plan d'action sans `PA-xx`).
+- **Modifié :** un second défaut ajouté à l'Ishikawa (propagation des pannes, 1/5), en plus du défaut demandé par le plan d'équipe (démarrage sur poste vierge) ; la cible « 0 `detail=str(e)` » marquée comme proposition, absente du contrat ; après rendu des 4 diagrammes (Mermaid 11, Edge), étiquettes courtes sous le graphique (b) (`treatments` au lieu de `routers/treatments.py`), car les noms complets se chevauchaient, et retours à la ligne forcés dans 3 cases de l'Ishikawa ; après l'échec de la Quality Gate de la PR #35 (duplication du nouveau code : 25 %, seuil 3 %), `pct`, `cumuler` et `graphique` sont importées de `scripts/pareto_backend.py` au lieu d'être recopiées, et l'écriture du bloc est réécrite (même résultat : `--verifier` → IDENTIQUE, document inchangé par `--ecrire`).
+- **Erreurs de l'IA rattrapées :**
+  1. **« Aucun délai d'attente ».** La première idée de cause disait que les appels externes n'avaient pas de délai. La vérification a montré que les 7 appels HTTP directs ont un `timeout=` de 5 à 10 s : la cause a été réécrite (bibliothèques Firestore et `sentinelhub` appelées avec leurs délais par défaut).
+  2. **Catégories et cause non vérifiée.** La première esquisse orale de l'Ishikawa utilisait « Machine » au lieu de « Moyens » (catégories de l'équipe) et une cause « pas de version figée » non encore vérifiée ; elle a été vérifiée (16 dépendances sans version) avant d'être écrite.
+  3. **Arrondi.** La part de `S9383` avait été annoncée à 56,3 % à l'oral ; le script donne 56,2 % (9/16 = 56,25 %, arrondi au pair de Python). Le document reprend la valeur du script.
+### 07/12/2026 — Interprétation v0 de la Fiabilité
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** rédaction de `docs/mesures/v0/interpretation/fiabilite.md` à partir des mesures archivées (Sonar, chronométrage, image naïve, tolérance aux pannes, DORA de A) et de comptages `git grep` sur `v0-baseline`, sur le modèle de `maintenabilite-backend.md` (K).
+- **Conservé :** la structure (synthèse, familles de métriques, détail par métrique, points chauds, liens, limites) et les chiffres, chacun revérifié par une commande avant rédaction (`print()` par fichier, `detail=str(e)`, levées d'erreur 500, routes, services appelés par router).
+- **Modifié :** les comptages « hors famille » (`print()`, erreurs brutes) présentés comme métriques de produit directes plutôt que rangés de force dans une des trois familles ; `seed.py` exclu du total « code servi ».
+- **Erreurs de l'IA rattrapées :**
+  1. **Services appelés par `weather.py`.** Le premier tableau des points chauds indiquait « OpenWeather » seul ; la vérification par fichier a montré que la route appelle aussi Firebase. Corrigé.
+  2. **Sous-total faux.** La ligne « autres fichiers » annonçait 12 `print()` ; le comptage donne 11. Corrigé, et les totaux du tableau recalculés par script (59, 47, 6).
+### 07/12/2026 — Tolérance aux pannes des services externes, v0
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** protocole de coupure des 5 services, script `infra/mesure-v0/tolerance-pannes.sh`, données de test `tolerance-pannes-donnees.py`, exécution sur l'image naïve v0, rédaction de `docs/mesures/v0/fiabilite/tolerance-pannes.md`, mise à jour du contrat.
+- **Conservé :** le protocole (hôtes coupés, routes, critère), validé avant la mesure ; les résultats, relus dans les réponses et les journaux de chaque cas ; le nettoyage des données de test (Firestore et Cloudinary), vérifié.
+- **Rejeté :** l'idée de préparer un utilisateur et un jeton Firebase : la lecture de `auth.py` et `config.py` a montré que l'authentification est désactivée par défaut en v0.
+- **Erreurs de l'IA rattrapées :**
+  1. **Masquage des secrets tronqué.** La première version de la fonction de masquage coupait tout texte à 300 caractères, y compris les journaux complets. Corrigée avant la première exécution ; masquage testé sur une vraie clé sans l'afficher, puis 0 valeur du `.env` dans le fichier archivé.
+  2. **Absence de réponse mal enregistrée.** Sur la coupure de Firebase, `curl` n'a rien reçu en 90 s et n'a pas créé le fichier de réponse : le script a signalé une erreur. Corrigé (fichier créé avant l'appel), et le cas relancé avec un délai de 300 s pour mesurer la durée réelle (500 après 290 s) plutôt que d'interpréter le silence.
+  3. **Référence non vérifiée pour Gemini.** Les réponses 200 avec et sans coupure semblaient identiques ; les journaux ont montré que la référence était elle-même en mode secours (`gemini-2.0-flash` retiré, 404). Le verdict a été confirmé par le journal de la coupure (`Connection refused`, puis plan local), et la limite est écrite dans le document.
+### 06-07/12/2026 — Image Docker naïve du backend v0 (taille de référence)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** écrire `infra/mesure-v0/Dockerfile.naif` (README v0 suivi à la lettre), construire l'image sur le code du tag `v0-baseline`, mesurer sa taille et son contenu, tester son démarrage, rédiger `docs/mesures/v0/conteneurs/image-naive.md` et `pip-freeze-image-naive.txt`, compléter la ligne du contrat.
+- **Conservé :** la recette en 6 lignes, après ma validation, chaque choix justifié par le README ou par une mesure v0 (Python 3.12) ; les tailles, relevées par `docker image ls`, `docker image inspect` et `du` dans le conteneur.
+- **Modifié :** la colonne de mesure précisée dans le contrat (CONTENT SIZE), et le seuil converti en valeur absolue (≤ 5,21 Go).
+- **Erreurs de l'IA rattrapées :**
+  1. **Mauvaise colonne de taille.** Après le premier `docker run`, `docker image ls` est passé de 8,69 Go à 23,5 Go pour la même image. La première lecture aurait mélangé taille compressée et taille décompressée. Vérifié avec le format tableau (colonnes DISK USAGE et CONTENT SIZE) : seule CONTENT SIZE est stable, c'est elle qui est retenue.
+  2. **Écart inexpliqué non accepté.** La taille mesurée dans le conteneur (≈ 13,7 Gio) ne correspondait pas à 8,69 Go. La recherche de l'écart a montré 3,8 Go de cache pip laissé dans l'image et la différence compressé / décompressé ; les deux sont documentés.
+  3. **Seuil arrondi vers le haut.** Le premier texte donnait « ≤ 5,22 Go » ; 8 694 291 696 × 0,6 ≈ 5,2166 Go, donc 5,22 Go n'atteindrait pas −40 %. Corrigé en ≤ 5,21 Go.
 ### 22/12/2026 — `compose.yaml` : installation en 3 étapes sans identifiants cloud
 
 - **Outil :** Claude Code (modèle Claude), dans VS Code.
