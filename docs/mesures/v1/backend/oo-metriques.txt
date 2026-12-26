@@ -1,0 +1,43 @@
+# Métriques orientées objet (backend)
+Version mesurée : 642c47e (642c47e)
+Outil : scripts/metriques_oo.py (bibliothèque standard, module ast)
+SHA-256 du script : c2ba38f3de0b9356e29b5512f234b57bbbcf95442ae43f9c5309ad225d46fe81
+Python : 3.12.4 (3.12 ou plus requis : le code v0 utilise la syntaxe f-string de Python 3.12)
+Extraction : git archive <tag> | tar -x -C <dossier temporaire>, puis commande lancée depuis ce dossier
+Commande : python -I scripts/metriques_oo.py server --etiquette "642c47e (642c47e)" --csv oo-metriques.csv --txt oo-metriques.txt
+
+Fichiers analysés : 58
+Classes : 65
+Par type : autre : 46 · dataclass : 3 · exception : 7 · pydantic : 9
+
+DIT (profondeur d'héritage) — répartition : 0 : 34 · 1 : 29 · 2 : 2
+DIT max : 2 · moyenne : 0.51
+Classes héritant d'une autre classe du projet : 4
+Bases externes : BaseModel : 9 · Exception : 2 · RuntimeError : 2 · ValueError : 1 · _DocRef : 1 · _FakeDb : 3 · _OpsDb : 1 · _OpsDocRef : 1 · _OpsQuery : 1 · _Query : 1 · layers.Layer : 3 · list : 1 · logging.Filter : 1
+
+NOC (nombre d'enfants) — répartition : 0 : 63 · 2 : 2
+NOC max : 2
+
+Couplage (type CBO, sortant) — répartition : 0 : 45 · 1 : 13 · 2 : 6 · 3 : 1
+CBO max : 3 · moyenne : 0.43
+Classes avec CBO > 0 :
+  tests/test_satellite_tolerance.py _FakeDb : 3 (classe:tests.test_satellite_tolerance._FakeDb.collection.<locals>._Groves classe:tests.test_satellite_tolerance._FakeDb.collection.<locals>._Groves.document.<locals>._Grove classe:tests.test_satellite_tolerance._TimeseriesCollection)
+  ml/model.py CBAM : 2 (classe:ml.model.ChannelAttention classe:ml.model.SpatialAttention)
+  tests/test_operations.py _OpsDb : 2 (classe:tests.test_operations._OpsQuery classe:tests.test_operations._Transaction)
+  tests/test_satellite_tolerance.py _TimeseriesCollection : 2 (classe:tests.test_satellite_tolerance._Doc classe:tests.test_satellite_tolerance._TimeseriesCollection.document.<locals>._Ref)
+  tests/test_treatments.py _DocRef : 2 (classe:tests.test_treatments._Query classe:tests.test_treatments._Snap)
+  tests/test_treatments.py _Query : 2 (classe:tests.test_treatments._DocRef classe:tests.test_treatments._Snap)
+  tests/test_uav.py _UavDb : 2 (classe:tests.test_uav._Batch classe:tests.test_uav._UavQuery)
+  services/orthomosaic.py OrthomosaicValidationError : 1 (classe:services.errors.ClientMessageError)
+  tests/test_health.py _FakeDb : 1 (classe:tests.test_health._FakeQuery)
+  tests/test_operations.py _OpsQuery : 1 (classe:tests.test_operations._OpsDocRef)
+  tests/test_satellite_tolerance.py _FakeDb.collection.<locals>._Groves : 1 (classe:tests.test_satellite_tolerance._FakeDb.collection.<locals>._Groves.document.<locals>._Grove)
+  tests/test_seed.py _Ref : 1 (classe:tests.test_seed._Collection)
+  tests/test_seed.py _Collection : 1 (classe:tests.test_seed._Ref)
+  tests/test_seed.py _FakeDb : 1 (classe:tests.test_seed._Collection)
+  tests/test_treatments.py _FakeDb : 1 (classe:tests.test_treatments._Query)
+  tests/test_treatments.py test_lecture_du_verger_en_erreur_renvoie_500.<locals>._DbVergerEnPanne : 1 (classe:tests.test_treatments._FakeDb)
+  tests/test_treatments.py _DbSansVerger : 1 (classe:tests.test_treatments._FakeDb)
+  tests/test_uav.py _UavQuery : 1 (classe:tests.test_uav._UavDocRef)
+  tests/test_uav.py _UavDocRef : 1 (classe:tests.test_uav._UavQuery)
+  tests/test_uav.py _modules.<locals>.OrthomosaicValidationError : 1 (classe:services.errors.ClientMessageError)

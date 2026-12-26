@@ -1,0 +1,290 @@
+File: server/seed.py
+File: server/logging_config.py
+  Class: _RequestIdFilter (37:0)
+    Function: filter 0/0 0.00%
+    Total: 0.0%
+File: server/utils.py
+File: server/main.py
+File: server/config.py
+File: server/anomaly.py
+File: server/satellite.py
+  Class: SentinelHubUnavailable (29:0)
+    Total: 0.0%
+File: server/auth.py
+File: server/ml/tree_health.py
+  Class: TreeHealth (37:0)
+    Function: to_dict 0/0 0.00%
+    Total: 0.0%
+File: server/ml/model.py
+  Class: ChannelAttention (23:0)
+    Function: __init__ 1/1 100.00%
+    Function: build 3/1 300.00%
+    Function: call 0/1 0.00%
+    Function: get_config 1/1 100.00%
+    Total: 125.0%
+  Class: SpatialAttention (50:0)
+    Function: __init__ 1/1 100.00%
+    Function: build 2/1 200.00%
+    Function: call 0/1 0.00%
+    Function: get_config 1/1 100.00%
+    Total: 100.0%
+  Class: CBAM (75:0)
+    Function: __init__ 2/2 100.00%
+    Function: build 4/2 200.00%
+    Function: call 0/2 0.00%
+    Function: get_config 2/2 100.00%
+    Total: 100.0%
+File: server/ml/constants.py
+File: server/ml/tree_segmentation.py
+  Class: CrownSegmentationUnavailable (33:0)
+    Total: 0.0%
+  Class: CrownDetection (38:0)
+    Function: to_dict 0/0 0.00%
+    Total: 0.0%
+File: server/ml/__init__.py
+File: server/routers/operations.py
+  Class: OperationJobStartRequest (31:0)
+    Total: 0.0%
+  Class: OperationJobRetryRequest (37:0)
+    Total: 0.0%
+  Class: OperationScheduleCreateRequest (41:0)
+    Total: 0.0%
+  Class: OperationScheduleUpdateRequest (49:0)
+    Total: 0.0%
+  Class: OperationScheduleRunRequest (55:0)
+    Total: 0.0%
+  Class: OperationRunDueSchedulesRequest (59:0)
+    Total: 0.0%
+File: server/routers/alerts.py
+File: server/routers/bench.py
+File: server/routers/weather.py
+File: server/routers/analysis.py
+File: server/routers/treatments.py
+  Class: StepUpdate (25:0)
+    Total: 0.0%
+File: server/routers/users.py
+  Class: UserRoleUpdateRequest (28:0)
+    Total: 0.0%
+File: server/routers/uav.py
+  Class: FlightPlanRequest (55:0)
+    Total: 0.0%
+File: server/routers/satellite.py
+File: server/routers/health.py
+File: server/routers/__init__.py
+File: server/services/firestore_tolerance.py
+File: server/services/operations.py
+File: server/services/orthomosaic.py
+  Class: OrthomosaicMetadata (47:0)
+    Total: 0.0%
+  Class: OrthomosaicValidationError (67:0)
+    Total: 0.0%
+File: server/services/analysis.py
+File: server/services/flight_planner.py
+File: server/services/operation_rules.py
+File: server/services/treatments.py
+File: server/services/grove_ops.py
+File: server/services/uav_rules.py
+File: server/services/openweather.py
+  Class: WeatherUnavailable (23:0)
+    Total: 0.0%
+File: server/services/errors.py
+  Class: ClientMessageError (22:0)
+    Total: 0.0%
+File: server/services/__init__.py
+File: server/services/notifications.py
+File: server/tests/test_integration.py
+File: server/tests/test_internal_errors.py
+  Class: _DbEnPanne (97:0)
+    Function: __init__ 1/1 100.00%
+    Function: collection 1/1 100.00%
+    Total: 100.0%
+File: server/tests/test_uav_rules.py
+File: server/tests/test_logging_config.py
+File: server/tests/test_internal_errors_routes.py
+  Class: _DbEnPanne (29:0)
+    Function: __init__ 1/1 100.00%
+    Function: __getattr__ 1/1 100.00%
+    Total: 100.0%
+File: server/tests/test_boucle_evenements.py
+  Class: _LectureLente (34:0)
+    Function: __init__ 1/1 100.00%
+    Function: where 1/1 100.00%
+    Function: get 1/1 100.00%
+    Total: 100.0%
+File: server/tests/test_uav.py
+  Class: _UavQuery (35:0)
+    Function: document 2/4 50.00%
+    Function: limit 4/4 100.00%
+    Function: stream 0/4 0.00%
+    Total: 50.0%
+  Class: _UavDocRef (46:0)
+    Function: collection 2/2 100.00%
+    Total: 100.0%
+  Class: _Batch (51:0)
+    Function: __init__ 2/2 100.00%
+    Function: set 1/2 50.00%
+    Function: commit 2/2 100.00%
+    Total: 83.33%
+  Class: _UavDb (66:0)
+    Function: __init__ 1/1 100.00%
+    Function: collection 0/1 0.00%
+    Function: batch 0/1 0.00%
+    Total: 33.33%
+  Class: _State (82:0)
+    Function: __init__ 15/15 100.00%
+    Total: 100.0%
+  Class: _Record (101:0)
+    Function: __init__ 3/3 100.00%
+    Function: to_dict 1/3 33.33%
+    Total: 66.67%
+  Class: _FakePath (111:0)
+    Function: __init__ 1/1 100.00%
+    Function: unlink 1/1 100.00%
+    Total: 100.0%
+  Class: OrthomosaicValidationError (158:4)
+    Total: 0.0%
+  Class: CrownSegmentationUnavailable (183:4)
+    Total: 0.0%
+File: server/tests/test_health.py
+  Class: _FakeQuery (22:0)
+    Function: __init__ 2/2 100.00%
+    Function: limit 0/2 0.00%
+    Function: get 2/2 100.00%
+    Total: 66.67%
+  Class: _FakeDb (37:0)
+    Function: __init__ 1/1 100.00%
+    Function: collection 1/1 100.00%
+    Total: 100.0%
+File: server/tests/test_authentication.py
+File: server/tests/test_treatments_service.py
+File: server/tests/test_firestore_tolerance.py
+File: server/tests/test_journal_erreurs.py
+File: server/tests/test_operations.py
+  Class: _OpsDocRef (36:0)
+    Function: get 3/3 100.00%
+    Function: set 2/3 66.67%
+    Total: 83.33%
+  Class: _OpsQuery (45:0)
+    Function: document 2/2 100.00%
+    Total: 100.0%
+  Class: _Transaction (50:0)
+    Function: __init__ 1/1 100.00%
+    Function: set 1/1 100.00%
+    Total: 100.0%
+  Class: _OpsDb (59:0)
+    Function: __init__ 2/2 100.00%
+    Function: collection 0/2 0.00%
+    Function: transaction 0/2 0.00%
+    Total: 33.33%
+  Class: _State (76:0)
+    Function: __init__ 12/12 100.00%
+    Total: 100.0%
+  Class: Thread (317:4)
+    Function: __init__ 1/0 0.00%
+    Function: start 0/0 0.00%
+    Total: 0.0%
+  Class: Timer (337:4)
+    Function: __init__ 2/1 200.00%
+    Function: start 1/1 100.00%
+    Total: 150.0%
+File: server/tests/test_analysis.py
+  Class: _DbEnPanne (390:4)
+    Function: collection 0/0 0.00%
+    Total: 0.0%
+File: server/tests/test_uav_smoke.py
+  Class: _StubLabels (204:4)
+    Total: 0.0%
+  Class: _Stub (213:4)
+    Function: predict staticmethod
+    Total: 0.0%
+File: server/tests/test_operation_rules.py
+File: server/tests/test_weather_tolerance.py
+  Class: _Answer (117:4)
+    Function: raise_for_status 0/0 0.00%
+    Function: json 0/0 0.00%
+    Total: 0.0%
+File: server/tests/test_treatments.py
+  Class: _Snap (32:0)
+    Function: __init__ 4/4 100.00%
+    Function: to_dict 1/4 25.00%
+    Total: 62.5%
+  Class: _DocRef (43:0)
+    Function: __init__ 3/3 100.00%
+    Function: get 3/3 100.00%
+    Function: delete 2/3 66.67%
+    Function: update 2/3 66.67%
+    Function: collection 2/3 66.67%
+    Total: 80.0%
+  Class: _Query (64:0)
+    Function: __init__ 5/5 100.00%
+    Function: document 2/5 40.00%
+    Function: where 5/5 100.00%
+    Function: order_by 4/5 80.00%
+    Function: limit 4/5 80.00%
+    Function: get 5/5 100.00%
+    Function: add 2/5 40.00%
+    Total: 77.14%
+  Class: _FakeDb (105:0)
+    Function: __init__ 6/6 100.00%
+    Function: collection 0/6 0.00%
+    Function: data 1/6 16.67%
+    Total: 38.89%
+  Class: _WeatherResponse (300:0)
+    Function: __init__ 1/1 100.00%
+    Function: json 1/1 100.00%
+    Total: 100.0%
+  Class: _DbSansVerger (870:0)
+    Function: collection 0/0 0.00%
+    Total: 0.0%
+  Class: _Modeles (686:4)
+    Function: __init__ 1/1 100.00%
+    Function: generate_content 1/1 100.00%
+    Total: 100.0%
+  Class: _DbVergerEnPanne (796:4)
+    Function: collection 0/0 0.00%
+    Total: 0.0%
+File: server/tests/test_seed.py
+  Class: _Ref (35:0)
+    Function: __init__ 3/3 100.00%
+    Function: collection 2/3 66.67%
+    Function: set 2/3 66.67%
+    Total: 77.78%
+  Class: _Collection (48:0)
+    Function: __init__ 2/2 100.00%
+    Function: document 2/2 100.00%
+    Function: add 2/2 100.00%
+    Total: 100.0%
+  Class: _FakeDb (61:0)
+    Function: __init__ 1/1 100.00%
+    Function: collection 0/1 0.00%
+    Function: counts 1/1 100.00%
+    Total: 66.67%
+File: server/tests/test_analysis_service.py
+File: server/tests/test_satellite_tolerance.py
+  Class: _Doc (33:0)
+    Function: __init__ 1/1 100.00%
+    Function: to_dict 1/1 100.00%
+    Total: 100.0%
+  Class: _TimeseriesCollection (41:0)
+    Function: __init__ 3/3 100.00%
+    Function: where 1/3 33.33%
+    Function: stream 2/3 66.67%
+    Function: document 1/3 33.33%
+    Total: 58.33%
+  Class: _FakeDb (72:0)
+    Function: __init__ 1/1 100.00%
+    Function: collection 0/1 0.00%
+    Total: 50.0%
+  Class: _Request (158:4)
+    Function: get_data 0/0 0.00%
+    Total: 0.0%
+  Class: _Ref (65:8)
+    Function: set 0/0 0.00%
+    Total: 0.0%
+  Class: _Groves (79:8)
+    Function: document 0/0 0.00%
+    Total: 0.0%
+  Class: _Grove (81:16)
+    Function: collection 0/0 0.00%
+    Function: update 0/0 0.00%
+    Total: 0.0%

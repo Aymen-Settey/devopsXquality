@@ -1,0 +1,66 @@
+fichier,ligne,classe,type,bases_projet,bases_externes,dit,noc,cbo,references
+logging_config.py,37,_RequestIdFilter,autre,,logging.Filter,1,0,0,
+ml/model.py,23,ChannelAttention,autre,,layers.Layer,1,0,0,
+ml/model.py,50,SpatialAttention,autre,,layers.Layer,1,0,0,
+ml/model.py,75,CBAM,autre,,layers.Layer,1,0,2,classe:ml.model.ChannelAttention classe:ml.model.SpatialAttention
+ml/tree_health.py,37,TreeHealth,dataclass,,,0,0,0,
+ml/tree_segmentation.py,33,CrownSegmentationUnavailable,exception,,RuntimeError,1,0,0,
+ml/tree_segmentation.py,38,CrownDetection,dataclass,,,0,0,0,
+routers/operations.py,31,OperationJobStartRequest,pydantic,,BaseModel,1,0,0,
+routers/operations.py,37,OperationJobRetryRequest,pydantic,,BaseModel,1,0,0,
+routers/operations.py,41,OperationScheduleCreateRequest,pydantic,,BaseModel,1,0,0,
+routers/operations.py,49,OperationScheduleUpdateRequest,pydantic,,BaseModel,1,0,0,
+routers/operations.py,55,OperationScheduleRunRequest,pydantic,,BaseModel,1,0,0,
+routers/operations.py,59,OperationRunDueSchedulesRequest,pydantic,,BaseModel,1,0,0,
+routers/treatments.py,25,StepUpdate,pydantic,,BaseModel,1,0,0,
+routers/uav.py,55,FlightPlanRequest,pydantic,,BaseModel,1,0,0,
+routers/users.py,28,UserRoleUpdateRequest,pydantic,,BaseModel,1,0,0,
+satellite.py,29,SentinelHubUnavailable,exception,,Exception,1,0,0,
+services/errors.py,22,ClientMessageError,exception,,ValueError,1,2,0,
+services/openweather.py,23,WeatherUnavailable,exception,,Exception,1,0,0,
+services/orthomosaic.py,47,OrthomosaicMetadata,dataclass,,,0,0,0,
+services/orthomosaic.py,67,OrthomosaicValidationError,exception,services.errors.ClientMessageError,,2,0,1,classe:services.errors.ClientMessageError
+tests/test_analysis.py,390,test_recommandation_historique_et_verger_en_erreur_toleres.<locals>._DbEnPanne,autre,,_FakeDb,1,0,0,
+tests/test_boucle_evenements.py,34,_LectureLente,autre,,,0,0,0,
+tests/test_health.py,22,_FakeQuery,autre,,,0,0,0,
+tests/test_health.py,37,_FakeDb,autre,,,0,0,1,classe:tests.test_health._FakeQuery
+tests/test_internal_errors.py,97,_DbEnPanne,autre,,_FakeDb,1,0,0,
+tests/test_internal_errors_routes.py,29,_DbEnPanne,autre,,,0,0,0,
+tests/test_operations.py,36,_OpsDocRef,autre,,_DocRef,1,0,0,
+tests/test_operations.py,45,_OpsQuery,autre,,_Query,1,0,1,classe:tests.test_operations._OpsDocRef
+tests/test_operations.py,50,_Transaction,autre,,,0,0,0,
+tests/test_operations.py,59,_OpsDb,autre,,_FakeDb,1,0,2,classe:tests.test_operations._OpsQuery classe:tests.test_operations._Transaction
+tests/test_operations.py,76,_State,autre,,,0,0,0,
+tests/test_operations.py,317,test_programmation_sans_delai_lance_un_thread.<locals>.Thread,autre,,,0,0,0,
+tests/test_operations.py,337,test_programmation_avec_delai_lance_un_minuteur_et_journalise_l_erreur.<locals>.Timer,autre,,,0,0,0,
+tests/test_satellite_tolerance.py,33,_Doc,autre,,,0,0,0,
+tests/test_satellite_tolerance.py,41,_TimeseriesCollection,autre,,,0,0,2,classe:tests.test_satellite_tolerance._Doc classe:tests.test_satellite_tolerance._TimeseriesCollection.document.<locals>._Ref
+tests/test_satellite_tolerance.py,65,_TimeseriesCollection.document.<locals>._Ref,autre,,,0,0,0,
+tests/test_satellite_tolerance.py,72,_FakeDb,autre,,,0,0,3,classe:tests.test_satellite_tolerance._FakeDb.collection.<locals>._Groves classe:tests.test_satellite_tolerance._FakeDb.collection.<locals>._Groves.document.<locals>._Grove classe:tests.test_satellite_tolerance._TimeseriesCollection
+tests/test_satellite_tolerance.py,79,_FakeDb.collection.<locals>._Groves,autre,,,0,0,1,classe:tests.test_satellite_tolerance._FakeDb.collection.<locals>._Groves.document.<locals>._Grove
+tests/test_satellite_tolerance.py,81,_FakeDb.collection.<locals>._Groves.document.<locals>._Grove,autre,,,0,0,0,
+tests/test_satellite_tolerance.py,158,test_fetch_hides_the_original_error_text.<locals>._Request,autre,,,0,0,0,
+tests/test_seed.py,35,_Ref,autre,,,0,0,1,classe:tests.test_seed._Collection
+tests/test_seed.py,48,_Collection,autre,,,0,0,1,classe:tests.test_seed._Ref
+tests/test_seed.py,61,_FakeDb,autre,,,0,0,1,classe:tests.test_seed._Collection
+tests/test_treatments.py,32,_Snap,autre,,,0,0,0,
+tests/test_treatments.py,43,_DocRef,autre,,,0,0,2,classe:tests.test_treatments._Query classe:tests.test_treatments._Snap
+tests/test_treatments.py,64,_Query,autre,,,0,0,2,classe:tests.test_treatments._DocRef classe:tests.test_treatments._Snap
+tests/test_treatments.py,105,_FakeDb,autre,,,0,2,1,classe:tests.test_treatments._Query
+tests/test_treatments.py,300,_WeatherResponse,autre,,,0,0,0,
+tests/test_treatments.py,686,_installer_gemini.<locals>._Modeles,autre,,,0,0,0,
+tests/test_treatments.py,796,test_lecture_du_verger_en_erreur_renvoie_500.<locals>._DbVergerEnPanne,autre,tests.test_treatments._FakeDb,,1,0,1,classe:tests.test_treatments._FakeDb
+tests/test_treatments.py,870,_DbSansVerger,autre,tests.test_treatments._FakeDb,,1,0,1,classe:tests.test_treatments._FakeDb
+tests/test_uav.py,35,_UavQuery,autre,,_OpsQuery,1,0,1,classe:tests.test_uav._UavDocRef
+tests/test_uav.py,46,_UavDocRef,autre,,_OpsDocRef,1,0,1,classe:tests.test_uav._UavQuery
+tests/test_uav.py,51,_Batch,autre,,,0,0,0,
+tests/test_uav.py,66,_UavDb,autre,,_OpsDb,1,0,2,classe:tests.test_uav._Batch classe:tests.test_uav._UavQuery
+tests/test_uav.py,82,_State,autre,,,0,0,0,
+tests/test_uav.py,101,_Record,autre,,,0,0,0,
+tests/test_uav.py,111,_FakePath,autre,,,0,0,0,
+tests/test_uav.py,158,_modules.<locals>.OrthomosaicValidationError,exception,services.errors.ClientMessageError,,2,0,1,classe:services.errors.ClientMessageError
+tests/test_uav.py,183,_modules.<locals>.CrownSegmentationUnavailable,exception,,RuntimeError,1,0,0,
+tests/test_uav_smoke.py,204,test_classify_rgb_uses_classifier.<locals>._StubLabels,autre,,list,1,0,0,
+tests/test_uav_smoke.py,213,test_classify_rgb_uses_classifier.<locals>._Stub,autre,,,0,0,0,
+tests/test_weather_tolerance.py,76,test_fetch_uses_a_short_timeout_and_params.<locals>._Answer,autre,,,0,0,0,
+tests/test_weather_tolerance.py,117,test_unexpected_answer_is_an_outage_not_a_500.<locals>._Answer,autre,,,0,0,0,

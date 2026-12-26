@@ -1,7 +1,7 @@
 # Mesures v1 — Fiabilité de l'API (`server/`)
 
 **Responsable :** L (Ala Eddine Guidara) · **Date :** 26/12/2026 · **Contrat :** § 1 · **Interprétation v0 :** `docs/mesures/v0/interpretation/fiabilite.md`
-**Version mesurée :** mesures intermédiaires, faites PR par PR sur `develop` (commit `10be91a` pour SonarCloud) et sur les branches des PR #88 et #89. La tolérance aux pannes a été mesurée officiellement sur l'image de `develop` `642c47e`, après les fusions des #88 et #89 (§ 2.2). Le reste est à refaire sur `v1-final` avec les mêmes commandes (§ 4).
+**Version mesurée :** commit `642c47e` de `develop` (après les fusions des #88 et #89), validé par A comme version mesurée. Mesures du 26/12/2026 sur le poste de L avec les outils et versions de v0 : SonarQube local 26.11, conteneur d'analyse, script de tolérance (`docs/mesures/v1/contexte.md`). Seul le temps de retour arrière est une mesure intermédiaire, faite le 24/12 sur la branche `deploy/staging` (§ 2.3).
 
 > **Place dans la démarche DMAIC :** fin de la phase **Improve** (effet de chaque action du plan, PA-11 à PA-18) et entrée dans la phase **Control** (ce qui empêche le retour en arrière, § 3).
 
@@ -9,16 +9,16 @@
 
 | Sous-caractéristique (ISO/IEC 25010:2023) | Mesure | v0 | v1 | Seuil v1 | Atteint | Action (plan) |
 |---|---|---|---|---|---|---|
-| Absence de défaillance | Note de fiabilité Sonar | **C** | **A** (SonarCloud, `develop`, 26/12) | A | oui, à confirmer avec SonarQube local | PA-16 (backend), M (frontend) |
+| Absence de défaillance | Note de fiabilité Sonar | **C** | **A** (SonarQube local 26.11, 0 bug ; SonarCloud donne aussi A) | A | oui | PA-16 (backend), M (frontend) |
 | Absence de défaillance | Bugs Sonar dans `server/` | **6** `S7499` | **0** | 0 | oui, **mais** voir § 2.1 | PA-16 |
 | Disponibilité | Endpoint de santé ; démarrages vérifiés | **0 ; 0 %** | `/health` 200 ; vérifiés à chaque PR (`conteneurs-smoke`) et à chaque déploiement (`deploy.sh`) | `/health` 200 ; 100 % | oui | PA-12 |
 | Disponibilité | Services « healthy » au démarrage | **0/3** | **3/3** | 3/3 | oui | PA-11, PA-12 |
 | Tolérance aux pannes | Services externes tolérés | **1/5** | **5/5** (script du contrat, image `642c47e`, § 2.2) | 5/5 | oui | PA-14 |
-| Tolérance aux pannes | `detail=str(e)` dans `server/` | **47** | **0** | 0 | oui | PA-15 (M) |
+| Tolérance aux pannes | `detail=str(e)` dans `server/` | **47** | **0** dans le code de l'application (la commande du contrat trouve 5 lignes : 2 commentaires et 3 tests qui décrivent ou simulent v0) | 0 | oui | PA-15 (M) |
 | Récupérabilité | Temps de retour à l'état sain | **aucun mécanisme** | **≤ 115 s** (pire des 6 essais) | ≤ 2 min | oui, marge de 5 s | PA-18 |
-| Récupérabilité | Appels `print()` ; modules `logging` | **75 ; 0** | **0 ; 16** (avec la #88) | 0 ; logging | oui, après fusion de la #88 | PA-17 |
-| *Indicateur de processus* | Installation | **16 étapes, 1 h 29** | **3 étapes** (clone, `.env`, `docker compose up`) | ≤ 3 étapes | oui ; durée à rechronométrer sur un poste vierge | PA-11 |
-| *Indicateur DevOps* | Taille de l'image backend (CONTENT SIZE) | **8,69 Go** | **1,49 Go** (−82,9 %) | ≤ 5,21 Go | oui | PA-13 |
+| Récupérabilité | Appels `print()` ; modules `logging` | **75 ; 0** | **0 ; 16** hors tests (21 avec les tests) | 0 ; logging | oui | PA-17 |
+| *Indicateur de processus* | Installation | **16 étapes, 1 h 29** | **3 étapes** (clone, `.env`, `docker compose up`) ; `up --wait` en 28,7 s, images construites | ≤ 3 étapes | oui ; durée sur poste vierge non rechronométrée | PA-11 |
+| *Indicateur DevOps* | Taille de l'image backend (CONTENT SIZE) | **8,69 Go** | **1,49 Go** (−82,9 %, `docs/mesures/v1/conteneurs/mesure-finale.md`) | ≤ 5,21 Go | oui | PA-13 |
 
 Mesure ajoutée en v1, pour PA-16 (§ 2.1) :
 
@@ -26,7 +26,7 @@ Mesure ajoutée en v1, pour PA-16 (§ 2.1) :
 |---|---|---|
 | Durée de `GET /health` pendant une lecture Firestore de 1,5 s | **1,354 · 1,368 · 1,401 s** | **0,011 · 0,081 · 0,120 s** |
 
-**En une phrase.** Les 10 exigences sont atteintes ou en voie de l'être. Deux doivent encore être confirmées par la re-mesure sur `v1-final` : la note Sonar locale et la durée d'installation. La tolérance aux pannes est mesurée avec le script du contrat : **5/5**, contre 1/5 en v0.
+**En une phrase.** Les 10 exigences sont atteintes sur `642c47e`, mesurées avec les mêmes outils qu'en v0. Deux réserves : la durée d'installation n'a pas été rechronométrée sur un poste vierge (seul le nombre d'étapes est vérifié), et le retour arrière a été mesuré sur la pile locale, pas sur la machine de staging.
 
 ## 2. Lecture des résultats
 
@@ -76,16 +76,16 @@ Mesure officielle : `docs/mesures/v1/fiabilite/tolerance-pannes.md`, faite le 26
 | Journal au format commun | tests du format et de l'identifiant de requête ; plus aucun `print()` | `server/tests/test_logging_config.py`, `test_journal_erreurs.py` |
 | Retour à l'état sain | `deploy.sh` revient seul à la dernière version saine (code de sortie 1) | `scripts/deploy.sh` |
 
-## 4. Reste à faire (re-mesure sur `v1-final`)
+## 4. Reste à mesurer
 
-1. Note de fiabilité avec **SonarQube local 26.11** (`scripts/mesurer.sh v1-final <sortie> sonar`). C'est le même outil qu'en v0 : l'énoncé interdit de changer d'outil entre les deux mesures.
-2. Tolérance aux pannes : déjà mesurée sur `642c47e` (5/5). Il faut la relancer sur `v1-final` seulement si du code de `server/` change avant le tag (même commande, § 8 de `docs/mesures/v1/fiabilite/tolerance-pannes.md`).
-3. Installation rechronométrée sur un poste vierge (protocole de `docs/mesures/v0/conteneurs/demarrage-manuel.md`).
-4. Retour arrière remesuré sur la machine de staging.
-5. Taille des images, avec la même colonne CONTENT SIZE.
+La note Sonar locale, la tolérance aux pannes, les services « healthy », `/health` et la taille de l'image ont été mesurés sur `642c47e` le 26/12. Restent :
+
+1. **Installation rechronométrée sur un poste vierge** (protocole de `docs/mesures/v0/conteneurs/demarrage-manuel.md`). Seul le nombre d'étapes (3) est vérifié.
+2. **Retour arrière remesuré sur la machine de staging.** Le CD (#90) n'a pas encore déployé : publication GHCR refusée (`denied`).
+3. Si du code de `server/` change avant le tag `v1-final`, relancer les mesures de ce document avec les mêmes commandes.
 
 ## 5. Limites
 
 - 25 routes restent en `async def` avec des appels bloquants (`alerts.py`, `operations.py`, `uav.py`, `users.py`) : le défaut de PA-16 y existe encore, et la règle Sonar ne le voit pas.
 - Sentinel Hub et Gemini ne fonctionnent pas même sans coupure : identifiants invalides, nom de modèle obsolète. La mesure prouve que l'API tolère leur panne, pas qu'elle rend ces services. La correction (secrets, nom du modèle) est à faire après le gel du code.
-- Les mesures de ce document ont été faites PR par PR, sur des versions différentes. Seule la re-mesure sur `v1-final` donne un état unique et comparable à `v0-baseline`.
+- Le temps de retour arrière (≤ 115 s) vient d'une mesure intermédiaire sur la pile locale ; les autres chiffres du § 1 portent tous sur `642c47e`.

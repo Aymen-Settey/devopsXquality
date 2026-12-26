@@ -777,6 +777,29 @@ Bilan de mon usage de l'IA (Claude Code), demandé par l'énoncé (§ XI). Il s'
 - **Erreur rattrapée (2) :** le nettoyage (`tolerance-pannes-donnees.py supprimer`) plantait sur l'analyse enregistrée pendant la coupure Cloudinary. Son `imageUrl` vaut `null` depuis la #89, et `.get("imageUrl", "")` renvoie alors `None`. Corrigé (`… or ""`), puis relancé : le compte, la parcelle, 2 analyses, 1 image Cloudinary et 2 alertes ont été effacés.
 - **Limite :** Sentinel Hub (identifiants invalides) et Gemini (modèle `gemini-2.0-flash` en 404) ne fonctionnent pas même sans coupure, comme en v0. La mesure prouve que l'API tolère leur panne, pas qu'elle rend ces services.
 
+### 26/12/2026 — Mesures v1 finales sur `642c47e` et tableau de bord (plan de mesure de A)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code, avec mon accord pour lancer les commandes à ma place sur mon poste. Claude Code a lancé :
+  - le conteneur d'analyse (v1 backend et frontend, puis v0 frontend juste après) ;
+  - SonarQube local 26.11 et pip-audit ;
+  - le démarrage de l'application (`up --wait`, `/health`, taille d'image).
+
+  Il a ensuite rangé les résultats et rédigé `docs/mesures/v1/conteneurs/mesure-finale.md`, le contexte de l'étape sonar et `docs/tableau-de-bord.md`, puis mis à jour ma section `docs/mesures/v1/interpretation/fiabilite.md`.
+- **Version mesurée :** ces mesures étaient d'abord un essai sur `develop` (`642c47e`), fait avant le SHA de gel. A les a validées comme mesure finale. J'ai vérifié que `develop` était toujours sur `642c47e` au moment du rangement.
+- **Jeton SonarQube :** c'est moi qui l'ai créé et enregistré, dans un fichier hors du dépôt. Claude Code l'a lu seulement à l'intérieur des commandes, sans l'afficher, et ne l'a jamais écrit dans un fichier du dépôt.
+- **Contrôles :**
+  - « Tous les contrôles sont passés » pour v1 et pour v0 ;
+  - Quality Gate local PASSED ;
+  - 160 paquets audités ;
+  - aucun secret ni chemin personnel dans les fichiers ajoutés (`AIza`, `sqa_`, nom d'utilisateur cherchés).
+- **Valeurs vérifiées à la source, pas recopiées du plan :**
+  - **`detail=str(e)`** : la commande du contrat trouve **5** lignes, et non 0. Ce sont 2 commentaires et 3 tests qui décrivent ou simulent v0 ; le code de l'application en compte 0. Les deux chiffres sont écrits.
+  - **Vulnérabilités Sonar** : 4, toutes dans `infra/`, que le contrat exclut.
+  - **pip-audit** : 1 faille corrigeable (`transformers`). La cible est donc manquée, et c'est noté tel quel.
+- **Écart d'outil :** Node n'est pas installé sur mon poste. L'étape sonar de `scripts/mesurer.sh` n'a pas pu écrire `mesures.txt` ; Claude Code l'a écrit en Python à partir de `mesures.json`, au même format. L'écart est noté dans `contexte.md`.
+- **Erreur de l'IA rattrapée :** dans ma section du rapport, Claude Code avait attribué la mesure de retour arrière à une « #61 » sans l'avoir vérifié. La source (`retour-arriere.md`) donne la branche `deploy/staging` ; corrigé avant le commit.
+- **Choix :** `docs/mesures/conteneur/` n'est pas ignoré par Git ; les résultats bruts ont donc été produits hors du dépôt, puis seuls les fichiers prévus par le plan ont été copiés. Les journaux (`*.log`) restent sur mon poste (ignorés par Git).
+
 ## M — Malek Fitouri
 
 Outil pour toutes les entrées : Claude Code (modèle Claude). Le code et les textes des PR sont écrits par l'IA, à ma demande.
