@@ -17,6 +17,8 @@ import cloudinary
 import firebase_admin
 from firebase_admin import credentials, firestore
 
+from services import firestore_tolerance
+
 # ─── Environment ───────────────────────────────────────────────────────────────
 load_dotenv()
 
@@ -53,6 +55,11 @@ if not firebase_admin._apps:
     firebase_admin.initialize_app(cred)
 
 db = firestore.client()
+
+# Short Firestore delays instead of the library's 60-300 s of retries
+# (services/firestore_tolerance.py; v0: 500 after 290 s with Firestore cut).
+FIRESTORE_TIMEOUT_SECONDS: float = float(os.getenv("FIRESTORE_TIMEOUT_SECONDS", "10"))
+firestore_tolerance.limit_delays(db, FIRESTORE_TIMEOUT_SECONDS)
 
 # ─── External API keys ────────────────────────────────────────────────────────
 GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")

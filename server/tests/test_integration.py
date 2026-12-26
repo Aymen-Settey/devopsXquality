@@ -58,6 +58,8 @@ def charger_application(monkeypatch, api_require_auth=None):
     api_require_auth=None : variable absente, donc valeur par défaut du code.
     """
     db = _FakeDb()
+    # config.py plafonne les délais du client Firestore (firestore_tolerance.limit_delays).
+    db._firestore_api = types.SimpleNamespace(_transport=types.SimpleNamespace(_wrapped_methods={}))
 
     # Le fichier server/.env d'un poste ne doit pas changer le résultat des tests.
     monkeypatch.setattr(dotenv, "load_dotenv", lambda *args, **kwargs: False)
