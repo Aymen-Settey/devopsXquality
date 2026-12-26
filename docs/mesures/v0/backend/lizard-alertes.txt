@@ -1,0 +1,14 @@
+server\ml\tree_segmentation.py:91: warning: segment_crowns has 92 NLOC, 23 CCN, 737 token, 6 PARAM, 139 length, 0 ND
+server\routers\analysis.py:21: warning: analyze_image has 95 NLOC, 24 CCN, 729 token, 5 PARAM, 106 length, 0 ND
+server\routers\analysis.py:186: warning: smart_recommendation has 134 NLOC, 39 CCN, 1093 token, 6 PARAM, 146 length, 0 ND
+server\routers\operations.py:464: warning: run_due_operation_schedules has 107 NLOC, 20 CCN, 712 token, 3 PARAM, 123 length, 0 ND
+server\routers\treatments.py:32: warning: ai_generate_treatment_plan has 135 NLOC, 40 CCN, 1045 token, 7 PARAM, 157 length, 0 ND
+server\routers\treatments.py:290: warning: update_treatment_step has 104 NLOC, 53 CCN, 869 token, 3 PARAM, 120 length, 0 ND
+server\routers\treatments.py:637: warning: grove_timeline has 82 NLOC, 28 CCN, 846 token, 2 PARAM, 97 length, 0 ND
+server\routers\uav.py:141: warning: upload_orthomosaic has 91 NLOC, 11 CCN, 541 token, 4 PARAM, 107 length, 0 ND
+server\routers\uav.py:265: warning: analyze_inspection has 135 NLOC, 19 CCN, 793 token, 3 PARAM, 168 length, 0 ND
+server\services\flight_planner.py:77: warning: generate_flight_plan has 107 NLOC, 23 CCN, 940 token, 9 PARAM, 168 length, 0 ND
+server\services\operations.py:201: warning: compute_operation_metrics has 63 NLOC, 34 CCN, 620 token, 2 PARAM, 72 length, 0 ND
+server\services\operations.py:305: warning: process_operation_job has 131 NLOC, 26 CCN, 754 token, 1 PARAM, 142 length, 0 ND
+server\services\orthomosaic.py:108: warning: inspect_and_preview has 106 NLOC, 12 CCN, 836 token, 3 PARAM, 139 length, 0 ND
+server\anomaly.py:10: warning: compute_parcel_health has 61 NLOC, 16 CCN, 441 token, 2 PARAM, 97 length, 0 ND

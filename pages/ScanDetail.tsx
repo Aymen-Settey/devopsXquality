@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../firebaseConfig';
+import { db } from '../firestoreDb';
 import { MapContainer, TileLayer, Marker, Polygon } from 'react-leaflet';
 import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import {
   ChevronRight, MapPin, Calendar, CheckCircle2, AlertCircle,
   FileDown, Sprout, ArrowLeft, Loader2,
@@ -95,7 +96,7 @@ export const ScanDetail: React.FC = () => {
       }
     };
 
-    fetchScan();
+    void fetchScan();
   }, [scanId]);
 
   const formatTimestamp = (ts: any): string => {

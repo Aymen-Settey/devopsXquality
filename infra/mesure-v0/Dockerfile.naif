@@ -1,0 +1,25 @@
+# Image « naïve » du backend v0 : RÉFÉRENCE DE MESURE, pas une image à déployer.
+#
+# Ce que ferait un développeur qui suit le README v0 à la lettre :
+#   « cd server ; pip install -r requirements.txt ; python main.py »
+# Seul écart au README : Python 3.12 au lieu de « ≥ 3.10 », car v0 ne démarre pas
+# en 3.11 (SyntaxError, routers/analysis.py l. 251 — demarrage-manuel.md).
+#
+# Volontairement absent (ce sont les optimisations à mesurer en v1) :
+# image slim, multi-stage, .dockerignore, pip --no-cache-dir, index torch CPU.
+#
+# Contexte de build : le dossier server/ extrait du tag v0-baseline
+# (voir docs/mesures/v0/conteneurs/image-naive.md). Aucun secret n'est copié :
+# server/.env et adminsdk.json n'existent pas dans le tag.
+
+FROM python:3.12
+
+WORKDIR /app
+
+COPY . .
+
+RUN pip install -r requirements.txt
+
+EXPOSE 8000
+
+CMD ["python", "main.py"]

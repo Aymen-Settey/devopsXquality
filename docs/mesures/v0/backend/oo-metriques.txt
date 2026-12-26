@@ -1,0 +1,24 @@
+# Métriques orientées objet (backend)
+Version mesurée : v0-baseline (86d6ff5)
+Outil : scripts/metriques_oo.py (bibliothèque standard, module ast)
+SHA-256 du script : c2ba38f3de0b9356e29b5512f234b57bbbcf95442ae43f9c5309ad225d46fe81
+Python : 3.14.2 (3.12 ou plus requis : le code v0 utilise la syntaxe f-string de Python 3.12)
+Extraction : git archive <tag> | tar -x -C <dossier temporaire>, puis commande lancée depuis ce dossier
+Commande : python -I scripts/metriques_oo.py server --etiquette "v0-baseline (86d6ff5)" --csv oo-metriques.csv --txt oo-metriques.txt
+
+Fichiers analysés : 29
+Classes : 19
+Par type : autre : 5 · dataclass : 3 · exception : 2 · pydantic : 9
+
+DIT (profondeur d'héritage) — répartition : 0 : 4 · 1 : 15
+DIT max : 1 · moyenne : 0.79
+Classes héritant d'une autre classe du projet : 0
+Bases externes : BaseModel : 9 · RuntimeError : 1 · ValueError : 1 · layers.Layer : 3 · list : 1
+
+NOC (nombre d'enfants) — répartition : 0 : 19
+NOC max : 0
+
+Couplage (type CBO, sortant) — répartition : 0 : 18 · 2 : 1
+CBO max : 2 · moyenne : 0.11
+Classes avec CBO > 0 :
+  ml/model.py CBAM : 2 (classe:ml.model.ChannelAttention classe:ml.model.SpatialAttention)

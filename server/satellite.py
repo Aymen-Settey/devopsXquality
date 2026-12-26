@@ -20,6 +20,19 @@ from sentinelhub import (
 )
 from shapely.geometry import shape
 
+# Fault tolerance (reliability action plan, L): the library defaults (4 attempts, 5 s pause,
+# 120 s timeout per request) made a Sentinel Hub outage cost 66 s before an error 500.
+SENTINEL_HUB_TIMEOUT_SECONDS = float(os.getenv("SENTINEL_HUB_TIMEOUT_SECONDS", "20"))
+SENTINEL_HUB_MAX_ATTEMPTS = int(os.getenv("SENTINEL_HUB_MAX_ATTEMPTS", "2"))
+
+
+class SentinelHubUnavailable(Exception):
+    """Sentinel Hub could not answer: network error, timeout, refused or missing credentials.
+
+    The message only holds the type of the original error, never its text, which may
+    contain request details.
+    """
+
 
 def get_config() -> SHConfig:
     """Create Sentinel Hub config from environment variables."""
@@ -28,7 +41,18 @@ def get_config() -> SHConfig:
     config.sh_client_secret = os.getenv("SENTINEL_HUB_CLIENT_SECRET", "")
     config.sh_base_url = "https://sh.dataspace.copernicus.eu"
     config.sh_token_url = "https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol/openid-connect/token"
+    config.download_timeout_seconds = SENTINEL_HUB_TIMEOUT_SECONDS
+    config.max_download_attempts = SENTINEL_HUB_MAX_ATTEMPTS
+    config.download_sleep_time = 1
     return config
+
+
+def _fetch(request):
+    """Run a Sentinel Hub request; any failure becomes SentinelHubUnavailable."""
+    try:
+        return request.get_data()[0]
+    except Exception as exc:
+        raise SentinelHubUnavailable(type(exc).__name__) from exc
 
 
 # Evalscript for computing multiple vegetation indices
@@ -162,7 +186,7 @@ def get_ndvi_timeseries(
         config=config,
     )
 
-    data = request.get_data()[0]
+    data = _fetch(request)
     results = []
 
     for interval_data in data.get("data", []):
@@ -247,7 +271,7 @@ def get_ndvi_map(
         config=config,
     )
 
-    response = request.get_data()[0]
+    response = _fetch(request)
     img_base64 = base64.b64encode(response).decode("utf-8")
 
     return {

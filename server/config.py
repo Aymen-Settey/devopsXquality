@@ -15,6 +15,8 @@ import cloudinary
 import firebase_admin
 from firebase_admin import credentials, firestore
 
+from services import firestore_tolerance
+
 # ─── Environment ───────────────────────────────────────────────────────────────
 load_dotenv()
 
@@ -48,13 +50,18 @@ if not firebase_admin._apps:
 
 db = firestore.client()
 
+# Short Firestore delays instead of the library's 60-300 s of retries
+# (services/firestore_tolerance.py; v0: 500 after 290 s with Firestore cut).
+FIRESTORE_TIMEOUT_SECONDS: float = float(os.getenv("FIRESTORE_TIMEOUT_SECONDS", "10"))
+firestore_tolerance.limit_delays(db, FIRESTORE_TIMEOUT_SECONDS)
+
 # ─── External API keys ────────────────────────────────────────────────────────
 GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
 OPENWEATHER_API_KEY: str = os.getenv("OPENWEATHER_API_KEY", "")
 EXPO_PUSH_URL: str = "https://exp.host/--/api/v2/push/send"
 
 # ─── Security / Auth toggles ──────────────────────────────────────────────────
-API_REQUIRE_AUTH: bool = _env_bool("API_REQUIRE_AUTH", "false")
+API_REQUIRE_AUTH: bool = _env_bool("API_REQUIRE_AUTH", "true")
 API_ENFORCE_OPERATOR_ROLE: bool = _env_bool("API_ENFORCE_OPERATOR_ROLE", "false")
 API_ENABLE_ROLE_MANAGEMENT: bool = _env_bool("API_ENABLE_ROLE_MANAGEMENT", "false")
 

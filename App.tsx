@@ -1,21 +1,23 @@
-import React, { useState, useEffect } from 'react';
+import React, { lazy, Suspense, useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { Sidebar } from './components/Sidebar';
-import { Dashboard } from './pages/Dashboard';
-import { Analysis } from './pages/Analysis';
-import { History } from './pages/History';
-import { SatelliteMap } from './pages/SatelliteMap';
-import { UAVInspections } from './pages/UAVInspections';
-import { ScanDetail } from './pages/ScanDetail';
-import { Treatments } from './pages/Treatments';
-import { Settings } from './pages/Settings';
 import { Login } from './pages/Login';
 import { Signup } from './pages/Signup';
 import { Menu, Sprout, Loader2 } from 'lucide-react';
 import { AlertBell } from './components/AlertBell';
 import { auth } from './firebaseConfig';
 import { onAuthStateChanged, signOut, User } from 'firebase/auth';
+
+// Pages connectées chargées à la demande (PA-08) : la connexion ne télécharge ni la carte ni les graphiques.
+const Dashboard = lazy(() => import('./pages/Dashboard').then((m) => ({ default: m.Dashboard })));
+const Analysis = lazy(() => import('./pages/Analysis').then((m) => ({ default: m.Analysis })));
+const History = lazy(() => import('./pages/History').then((m) => ({ default: m.History })));
+const SatelliteMap = lazy(() => import('./pages/SatelliteMap').then((m) => ({ default: m.SatelliteMap })));
+const UAVInspections = lazy(() => import('./pages/UAVInspections').then((m) => ({ default: m.UAVInspections })));
+const ScanDetail = lazy(() => import('./pages/ScanDetail').then((m) => ({ default: m.ScanDetail })));
+const Treatments = lazy(() => import('./pages/Treatments').then((m) => ({ default: m.Treatments })));
+const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })));
 
 // --- Protected Layout Component ---
 interface ProtectedLayoutProps {
@@ -89,7 +91,16 @@ const ProtectedLayout: React.FC<ProtectedLayoutProps> = ({
 
         {/* Content Area */}
         <div className="flex-1">
-          <Outlet />
+          <Suspense
+            fallback={
+              <output className="flex justify-center p-12">
+                <Loader2 className="w-6 h-6 text-olive-600 animate-spin" />
+                <span className="sr-only">Loading page...</span>
+              </output>
+            }
+          >
+            <Outlet />
+          </Suspense>
         </div>
       </main>
 

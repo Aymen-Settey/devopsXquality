@@ -1,0 +1,29 @@
+# SonarQube local pour les mesures v0 et v1 (même version les deux fois : ne pas changer le tag entre les deux).
+#   docker compose -f infra/analyse/compose.sonarqube.yaml up -d     → http://localhost:9000 (admin / admin au premier lancement)
+#   docker compose -f infra/analyse/compose.sonarqube.yaml stop
+# Les volumes nommés conservent les analyses : l'historique v0 → v1 reste visible dans l'onglet Activity.
+name: oliveguard-analyse
+
+services:
+  sonarqube:
+    image: sonarqube:26.11.0.134175-community
+    ports:
+      - "9000:9000"
+    environment:
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+    volumes:
+      - sonarqube-data:/opt/sonarqube/data
+      - sonarqube-extensions:/opt/sonarqube/extensions
+      - sonarqube-logs:/opt/sonarqube/logs
+    healthcheck:
+      # L'image ne contient ni curl ni wget : requête HTTP via /dev/tcp de bash
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /api/system/status HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+volumes:
+  sonarqube-data:
+  sonarqube-extensions:
+  sonarqube-logs:
