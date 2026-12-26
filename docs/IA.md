@@ -879,4 +879,4 @@ Exemples de ce que j'ai décidé :
 - **Tâche :** mesures relancées par l'IA sur `642c47e`, puis mise à jour de `securite.md`, de mes lignes du tableau de bord et de ma section du rapport.
 - **Vérifications :** pip-audit et Lizard donnent les mêmes résultats que sur le poste d'Ala ; la couverture est la même que dans la CI.
 - **Erreur de l'IA rattrapée :** `securite.md` comptait la faille de `transformers` comme une cible atteinte « avec 1 exception ». Le tableau d'Ala disait non. Relecture du contrat : l'exception n'est pas prouvée, la cible est donc notée manquée.
-- **Résultats suspects vérifiés avant d'être écrits :** Gitleaks signalait 1 secret, en fait un faux positif d'une autre branche ; 1 ou 2 tests échouaient à cause de la lenteur du poste, et passent tous dans la CI.
+- **Résultats suspects :** Gitleaks signalait 1 secret, en fait un faux positif d'une autre branche. 1 ou 2 tests de `Settings` échouaient parfois : l'IA a d'abord accusé la lenteur du poste, à tort. Le même échec dans la CI a montré que le test vérifiait la page trop tôt.

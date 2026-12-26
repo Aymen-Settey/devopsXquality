@@ -45,7 +45,7 @@ Sans rien changer au code, v0 a gagné 30 failles Python en 25 jours. C'est pour
 - **Gitleaks.** v0 vient de l'ancien dépôt, v1 du nouveau (tout l'historique de `642c47e`, 155 commits analysés), avec 5 faux positifs déclarés dans `.gitleaksignore`.
 - **`torch` et `torchvision`** (versions CPU, hors PyPI) ne sont pas audités par pip-audit. Ils ont été vérifiés à part le 25/12 (`dependances.md`).
 - **La couverture ne prouve pas que les tests sont bons.** Elle indique seulement les lignes exécutées.
-- **Les tests de `Settings` sont sensibles à la lenteur du poste.** Sur le poste de M, chargé, 1 ou 2 tests sur 166 ont dépassé leur délai, jamais les mêmes d'un essai à l'autre. La mesure a donc été faite avec moins de fichiers en parallèle et un délai plus long. Les 166 tests passent, et la couverture est la même que dans la CI.
+- **Quelques tests de `Settings` échouent parfois sans raison.** Sur le poste de M : 1 ou 2 sur 166 selon les essais. Dans la CI : 1 test, deux fois le 26/12. La cause principale est dans le test, pas dans l'application : il vérifie parfois la page juste avant le chargement des planifications. En ralentissant React exprès, on obtient 6 échecs sur 25. L'autre cause est un test long, qui dépasse son délai de 5 s sur un poste chargé. La mesure a donc été faite avec moins de fichiers en parallèle et un délai plus long : les 166 tests passent, et la couverture est la même que dans la CI.
 
 ## 5. Commandes
 
