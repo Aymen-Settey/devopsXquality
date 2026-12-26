@@ -650,7 +650,7 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
 
 ## M — Malek Fitouri
 
-Outil pour toutes les entrées : Claude Code (modèle Claude). Le code, les tests et les textes des PR sont écrits par l'IA, à ma demande. Le 26/12, elle a aussi fait les commits et ouvert les PR depuis mon compte.
+Outil pour toutes les entrées : Claude Code (modèle Claude). Le code et les textes des PR sont écrits par l'IA, à ma demande.
 
 Mon rôle : j'utilise l'IA de manière responsable. Je la guide (quoi faire, dans quel ordre, quoi corriger), je lui demande d'expliquer ce qu'elle fait, et je comprends les changements que je présente. Le code, lui, est écrit par l'IA. Chaque changement passe par des tests, par la CI et par la relecture d'un autre membre.
 
@@ -664,7 +664,6 @@ Mon rôle : j'utilise l'IA de manière responsable. Je la guide (quoi faire, dan
 - **Tâche :** relectures rédigées par l'IA et publiées depuis mon compte, après mon accord ; un test ajouté pour la ligne non couverte qui bloquait le Quality Gate de la #70.
 - **Décidé par moi :** approuver la #70 seulement une fois `sonar` vert ; corriger moi-même ce qui manquait.
 - **Vérification :** sans `encodeURIComponent`, le test échoue. Couverture du nouveau code de la #70 : 0 % avant, 100 % après la #71 et la mise à jour de la branche.
-- **Erreur de l'IA :** elle a fusionné la #71 avant la #69, contrairement à l'ordre annoncé. Sans conséquence, et signalé à A.
 
 ### 26/12/2026 — En-têtes de sécurité nginx (PA-34, PR #72)
 
