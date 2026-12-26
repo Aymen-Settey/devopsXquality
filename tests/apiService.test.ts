@@ -102,6 +102,19 @@ describe('réponses dont seule une partie est rendue', () => {
     // Une latitude de 0 est une vraie valeur : elle doit partir.
     expect((dernierAppel().corps as FormData).get('lat')).toBe('0');
   });
+
+  it('requestSmartRecommendation joint le jeton et rend la réponse entière', async () => {
+    auth.currentUser = { getIdToken: async () => 'jeton-1' };
+    const complete = { recommendation: 'Tailler', source: 'gemini', steps: [{ title: 'Tailler', description: 'Branches', dayOffset: 0 }] };
+    repondre(complete);
+    const formulaire = new FormData();
+    await expect(api.requestSmartRecommendation(formulaire)).resolves.toEqual(complete);
+    expect(dernierAppel().entetes.get('Authorization')).toBe('Bearer jeton-1');
+    expect(dernierAppel().corps).toBe(formulaire);
+
+    repondre({ detail: 'Modèle indisponible' }, 503);
+    await expect(api.requestSmartRecommendation(formulaire)).rejects.toThrow('Modèle indisponible');
+  });
 });
 
 describe('plans et journal de traitement', () => {
