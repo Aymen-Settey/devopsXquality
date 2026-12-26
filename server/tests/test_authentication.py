@@ -190,3 +190,35 @@ def test_routes_d_un_document_toutes_testees(application):
     modele = {(m, a.replace("p1", "{plan_id}").replace("s0", "{step_id}").replace("g1", "{grove_id}"))
               for m, a in ROUTES_D_UN_DOCUMENT}
     assert modele == attendues
+
+
+FORMULAIRES_AVEC_PARCELLE = [
+    ("/analyze", {"userId": "u1"}),
+    ("/smart-recommendation", {"diseaseName": "Peacock Spot"}),
+    ("/treatment-plans/ai-generate", {"userId": "u1", "diseaseName": "Peacock Spot"}),
+    ("/treatment-plans/confirm", {"userId": "u1", "diseaseName": "Peacock Spot", "steps_json": "[]"}),
+    ("/treatment-logs", {"userId": "u1", "date": "2026-12-26", "treatmentType": "spray"}),
+    ("/weather/check-alerts", {"userId": "u1"}),
+]
+
+
+@pytest.mark.parametrize("adresse, champs", FORMULAIRES_AVEC_PARCELLE)
+def test_formulaire_sur_la_parcelle_d_un_autre_refuse(application, adresse, champs):
+    app, db = application
+    db.docs.update(_documents("u2"))
+    with TestClient(app) as client:
+        reponse = client.post(adresse, headers=JETON_U1, data={**champs, "groveId": "g1"})
+    assert reponse.status_code == 403
+    assert db.adds == []
+
+
+def test_plan_lie_a_l_analyse_d_un_autre_refuse(application):
+    app, db = application
+    db.docs.update({**_documents("u1"), ("analysis_history", "a2"): {"userId": "u2"}})
+    champs = {"userId": "u1", "groveId": "g1", "diseaseName": "Peacock Spot", "steps_json": "[]"}
+    with TestClient(app) as client:
+        refuse = client.post("/treatment-plans/confirm", headers=JETON_U1, data={**champs, "analysisId": "a2"})
+        accepte = client.post("/treatment-plans/confirm", headers=JETON_U1, data=champs)
+    assert refuse.status_code == 403
+    assert accepte.status_code == 200, accepte.text
+    assert accepte.json()["groveName"] == "Nord"

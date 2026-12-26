@@ -15,33 +15,34 @@ interface ListProps {
 function GroveRow({ grove, selected, onSelect, onDelete }: Pick<ListProps, 'onSelect' | 'onDelete'> & { grove: GroveParcel; selected: boolean }) {
   return (
     <div
-      onClick={() => onSelect(grove.id)}
-      className={`p-3 cursor-pointer transition-colors ${
+      className={`flex items-start transition-colors ${
         selected
           ? 'bg-olive-50 dark:bg-olive-900/20'
           : 'hover:bg-slate-50 dark:hover:bg-slate-700/50'
       }`}
     >
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 min-w-0">
+      <button
+        onClick={() => onSelect(grove.id)}
+        aria-pressed={selected}
+        className="flex-1 min-w-0 p-3 text-left"
+      >
+        <span className="flex items-center gap-2">
           <Trees className="w-4 h-4 text-olive-600 dark:text-olive-400 flex-shrink-0" />
           <span className="text-sm font-medium text-slate-800 dark:text-white truncate">
             {grove.name}
           </span>
-        </div>
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete(grove.id);
-          }}
-          className="p-1 text-slate-400 hover:text-red-500 transition-colors flex-shrink-0"
-        >
-          <Trash2 className="w-3.5 h-3.5" />
-        </button>
-      </div>
-      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 ml-6">
-        {grove.areaHectares} ha
-      </p>
+        </span>
+        <span className="block text-xs text-slate-500 dark:text-slate-400 mt-1 ml-6">
+          {grove.areaHectares} ha
+        </span>
+      </button>
+      <button
+        onClick={() => onDelete(grove.id)}
+        aria-label={`Delete ${grove.name}`}
+        className="m-3 ml-0 p-1 text-slate-400 hover:text-red-500 transition-colors flex-shrink-0"
+      >
+        <Trash2 className="w-3.5 h-3.5" />
+      </button>
     </div>
   );
 }
