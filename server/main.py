@@ -9,8 +9,12 @@ from fastapi import Depends
 
 from auth import require_authentication, require_document_owner, require_own_form
 from config import app
+from services import firestore_tolerance
 
 from routers import analysis, weather, satellite, alerts, operations, users, treatments, uav, bench, health
+
+# Firebase unreachable: neutral 503 instead of a raw 500 (services/firestore_tolerance.py).
+firestore_tolerance.register_handlers(app)
 
 # Seule route publique : Docker et le déploiement l'appellent sans compte.
 app.include_router(health.router)
