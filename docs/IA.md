@@ -777,6 +777,50 @@ Bilan de mon usage de l'IA (Claude Code), demandé par l'énoncé (§ XI). Il s'
 - **Erreur rattrapée (2) :** le nettoyage (`tolerance-pannes-donnees.py supprimer`) plantait sur l'analyse enregistrée pendant la coupure Cloudinary. Son `imageUrl` vaut `null` depuis la #89, et `.get("imageUrl", "")` renvoie alors `None`. Corrigé (`… or ""`), puis relancé : le compte, la parcelle, 2 analyses, 1 image Cloudinary et 2 alertes ont été effacés.
 - **Limite :** Sentinel Hub (identifiants invalides) et Gemini (modèle `gemini-2.0-flash` en 404) ne fonctionnent pas même sans coupure, comme en v0. La mesure prouve que l'API tolère leur panne, pas qu'elle rend ces services.
 
+### 26/12/2026 — Mesures v1 finales sur `642c47e` et tableau de bord (plan de mesure de A)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code, avec mon accord pour lancer les commandes à ma place sur mon poste. Claude Code a lancé :
+  - le conteneur d'analyse (v1 backend et frontend, puis v0 frontend juste après) ;
+  - SonarQube local 26.11 et pip-audit ;
+  - le démarrage de l'application (`up --wait`, `/health`, taille d'image).
+
+  Il a ensuite rangé les résultats et rédigé `docs/mesures/v1/conteneurs/mesure-finale.md`, le contexte de l'étape sonar et `docs/tableau-de-bord.md`, puis mis à jour ma section `docs/mesures/v1/interpretation/fiabilite.md`.
+- **Version mesurée :** ces mesures étaient d'abord un essai sur `develop` (`642c47e`), fait avant le SHA de gel. A les a validées comme mesure finale. J'ai vérifié que `develop` était toujours sur `642c47e` au moment du rangement.
+- **Jeton SonarQube :** c'est moi qui l'ai créé et enregistré, dans un fichier hors du dépôt. Claude Code l'a lu seulement à l'intérieur des commandes, sans l'afficher, et ne l'a jamais écrit dans un fichier du dépôt.
+- **Contrôles :**
+  - « Tous les contrôles sont passés » pour v1 et pour v0 ;
+  - Quality Gate local PASSED ;
+  - 160 paquets audités ;
+  - aucun secret ni chemin personnel dans les fichiers ajoutés (`AIza`, `sqa_`, nom d'utilisateur cherchés).
+- **Valeurs vérifiées à la source, pas recopiées du plan :**
+  - **`detail=str(e)`** : la commande du contrat trouve **5** lignes, et non 0. Ce sont 2 commentaires et 3 tests qui décrivent ou simulent v0 ; le code de l'application en compte 0. Les deux chiffres sont écrits.
+  - **Vulnérabilités Sonar** : 4, toutes dans `infra/`, que le contrat exclut.
+  - **pip-audit** : 1 faille corrigeable (`transformers`). La cible est donc manquée, et c'est noté tel quel.
+- **Écart d'outil :** Node n'est pas installé sur mon poste. L'étape sonar de `scripts/mesurer.sh` n'a pas pu écrire `mesures.txt` ; Claude Code l'a écrit en Python à partir de `mesures.json`, au même format. L'écart est noté dans `contexte.md`.
+- **Erreur de l'IA rattrapée :** dans ma section du rapport, Claude Code avait attribué la mesure de retour arrière à une « #61 » sans l'avoir vérifié. La source (`retour-arriere.md`) donne la branche `deploy/staging` ; corrigé avant le commit.
+- **Choix :** `docs/mesures/conteneur/` n'est pas ignoré par Git ; les résultats bruts ont donc été produits hors du dépôt, puis seuls les fichiers prévus par le plan ont été copiés. Les journaux (`*.log`) restent sur mon poste (ignorés par Git).
+
+### 26/12/2026 — Évaluation d'usage v1 : passations réelles et parcours simulé par IA (parties 4a et 4b)
+
+- **Passations réelles (4a) :** c'est moi qui ai animé les 3 passations (P1 à P3) et noté les réponses. Claude Code n'a fait que les enregistrer dans un brouillon, recopier les réponses dans `docs/usage/reponses-v1.csv` (colonnes de v0), lancer `scripts/analyser_usage.py` et rédiger `docs/usage/passations-v1.md`. Il n'a ajouté aucune donnée. Quand une valeur manquait (résultat d'une tâche, 10ᵉ réponse SUS), il me l'a demandée.
+- **Erreurs de l'IA rattrapées (4a) :**
+  1. Claude Code a calculé de tête le SUS de P2, et s'est trompé : 82,5 au lieu de 87,5. Il l'a repéré lui-même, puis a recalculé tous les scores avec la formule du script.
+  2. Il a aussi relevé que deux réponses de P2 (Q1 et Q9) avaient été transmises avec des valeurs différentes, au lieu d'en choisir une. P2 a confirmé ses réponses.
+- **Photo de test :** Claude Code a choisi `(MHNT) Olea europaea - Inflorescence and leaves.jpg` sur Wikimedia Commons (Didier Descouens, licence CC BY-SA 4.0), puis l'a ouverte pour vérifier que c'était bien un olivier. Elle n'est pas versionnée.
+- **Parcours simulé (4b) :**
+  - **Outil :** extension **Claude in Chrome**, modèle **Claude Opus 5.6**, sur mon Chrome connecté à OliveGuard, avec le prompt du plan de A. Claude Code a complété ce prompt : règles (ne pas lire le code, ne rien supprimer, pas de temps en secondes) et format du rendu.
+  - **Deux essais écartés :** sur claude.ai, `localhost` est inaccessible depuis le cloud. Dans le navigateur intégré de Claude Desktop, la connexion échoue, alors que le compte marche dans Chrome. Dans les deux cas, l'outil a refusé d'inventer un rapport.
+  - **Ce que Claude Code a fait :** il a intégré le rapport tel quel dans `docs/usage/evaluation-simulee-ia-v1.md`, en ajoutant un en-tête qui interdit toute comparaison avec le SUS réel et l'étiquette « simulé par IA » sur le seul tableau qui ne l'avait pas. Il a recalculé les scores et les totaux, et vérifié 3 constats dans le code, tous confirmés (dont la faute « analysises » dans `pages/Dashboard.tsx`).
+- **Gardé :** le rapport entier, avec ses limites. L'outil y déclare avoir lu la structure de la page pour repérer des champs, ce qui s'écarte de la consigne « seulement ce qui est visible ».
+- **Rejeté :** toute utilisation des scores « SUS simulé par IA » (40 ; 65 ; 67,5) comme mesure. Ils ne figurent ni dans `reponses-v1.csv` ni dans le tableau de bord.
+- **Contrôle humain** (§ 8 du document), fait dans Chrome en plein écran :
+  - T3 refaite : réussie (« Treatment saved. ») ;
+  - problème n° 10 (erreurs qui restent après correction) : **confirmé** ;
+  - problème n° 4 (recherche muette) : **confirmé** ;
+  - problème n° 1 (erreur hors de l'écran) : **non confirmé sur grand écran**. Les deux erreurs sont visibles sans défiler. L'IA l'avait classé comme le plus gênant, mais il vient très probablement de sa fenêtre de 894 × 487 pixels.
+
+  **Leçon :** le constat le plus grave de l'IA dépendait de son outil. Sans ce contrôle, il serait parti en tête de liste des corrections.
+
 ## M — Malek Fitouri
 
 Outil pour toutes les entrées : Claude Code (modèle Claude). Le code et les textes des PR sont écrits par l'IA, à ma demande.
