@@ -86,6 +86,7 @@ La note Sonar locale, la tolérance aux pannes, les services « healthy », `/he
 
 ## 5. Limites
 
+- **Prévu dans `docs/PLAN_EQUIPE.md`, non fait :** les modes simulés `STORAGE_MODE=local` (Cloudinary) et `EXTERNAL_APIS=mock` (Sentinel Hub, Gemini, météo), le modèle sorti de Git et vérifié par SHA-256 au build, et le test de charge k6, qui était un bonus. Ce sont des changements de code, arrêtés par le gel du 26/12. Conséquence : la mesure de tolérance aux pannes demande les vrais services et les secrets du poste de L, et ne tourne donc pas en CI.
 - 25 routes restent en `async def` avec des appels bloquants (`alerts.py`, `operations.py`, `uav.py`, `users.py`) : le défaut de PA-16 y existe encore, et la règle Sonar ne le voit pas.
 - Sentinel Hub et Gemini ne fonctionnent pas même sans coupure : identifiants invalides, nom de modèle obsolète. La mesure prouve que l'API tolère leur panne, pas qu'elle rend ces services. La correction (secrets, nom du modèle) est à faire après le gel du code.
 - Le temps de retour arrière (≤ 115 s) vient d'une mesure intermédiaire sur la pile locale ; les autres chiffres du § 1 portent tous sur `642c47e`.
