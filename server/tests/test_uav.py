@@ -22,6 +22,7 @@ TESTS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SERVER_DIR))
 sys.path.insert(0, str(TESTS_DIR))
 
+from services.errors import INTERNAL_ERROR, ClientMessageError  # noqa: E402
 from test_operations import _OpsDb, _OpsDocRef, _OpsQuery  # noqa: E402
 
 GEOMETRIE = {"type": "Polygon", "coordinates": [[[9.5, 35.0], [9.503, 35.0], [9.503, 35.002], [9.5, 35.0]]]}
@@ -154,7 +155,7 @@ def _modules(state):
 
     ortho = types.ModuleType("services.orthomosaic")
 
-    class OrthomosaicValidationError(ValueError):
+    class OrthomosaicValidationError(ClientMessageError):
         pass
 
     def stream_to_disk(upload_file, inspection_id, original_filename):
@@ -312,7 +313,7 @@ def test_plan_de_vol_refuse_et_audite(load, docs, corps, status, detail):
 
 def test_plan_de_vol_geometrie_invalide_400_sans_audit(load):
     client, _, state = load(_UavDb())
-    state.plan_error = ValueError("polygone trop petit")
+    state.plan_error = ClientMessageError("polygone trop petit")
 
     r = client.post("/uav/flight-plan", json={"groveId": "g1"})
 
@@ -320,15 +321,15 @@ def test_plan_de_vol_geometrie_invalide_400_sans_audit(load):
     assert state.audits == []
 
 
-def test_plan_de_vol_erreur_interne_500(load, capsys):
+def test_plan_de_vol_erreur_interne_500(load, caplog):
     client, _, state = load(_UavDb())
     state.role_error = RuntimeError("panne")
 
     r = client.post("/uav/flight-plan", json={"groveId": "g1"})
 
-    assert (r.status_code, r.json()["detail"]) == (500, "panne")
-    assert state.audits == [("uav-flight-plan", "u1", "error", {"groveId": "g1", "error": "panne"})]
-    assert "Error generating UAV flight plan: panne" in capsys.readouterr().out
+    assert (r.status_code, r.json()["detail"]) == (500, INTERNAL_ERROR)
+    assert state.audits == [("uav-flight-plan", "u1", "error", {"groveId": "g1", "error": INTERNAL_ERROR})]
+    assert "Error generating UAV flight plan" in caplog.text and "panne" in caplog.text
 
 
 def test_plan_de_vol_parametres_hors_bornes_422(load):
@@ -405,7 +406,7 @@ def test_depot_transfert_refuse_400(load):
 
 @pytest.mark.parametrize(
     "erreur, status, detail",
-    [("validation", 400, "GSD trop grossier"), ("autre", 500, "Failed to read orthomosaic: GSD trop grossier")],
+    [("validation", 400, "GSD trop grossier"), ("autre", 500, INTERNAL_ERROR)],
 )
 def test_depot_lecture_refusee_supprime_le_fichier(load, erreur, status, detail):
     db = _UavDb(_inspection())
@@ -432,7 +433,7 @@ def test_depot_inspection_refusee(load, docs, status, detail):
     assert state.calls == []
 
 
-def test_depot_erreurs_d_acces_et_internes(load, capsys):
+def test_depot_erreurs_d_acces_et_internes(load, caplog):
     client, _, state = load(_UavDb(_inspection()))
     state.role_error = HTTPException(status_code=403, detail="Operator role required")
     assert client.post("/uav/i1/upload-orthomosaic", files=IMAGE, data={"userId": "u1"}).status_code == 403
@@ -441,9 +442,9 @@ def test_depot_erreurs_d_acces_et_internes(load, capsys):
 
     r = client.post("/uav/i1/upload-orthomosaic", files=IMAGE, data={"userId": "u1"})
 
-    assert (r.status_code, r.json()["detail"]) == (500, "jeton illisible")
-    assert state.audits[-1] == ("uav-upload", "anonymous", "error", {"inspectionId": "i1", "error": "jeton illisible"})
-    assert "Error uploading orthomosaic: jeton illisible" in capsys.readouterr().out
+    assert (r.status_code, r.json()["detail"]) == (500, INTERNAL_ERROR)
+    assert state.audits[-1] == ("uav-upload", "anonymous", "error", {"inspectionId": "i1", "error": INTERNAL_ERROR})
+    assert "Error uploading orthomosaic" in caplog.text and "jeton illisible" in caplog.text
 
 
 # ---------------------------------------------------------------------------
@@ -541,9 +542,9 @@ def test_analyse_aucune_couronne(load):
 @pytest.mark.parametrize(
     "erreur, status, detail",
     [
-        ("indisponible", 503, "modèle absent"),
+        ("indisponible", 503, "Détection des arbres indisponible. Réessayez plus tard."),
         (FileNotFoundError("x"), 410, "Orthomosaic file is missing on the server."),
-        (RuntimeError("mémoire"), 500, "Segmentation failed: mémoire"),
+        (RuntimeError("mémoire"), 500, INTERNAL_ERROR),
     ],
 )
 def test_analyse_segmentation_en_echec_remet_le_statut(load, erreur, status, detail):
@@ -568,11 +569,11 @@ def test_analyse_module_de_segmentation_absent_503(load, monkeypatch):
     r = client.post("/uav/i1/analyze", data={"userId": "u1"})
 
     assert r.status_code == 503
-    assert r.json()["detail"].startswith("Crown segmentation module unavailable: ")
+    assert r.json()["detail"] == "Détection des arbres indisponible. Réessayez plus tard."
     assert [u["processingStatus"] for u in _updates(db)] == ["processing", "uploaded"]
 
 
-def test_analyse_module_de_sante_absent_500(load, monkeypatch, capsys):
+def test_analyse_module_de_sante_absent_500(load, monkeypatch, caplog):
     db = _UavDb(_inspection())
     client, _, state = load(db)
     monkeypatch.setitem(sys.modules, "ml.tree_health", None)
@@ -581,7 +582,7 @@ def test_analyse_module_de_sante_absent_500(load, monkeypatch, capsys):
 
     assert r.status_code == 500
     assert [u["processingStatus"] for u in _updates(db)] == ["processing"]  # statut laissé à « processing »
-    assert "Error analyzing UAV inspection" in capsys.readouterr().out
+    assert "Error analyzing UAV inspection" in caplog.text
 
 
 def test_analyse_inspection_refusee_et_erreur_interne(load):
@@ -590,8 +591,8 @@ def test_analyse_inspection_refusee_et_erreur_interne(load):
     assert client.post("/uav/i1/analyze", data={"userId": "u1"}).status_code == 403
     state.resolve_error = RuntimeError("panne")
     r = client.post("/uav/i1/analyze", data={"userId": "u1"})
-    assert (r.status_code, r.json()["detail"]) == (500, "panne")
-    assert state.audits[-1] == ("uav-analyze", "anonymous", "error", {"inspectionId": "i1", "error": "panne"})
+    assert (r.status_code, r.json()["detail"]) == (500, INTERNAL_ERROR)
+    assert state.audits[-1] == ("uav-analyze", "anonymous", "error", {"inspectionId": "i1", "error": INTERNAL_ERROR})
 
 
 # ---------------------------------------------------------------------------

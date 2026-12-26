@@ -13,6 +13,9 @@
 #   infra/mesure-v0/tolerance-pannes.sh IMAGE ENV_FILE CLE_FIREBASE DOSSIER_SORTIE
 #   ex. : oliveguard-backend:naif-v0 ~/oliveguard-v0/server/.env ~/oliveguard-v0/server/adminsdk.json /tmp/tp
 # Options (variables) : CAS="firebase gemini" pour ne lancer que ces cas ; MAX_TIME=300 (s, défaut 90).
+#   FIREBASE_WEB_API_KEY=<clé d'API web du projet> : API v1, qui exige une connexion (PA-33). Avant
+#   chaque cas, un jeton de l'utilisateur « mesure-l » est créé (tolerance-pannes-donnees.py jeton) et
+#   envoyé à chaque appel (en-tête Authorization). Sans cette variable : aucun jeton, comme pour v0.
 #
 # Prérequis : une parcelle de test « mesure-l-parcelle » (userId « mesure-l ») avec un
 # contour, dans le Firestore du projet de la clé (voir docs/mesures/v0/fiabilite/tolerance-pannes.md).
@@ -36,6 +39,34 @@ MAX_TIME="${MAX_TIME:-90}"
 CAS_A_LANCER="${CAS:-reference firebase cloudinary sentinel openweather gemini}"
 
 mkdir -p "$OUT/brut"
+ICI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# En-tête d'authentification : dans un fichier temporaire lisible par l'utilisateur seul,
+# jamais dans la ligne de commande ni dans la sortie.
+ENTETE="$(mktemp)"
+chmod 600 "$ENTETE"
+trap 'rm -f "$ENTETE"' EXIT
+AUTH_CURL=()
+if [[ -n "${FIREBASE_WEB_API_KEY:-}" ]]; then
+  AUTH_CURL=(-H "@$ENTETE")
+  echo "Authentification : jeton de l'utilisateur $USER_ID, renouvelé avant chaque cas"
+else
+  echo "Authentification : aucune (FIREBASE_WEB_API_KEY absent)"
+fi
+
+# Crée un jeton neuf (il expire après 1 h) ; l'API n'est pas encore lancée, aucun hôte n'est coupé.
+obtenir_jeton() {
+  [[ -n "${FIREBASE_WEB_API_KEY:-}" ]] || return 0
+  local jeton
+  if ! jeton=$(docker run --rm --env-file "$ENV_FILE" -e FIREBASE_WEB_API_KEY \
+      -v "$CLE:/app/adminsdk.json:ro" -v "$ICI:/mesure:ro" "$IMAGE" \
+      python /mesure/tolerance-pannes-donnees.py jeton | tail -n 1) || [[ -z "$jeton" ]]; then
+    echo "Impossible d'obtenir un jeton pour $USER_ID" >&2
+    exit 1
+  fi
+  # Dernière ligne seulement : le démarrage de l'image peut écrire un message avant le jeton.
+  printf 'Authorization: Bearer %s\n' "$jeton" > "$ENTETE"
+}
 RESULTATS="$OUT/resultats.tsv"
 printf "cas\tservice_coupe\troute\tcode\tduree_s\tapi_vivante\textrait_reponse\n" > "$RESULTATS"
 
@@ -57,11 +88,14 @@ for ligne in open(sys.argv[1], encoding="utf-8"):
         v = ligne.split("=", 1)[1].strip().strip("\"'"'"'")
         if len(v) >= 6:
             vals.append(v)
+for ligne in open(sys.argv[3], encoding="utf-8"):
+    if ligne.startswith("Authorization: Bearer "):
+        vals.append(ligne.split(" ", 2)[2].strip())
 t = sys.stdin.read()
 for v in sorted(vals, key=len, reverse=True):
     t = t.replace(v, "***")
 print(t if sys.argv[2] == "complet" else " ".join(t.split())[:300].rstrip())
-' "$ENV_FILE" "${1:-extrait}"
+' "$ENV_FILE" "${1:-extrait}" "$ENTETE"
 }
 
 # Appelle une route et enregistre : code HTTP, durée, extrait masqué de la réponse.
@@ -70,7 +104,7 @@ appeler() {
   local corps="$OUT/brut/${cas}-$(echo "$libelle" | tr -c 'a-zA-Z0-9' '_').txt"
   local mesure
   : > "$corps"   # curl ne crée pas le fichier si aucune réponse n'arrive
-  mesure=$(curl -s -o "$corps" -w '%{http_code} %{time_total}' --max-time "$MAX_TIME" "$@")
+  mesure=$(curl -s -o "$corps" -w '%{http_code} %{time_total}' --max-time "$MAX_TIME" "${AUTH_CURL[@]}" "$@")
   local code="${mesure%% *}" duree="${mesure##* }"
   local vivante="non"
   [[ "$(docker inspect -f '{{.State.Running}}' "$NOM" 2>/dev/null)" == "true" ]] && vivante="oui"
@@ -100,6 +134,7 @@ cas() {
   for h in "$@"; do hotes+=(--add-host "$h:127.0.0.1"); done
   echo "== $cas (coupé : ${*:-aucun})"
   docker rm -f "$NOM" >/dev/null 2>&1
+  obtenir_jeton
   local t0; t0=$(date +%s)
   docker run -d --name "$NOM" -p "$PORT:8000" "${hotes[@]}" \
     --env-file "$ENV_FILE" -v "$CLE:/app/adminsdk.json:ro" "$IMAGE" >/dev/null

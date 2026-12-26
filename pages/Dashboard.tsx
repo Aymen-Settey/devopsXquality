@@ -5,7 +5,8 @@ import {
 } from 'recharts';
 import { AlertTriangle, CheckCircle, Activity, Loader2, Clock, Trees } from 'lucide-react';
 import { collection, query, where, orderBy, getDocs } from 'firebase/firestore';
-import { auth, db } from '../firebaseConfig';
+import { auth } from '../firebaseConfig';
+import { db } from '../firestoreDb';
 import type { GroveParcel } from '../types';
 import { fetchOperationJob, startOperationJob } from '../services/apiService';
 

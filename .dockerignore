@@ -13,6 +13,7 @@ node_modules/
 dist/
 server/
 infra/
+!infra/frontend/nginx.conf
 docs/
 scripts/
 .git/

@@ -16,6 +16,7 @@ from auth import (
 from anomaly import compute_parcel_health
 from services.notifications import send_push_if_allowed
 from services.flight_planner import generate_flight_plan
+from services.errors import internal_error, public_message
 
 router = APIRouter()
 
@@ -58,10 +59,9 @@ async def grove_health(grove_id: str, request: Request):
     except Exception as e:
         audit_operation("grove-health", effective_user_id, "error", {
             "groveId": grove_id,
-            "error": str(e),
+            "error": public_message(e),
         })
-        print(f"Error computing grove health: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("computing grove health") from e
 
 
 @router.post("/alerts/check")
@@ -154,9 +154,8 @@ async def check_alerts(request: Request, userId: str = Form(...)):
         audit_operation("alerts-check", effective_user_id, "error", {"error": str(e.detail)})
         raise
     except Exception as e:
-        audit_operation("alerts-check", effective_user_id, "error", {"error": str(e)})
-        print(f"Error checking alerts: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        audit_operation("alerts-check", effective_user_id, "error", {"error": public_message(e)})
+        raise internal_error("checking alerts") from e
 
 
 @router.get("/alerts")
@@ -175,9 +174,10 @@ async def get_alerts(request: Request, userId: str):
                 alert["date"] = alert["date"].isoformat() if hasattr(alert["date"], "isoformat") else str(alert["date"])
             alerts.append(alert)
         return {"alerts": alerts}
+    except HTTPException:
+        raise
     except Exception as e:
-        print(f"Error fetching alerts: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("fetching alerts") from e
 
 
 @router.put("/alerts/{alert_id}/read")
@@ -210,6 +210,6 @@ async def mark_alert_read(alert_id: str, request: Request):
     except Exception as e:
         audit_operation("alerts-read", effective_user_id, "error", {
             "alertId": alert_id,
-            "error": str(e),
+            "error": public_message(e),
         })
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("marking alert as read") from e

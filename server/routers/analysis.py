@@ -14,6 +14,7 @@ from ml.model import model, preprocess_image
 from services import analysis as analysis_rules
 from services import treatments as step_rules
 from services.notifications import send_push_if_allowed
+from services.errors import internal_error
 
 router = APIRouter()
 
@@ -82,9 +83,10 @@ async def analyze_image(
 
         return analysis_rules.analysis_response(analysis_id, analysis_data)
 
+    except HTTPException:
+        raise
     except Exception as e:
-        print(f"Error during analysis: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("during analysis") from e
 
 
 @router.delete("/analysis/{analysis_id}")
@@ -139,8 +141,7 @@ async def delete_analysis(analysis_id: str, userId: str = Query(...)):
     except HTTPException:
         raise
     except Exception as e:
-        print(f"Error deleting analysis: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("deleting analysis") from e
 
 
 def _recommendation_weather(lat, lon):

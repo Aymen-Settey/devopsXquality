@@ -18,6 +18,7 @@ from auth import (
     audit_operation,
 )
 from services.notifications import get_user_prefs
+from services.errors import internal_error, public_message
 
 router = APIRouter()
 
@@ -55,8 +56,7 @@ async def get_user_role(request: Request, targetUserId: str = Query(...)):
     except HTTPException:
         raise
     except Exception as e:
-        print(f"Error fetching user role: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("fetching user role") from e
 
 
 @router.put("/users/role")
@@ -105,7 +105,7 @@ async def update_user_role(request: Request, payload: UserRoleUpdateRequest):
             firebase_auth.set_custom_user_claims(target_user_id, updated_claims)
         except Exception as e:
             claims_synced = False
-            claims_error = str(e)
+            claims_error = public_message(e)
             print(f"Custom-claims sync warning for user {target_user_id}: {e}")
 
         audit_operation("role-update", admin_user_id, "success", {
@@ -132,10 +132,9 @@ async def update_user_role(request: Request, payload: UserRoleUpdateRequest):
     except Exception as e:
         audit_operation("role-update", admin_user_id, "error", {
             "targetUserId": target_user_id,
-            "error": str(e),
+            "error": public_message(e),
         })
-        print(f"Error updating user role: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("updating user role") from e
 
 
 @router.post("/users/push-token")
@@ -146,8 +145,10 @@ async def register_push_token(request: Request, userId: str = Form(...), token: 
         enforce_rate_limit("push-token", effective_user_id, RATE_LIMIT_READ_PER_WINDOW)
         db.collection("users").document(effective_user_id).set({"pushToken": token}, merge=True)
         return {"success": True}
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("registering push token") from e
 
 
 @router.get("/users/{user_id}/preferences")
@@ -166,5 +167,7 @@ async def update_preferences(user_id: str, request: Request, prefs: dict = None)
         enforce_rate_limit("preferences-write", effective_user_id, RATE_LIMIT_READ_PER_WINDOW)
         db.collection("users").document(effective_user_id).set({"notificationPrefs": prefs}, merge=True)
         return {"success": True}
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("updating notification preferences") from e

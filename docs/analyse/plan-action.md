@@ -36,7 +36,7 @@ Lignes reprises de `plan-action-fiabilite.md`, qui donne le détail.
 | **PA-12** | Démarrage jamais vérifié (D-05) | **0** endpoint de santé ; **0/3** services « healthy » | Rien ne surveillait le démarrage (`ishikawa-fiabilite.md`, défaut 1, Mesure) | `GET /health` ; healthchecks Compose ; job CI `conteneurs-smoke` bloquant | `/health` répond 200 ; **3/3** healthy ; **100 %** des démarrages vérifiés | Ala Eddine Guidara |
 | **PA-13** | Image backend trop lourde | **8,69 Go** (`image-naive.md`) | Dépendances GPU et cache pip inutiles (`ishikawa-fiabilite.md`, défaut 1, Matière) | **Dockerfile multi-stage** (API et frontend) : PyTorch CPU, image `slim`, utilisateur non root, dépendances figées | **≤ 5,21 Go** (−40 %) | Ala Eddine Guidara |
 | **PA-14** | La panne d'un service externe atteint l'utilisateur | **1/5** services tolérés (`tolerance-pannes.md`) | Aucune frontière autour des appels externes (`ishikawa-fiabilite.md`, défaut 2) | Délais courts et repli explicite pour Firebase, Cloudinary, Sentinel Hub et OpenWeather ; modèle exécuté **avant** l'envoi à Cloudinary ; mode `EXTERNAL_APIS=mock` (avec Khouloud) | **5/5** | Ala Eddine Guidara |
-| **PA-15** | Erreurs internes renvoyées au client | **47** `detail=str(e)` dans 8 routers sur 9 ; 5 fichiers = 85,1 % (`pareto-fiabilite.md`) | Patron d'erreur copié sans revue (`ishikawa-fiabilite.md`, défaut 2, Méthodes) | Gestionnaire d'erreurs commun : exception journalisée, message neutre au client ; retrait dans l'ordre du Pareto | **0** | Ala Eddine Guidara |
+| **PA-15** | Erreurs internes renvoyées au client | **47** `detail=str(e)` dans 8 routers sur 9 ; 5 fichiers = 85,1 % (`pareto-fiabilite.md`) | Patron d'erreur copié sans revue (`ishikawa-fiabilite.md`, défaut 2, Méthodes) | Gestionnaire d'erreurs commun : exception journalisée, message neutre au client ; retrait dans l'ordre du Pareto | **0** | Malek Fitouri (repris avec l'accord d'Ala le 26/12) |
 | **PA-16** | Un appel lent bloque toute l'API | **6** bugs `python:S7499`, sévérité HIGH (`pareto-fiabilite.md`) | Appels HTTP synchrones dans des routes `async` (`ishikawa-fiabilite.md`, défaut 2, Matière) | Client asynchrone, ou route exécutée hors de la boucle, dans `weather.py`, `treatments.py`, `analysis.py` | **0** bug dans `server/` ; note **A** avec PA-30 | Ala Eddine Guidara |
 | **PA-17** | Cause d'une panne introuvable | **75** `print()`, **0** module `logging` | Journalisation par `print()` (`ishikawa-fiabilite.md`, défaut 2, Mesure) | `logging` structuré : niveau, horodatage, identifiant de requête | **0** `print()` | Ala Eddine Guidara |
 | **PA-18** | Aucun retour arrière possible (D-05) | Aucun mécanisme, aucun environnement hors du poste de l'auteur | Aucun déploiement décrit par du code (`audit-devops.md`, D-05) | **IaC du staging** : `infra/compose.staging.yaml` et `scripts/deploy.sh` (image taguée → démarrage → smoke test → retour à l'image précédente en cas d'échec) | Retour à l'état sain **≤ 2 min** | Ala Eddine Guidara |
@@ -66,8 +66,12 @@ Malek a rédigé le contrat (§ 3), mis en place Gitleaks et Dependabot (#16) et
 | **PA-28** | Note de sécurité Sonar E | **12** vulnérabilités : `python:S2245` ×10 (`server/seed.py`), `python:S8392` (`server/main.py`), `Web:S5725` (`index.html`) | Failles jamais comptées avant ce projet (`ishikawa-securite-frontend.md`, défaut 1, Mesure) | Générateur aléatoire du système dans `seed.py` ; contrôle d'intégrité (SRI) sur la feuille de style de Leaflet ; `S8392` justifiée dans le code, car un conteneur doit écouter sur toutes ses interfaces | **0** vulnérabilité ouverte dans le code de l'application | Aymen Settey |
 | **PA-29** | Erreurs de typage non détectées | **10** erreurs `tsc` | Aucune vérification avant fusion (`ishikawa-securite-frontend.md`, défaut 2, Mesure) | Corriger, puis rendre `tsc --noEmit` bloquant en CI | **0**, bloquant | Malek Fitouri |
 | **PA-30** | Appels asynchrones ambigus dans l'interface | **10** bugs : `typescript:S9383` ×9 (promesse non gérée), `typescript:S3923` ×1 (`pareto-fiabilite.md`) | Aucun contrôle statique ni revue (`ishikawa-securite-frontend.md`, défaut 2) | Ces 9 fonctions attrapent déjà leurs erreurs : marquer l'appel `void` pour dire que ne pas attendre est voulu ; supprimer la condition aux branches identiques (`Dashboard.tsx`) | **0** ; note de fiabilité **A** avec PA-16 | Aymen Settey |
-| **PA-31** | Composants trop complexes | **12** fonctions de CCN > 15 ; maximum **48** (`Settings`) (`lizard-ts-alertes.txt`) | Chaque page est un seul composant (`ishikawa-securite-frontend.md`, défaut 2, Méthodes) | Découper `Settings.tsx`, puis les composants au-dessus de 30 (`SatelliteMap`, `UAVInspections`, `Treatments`), après PA-32 | **≤ 4** fonctions > 15 ; maximum **≤ 30** | Aymen Settey |
+| **PA-31** | Composants trop complexes | **12** fonctions de CCN > 15 ; maximum **48** (`Settings`) (`lizard-ts-alertes.txt`) | Chaque page est un seul composant (`ishikawa-securite-frontend.md`, défaut 2, Méthodes) | Découper `Settings.tsx`, puis les composants au-dessus de 30 (`SatelliteMap`, `UAVInspections`, `Treatments`), après PA-32 | **≤ 4** fonctions > 15 ; maximum **≤ 30** | Malek Fitouri |
 | **PA-32** | Frontend sans aucun test (D-03) | Couverture **0 %** | Pas de culture de test (`ishikawa-securite-frontend.md`, défaut 2, Main-d'œuvre) | **Tests automatisés** : Vitest sur `utils/geo.ts`, `utils/schemas.ts` et le mapping de `services/apiService.ts`, dans le job `test-frontend` | **≥ 60 %** sur ces trois modules | Aymen Settey |
+| **PA-33** | L'API répond sans authentification | `API_REQUIRE_AUTH` à **false** par défaut ; même à `true`, les routes de `treatments.py` et `analysis.py` et `/bench` ne vérifiaient pas le jeton | Contrôle à écrire route par route, donc facile à oublier | **DevSecOps** : jeton exigé par défaut, contrôle posé sur tous les routeurs dans `main.py` ; test qui appelle chaque route sans jeton | **1** seule route publique (`GET /health`) | Malek Fitouri |
+| **PA-34** | Aucun en-tête de sécurité sur le site | **0** en-tête sur 3 (`curl -I`, `infra/frontend/nginx.conf`) | Configuration nginx écrite pour servir les fichiers, sans revue de sécurité | **DevSecOps** : `X-Content-Type-Options`, `X-Frame-Options` et `Referrer-Policy` sur toutes les réponses, erreurs et `/assets/` compris ; présence vérifiée par le job `conteneurs-smoke` | **3** sur 3, bloquant en CI | Malek Fitouri |
+| **PA-35** | Une étape terminée est écrite deux fois dans le journal | **2** lignes pour 1 traitement | L'API et la page écrivaient chacune la leur (vu pendant l'essai de PA-31) | Seule l'API écrit ; la page relit le journal. Test qui échoue si la page écrit | **1** ligne par étape | Malek Fitouri |
+| **PA-36** | Une parcelle de la carte ne peut pas être choisie au clavier | **1** élément cliquable sans rôle (`GroveSidebar.tsx`, analyse Sonar de la #76) | Clic posé sur un `div`, sans contrôle au clavier | De vrais boutons, avec un nom pour la suppression ; test par rôle | **0** | Malek Fitouri |
 
 ---
 
@@ -85,7 +89,9 @@ Malek a rédigé le contrat (§ 3), mis en place Gitleaks et Dependabot (#16) et
 
 La phase Control (énoncé, phase 5) s'appuie sur PA-03 (Quality Gate), PA-12 (smoke test) et PA-05 (documentation).
 
-## 6. Suivi au 25/12/2026
+## 6. Suivi au 26/12/2026
+
+Lignes mises à jour le 26/12 : PA-03 à PA-10 et PA-27. Les autres décrivent l'état du 25/12.
 
 **Priorité 1 :** exigé explicitement par l'énoncé. **Priorité 2 :** nécessaire pour atteindre un seuil du contrat.
 
@@ -93,19 +99,19 @@ La phase Control (énoncé, phase 5) s'appuie sur PA-03 (Quality Gate), PA-12 (s
 |---|---|---|---|
 | PA-01 | 1 | En cours | Protections en place, PR relues. Reste : appliquer les règles aux administrateurs sur `develop` (#39, fusionnée en échec, a dû être annulée par #47) |
 | PA-02 | 1 | **Fait** | 5 jobs requis (#5), analyse Sonar (#8) |
-| PA-03 | 1 | À faire | Le gate Sonar par défaut est affiché mais non bloquant ; il est rouge sur `develop` (sécurité du nouveau code) |
-| PA-04 | 1 | À faire | Débloquée dès que #55 est fusionnée (`scripts/deploy.sh`) |
-| PA-05 | 1 | À faire | Le README annonce encore le port 5173 et ne mentionne pas Docker ; le guide existe (`docs/installation.md`) |
-| PA-06 | 2 | À faire | Inchangé |
-| PA-07 | 2 | À faire | 16 |
-| PA-08 | 2 | À faire | **548 300** octets gzip, soit **+28 %** depuis v0, à cause des mises à jour de dépendances : Firebase 13 (#38) ajoute 73 Ko à lui seul, Recharts 3.11 (#20) 32 Ko |
-| PA-09 | 2 | À faire | Inchangé (Tailwind toujours chargé depuis le CDN) |
-| PA-10 | 2 | À faire | SUS v0 et tâches calculés ; réponses versées dans `docs/usage/` |
+| PA-03 | 1 | **Fait**, PR à fusionner | Quality Gate SonarQube Cloud bloquant (`sonar.qualitygate.wait`) ; seuils du contrat (§ 4) vérifiés par le job `qualite-frontend`. Reste : rendre `sonar` et `qualite-frontend` obligatoires, puis la démonstration du rouge |
+| PA-04 | 1 | **Fait**, PR à fusionner | `cd.yml` : images taguées, Trivy bloquant, GHCR, staging par `deploy.sh`. Première exécution réelle à la fusion `develop` → `main` |
+| PA-05 | 1 | **Fait**, PR à fusionner | README réécrit (rubriques de l'énoncé, § 5.4 et IX), `CONTRIBUTING.md` avec la Definition of Done |
+| PA-06 | 2 | **Corrigé**, PR à fusionner | Accessibilité Lighthouse 100 sur `/login` et `/signup`, 0 violation axe |
+| PA-07 | 2 | **Corrigé**, PR à fusionner | Les 16 champs ont une étiquette associée ; à confirmer par l'analyse Sonar |
+| PA-08 | 2 | **Corrigé**, PR à fusionner | Plus gros fichier : environ 160 500 octets gzip, contre 548 300 le 25/12 et 429 339 en v0 |
+| PA-09 | 2 | **Corrigé**, PR à fusionner | Tailwind et police compilés avec l'application ; performance 85 sur les deux pages, sur le poste de A. À confirmer dans le conteneur d'analyse, v0 et v1 le même jour |
+| PA-10 | 2 | En cours | Champs obligatoires signalés, messages de succès ajoutés. Reste : refaire le questionnaire sur la v1 avec au moins 5 participants |
 | PA-11 | 1 | **Fait** | 3 étapes au plus (#36, #41) ; à re-chronométrer sur un poste vierge |
 | PA-12 | 1 | En cours | `/health` (#42), 3 healthchecks (#41) ; job `conteneurs-smoke` en relecture (#46) |
 | PA-13 | 1 | En relecture | Multi-stage (#54) : backend 1,49 Go, soit −82,9 % ; frontend 26,1 Mo |
 | PA-14 | 2 | En cours | Sentinel Hub (#43), OpenWeather dans `weather.py` (#44), Firebase en relecture (#56 : 503 en 10 s au lieu de 500 en 254 s). Reste : Cloudinary, OpenWeather dans `treatments.py` et `analysis.py`, puis la re-mesure |
-| PA-15 | 2 | À faire | 47 |
+| PA-15 | 2 | **Corrigé** | **0**. `services/errors.py` journalise l'exception et répond un message neutre ; un test parcourt toutes les routes de l'API avec une panne provoquée. Un refus (401, 403, 429) garde son code au lieu de devenir un 500 |
 | PA-16 | 2 | En cours | 3 (#44) : `treatments.py` 2, `analysis.py` 1 |
 | PA-17 | 2 | À faire | 75 `print()` |
 | PA-18 | 1 | En relecture | #55 : staging et `deploy.sh` ; retour à l'état sain en 115 s au plus |
@@ -115,12 +121,16 @@ La phase Control (énoncé, phase 5) s'appuie sur PA-03 (Quality Gate), PA-12 (s
 | PA-24 | 1 | **Corrigé**, PR à fusionner | 0 secret sur 100 commits ; job `secrets` bloquant ; injection de `GEMINI_API_KEY` retirée |
 | PA-25 | 1 | **Corrigé**, PR à fusionner | 0 (`npm audit`, toutes gravités) ; 2 paquets inutilisés retirés ; contrôle bloquant |
 | PA-26 | 2 | **Corrigé**, PR à fusionner | 2 failles, toutes deux exceptions documentées (`docs/mesures/v1/securite/dependances.md`) ; la CI installe `requirements.lock` |
-| PA-27 | 2 | En cours | Trivy bloquant sur le dépôt : 0 critical, 0 high corrigeable. Reste : l'analyse des images de PA-13, à ajouter après #54 |
-| PA-28 | 2 | **Corrigé**, PR à fusionner | Les 12 sont traitées dans le code ; à confirmer par l'analyse Sonar de la PR |
+| PA-27 | 2 | **Fait**, PR à fusionner | Trivy bloquant sur le dépôt et, avant publication, sur les images de l'API et du frontend : 0 faille élevée ou critique corrigeable, hors l'exception `transformers` |
+| PA-28 | 2 | **Corrigé**, à confirmer | Les 12 sont traitées. SonarQube Cloud en signalait 1 autre le 26/12 (`services/apiService.ts`, identifiant d'alerte dans une adresse) : l'identifiant est maintenant vérifié avant l'appel. À confirmer par l'analyse de `develop` |
 | PA-29 | 2 | **Fait** | 0 erreur, bloquant (#15) |
 | PA-30 | 2 | **Corrigé**, PR à fusionner | Les 10 sont traités dans le code ; à confirmer par l'analyse Sonar de la PR |
-| PA-31 | 2 | À faire | Inchangé. À traiter en dernier : aucun test ne couvre encore ces écrans |
+| PA-31 | 2 | **Corrigé** | `Settings` : CCN **48 → 10** au plus ; `SatelliteMap` : **35 → 6** ; `UAVInspections` : **34 → 10** ; `Treatments` : **31 → 8**. 85 tests écrits avant les découpages. Il reste **3** fonctions au-dessus de 15, maximum **29** (`Analysis`) : objectif atteint |
 | PA-32 | 2 | **Corrigé**, PR à fusionner | 75 tests ; lignes couvertes : `geo.ts` 100 %, `schemas.ts` 100 %, `apiService.ts` 67 % ; seuil de 60 % par fichier vérifié en CI |
+| PA-33 | 2 | **Corrigé** | 1 seule route publique, vérifiée par `test_authentication.py` et par `conteneurs-smoke`. Un formulaire au nom d'un autre, ou sur le plan, la parcelle ou l'analyse d'un autre : 403 |
+| PA-34 | 2 | **Corrigé** | 3 en-têtes sur 3, sur les pages, `/assets/` et les erreurs 404. Pas de CSP : elle peut bloquer Firebase ou la carte, et demande un essai de chaque page |
+| PA-35 | 2 | **Corrigé** | 1 ligne par étape terminée |
+| PA-36 | 2 | **Corrigé** | La parcelle et sa suppression sont deux boutons, avec un nom lu par les lecteurs d'écran |
 
 Sources : SonarQube Cloud (projet `Aymen-Settey_devopsXquality`, branche `develop`), `npm audit`, `pip-audit`, Trivy, Gitleaks, Vitest, `git grep` et `git diff v0-baseline`, les 24 et 25/12/2026. Ces valeurs servent au suivi ; les mesures v1 seront refaites sur `v1-final` avec les outils de v0.
 

@@ -61,6 +61,18 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
   1. **« Aucun message de succès dans l'application »** : `git grep` en trouve un dans `History.tsx`. Limité à `Analysis.tsx` et `Treatments.tsx`.
   2. **« Un Pareto des failles npm n'a pas d'intérêt car il y a une faille par paquet »** : `npm audit` compte des paquets, pas des failles. Explication corrigée.
 
+### 26/12/2026 — Relectures de PR, déploiement continu, frontend, Quality Gate et documentation (PA-03 à PA-10, PA-27)
+
+- **Relectures :** à ma demande, l'IA a analysé les 15 PR ouvertes, rédigé les commentaires de relecture et les a publiés avec mon compte GitHub (14 approbations, 1 demande de modification sur #56). J'ai fait les fusions moi-même.
+- **Tâche :** `cd.yml` et image frontend ; accessibilité, découpage du JavaScript par page et Tailwind compilé ; messages de succès et champs obligatoires ; Quality Gate bloquant et job `qualite-frontend` ; `README.md` et `CONTRIBUTING.md`.
+- **Décidé par moi :** l'ordre des travaux et les fusions, pour tenir le délai de rendu.
+- **Choix à savoir expliquer :** les outils de mesure (`scripts/*.py`, `infra/mesure-v0`, `infra/mesure-v1`, `infra/analyse`) sortent du Quality Gate, car ils ne sont pas livrés ; les fichiers de configuration du frontend sortent du calcul de couverture. Les autres problèmes de sécurité du nouveau code sont corrigés : installations sans script tiers dans la CI, émulateur non root, identifiant d'alerte échappé dans l'adresse appelée.
+- **Vérifications :** `tsc`, build et 75 tests ; Lighthouse 12.8.2 et axe sur `/login` et `/signup` (accessibilité 100, 0 violation, performance 85) ; 7 pages connectées ouvertes dans un navigateur avec les données de démonstration ; Trivy sur l'image frontend (0) ; `actionlint` sur les deux workflows ; noms d'images de `cd.yml` comparés à ceux de `compose.staging.yaml`.
+- **Erreurs de l'IA rattrapées :**
+  1. **« Treatment saved. » ajouté dans la mauvaise fonction** : le message ne s'affichait pas après l'enregistrement d'un traitement. Trouvé par un essai dans le navigateur, corrigé, essai refait.
+  2. **Image de l'émulateur incomplète** : un build réussi ne contenait pas le moteur Firestore, car `firebase setup:emulators` ne signale pas un téléchargement raté. Le build échoue maintenant dans ce cas.
+- **Limites :** `cd.yml` n'a pas encore tourné sur `main` ; une partie du gain de performance vient de l'écran d'attente affiché avant le chargement de React ; le SUS n'a pas encore été mesuré à nouveau.
+
 ## K — Khouloud Hammadi
 
 ### 04/12/2026 — Interprétation v0 de la maintenabilité du backend
@@ -683,3 +695,127 @@ Bilan de mon usage de l'IA (Claude Code), demandé par l'énoncé (§ XI). Il s'
 - **Vérifications faites :** 6 nouveaux tests (`server/tests/test_weather_tolerance.py`) et toute la suite backend : 23 tests réussis. Sur la pile compose, OpenWeather coupé comme dans `tolerance-pannes.md` (hôte redirigé vers `127.0.0.1`), avec une fausse clé : les 2 routes répondent 503 en 0,02 s ; la clé n'apparaît ni dans les réponses ni dans le journal du conteneur ; `/health` reste à 200. En v0 : 500, avec la clé dans le message d'erreur.
 - **Erreur rattrapée :** avec l'analyse HTTPS d'Avast réactivée, le conteneur de test ne pouvait plus installer `pytest`. Les 3 paquets de test ont été téléchargés par Windows (qui fait confiance au certificat d'Avast) puis installés hors ligne dans le conteneur, sans désactiver la vérification des certificats.
 - **Reste à faire :** `routers/analysis.py` et `routers/treatments.py` (points chauds de K) appellent aussi OpenWeather avec l'ancienne méthode ; à basculer sur `services/openweather.py` avec K.
+
+### 24/12/2026 — Dockerfiles multi-stage (backend et frontend)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Claude Code a écrit `server/Dockerfile`, `infra/frontend/Dockerfile` et `infra/frontend/nginx.conf`, modifié `compose.yaml` et `.dockerignore`, lancé les builds et les mesures sur mon poste, puis rédigé `docs/mesures/v1/conteneurs/image-multistage.md`.
+- **Tâche :** demande de A à la relecture de la PR #45 : le multi-stage est exigé par l'énoncé (§ 4.4) et par le barème (critère Conteneurisation). Backend : dépendances installées dans `/opt/venv` à l'étape de build, image d'exécution `python:3.12-slim` sans `pip`. Frontend : `vite build` à l'étape Node, fichiers servis par nginx non root (`nginx-unprivileged`) ; la configuration Firebase de démonstration passe en `build.args` dans `compose.yaml`.
+- **Vérifications faites :** mesure selon le protocole v0 (`git archive` du commit `04d1d3d`, build `--no-cache`, CONTENT SIZE). Backend : 1 486 385 953 octets (−0,07 % par rapport à la v1 intermédiaire, −82,9 % par rapport à v0). Frontend : 26 130 317 octets contre 208 833 968 avant (−87,5 %). Pile complète : 3 services healthy, seed terminé, connexion au compte de démonstration et 7 alertes lues ; tableau de bord vérifié dans le navigateur.
+- **Erreur rattrapée :** le frontend restait « unhealthy » : dans le conteneur, `localhost` désigne `::1` (IPv6) et nginx n'écoutait qu'en IPv4. Ajout de `listen [::]:3000;`.
+- **Limite :** le gain de taille du backend est négligeable ; l'intérêt du multi-stage y est l'absence de `pip` à l'exécution. Mesure à refaire sur `v1-final`.
+
+### 24/12/2026 — Staging et retour arrière automatique
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Claude Code a écrit `infra/compose.staging.yaml`, `scripts/deploy.sh`, les versions de test et le script `infra/mesure-v1/retour-arriere/`, lancé les essais sur mon poste, puis rédigé `docs/mesures/v1/fiabilite/retour-arriere.md` et la section « Staging » de `docs/installation.md`.
+- **Tâche :** ligne « Aucun retour arrière » du plan d'action Fiabilité. `deploy.sh <tag>` : démarrage des images taguées, attente « healthy », smoke test (`/health`, frontend, seed), retour à la dernière version saine en cas d'échec, code de sortie 1, historique des déploiements.
+- **Décision (L) :** la mesure comparée au seuil de 2 min est l'indisponibilité totale (du lancement du déploiement raté au retour à l'état sain), pas seulement la durée du retour arrière ; les deux sont publiées. `WAIT_TIMEOUT` passe de 180 s à 60 s.
+- **Vérifications faites :** shellcheck sans remarque. 3 essais de chaque version en échec : indisponibilité totale de 47 à 66 s (version qui plante), de 108 à 115 s (version qui ne répond jamais) ; seuil de 2 min atteint dans les 6 essais, chaque fois avec un smoke test réussi après le retour arrière.
+- **Erreur rattrapée :** la première version de `deploy.sh` faisait `docker compose pull`, qui cherche les images locales sur Docker Hub et échoue ; le téléchargement est laissé à `up` (`pull_policy: missing`). Avec le délai de 90 s, un essai donnait 139 s, au-dessus du seuil : d'où le passage à 60 s, puis la nouvelle mesure.
+- **Limite :** mesuré sur mon poste, pas encore sur la machine de staging ; à refaire sur `v1-final`.
+
+### 23/12/2026 — Mesure intermédiaire de la taille de l'image backend
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Claude Code a lancé le build et les commandes de mesure sur mon poste, puis rédigé `docs/mesures/v1/conteneurs/image-backend.md` et `pip-freeze-image-v1.txt`.
+- **Protocole :** celui de la mesure v0 (`image-naive.md`) : `git archive` du commit `f664f0e`, `docker build --no-cache`, colonne CONTENT SIZE. Résultat : 1 487 469 317 octets (1,49 Go) contre 8 694 291 696 en v0, soit −82,9 % ; cible du contrat (≤ 5,21 Go) atteinte.
+- **Correction après relecture (A, PR #45) :** la première version écrivait une décision de garder le Dockerfile mono-stage. Elle est retirée : le multi-stage est exigé par l'énoncé (§ 4.4) et par le barème (critère Conteneurisation). Il suit dans une PR dédiée, avec une nouvelle mesure ; cette mesure reste intermédiaire.
+- **Erreur rattrapée :** `docker image inspect --format '{{.Size}}'`, prévu par le protocole v0, donne ici 6,44 Go, soit DISK USAGE et non CONTENT SIZE. La valeur exacte de CONTENT SIZE a été lue dans l'API du moteur Docker (`GET /images/json?manifests=1`, champ `Size.Content`), et cet écart est noté dans le protocole.
+- **Limite :** mesure intermédiaire, à refaire sur `v1-final` ; la durée du `pip install` (641 s contre 3 617 s) dépend du réseau et n'est pas une mesure du contrat.
+
+### 23/12/2026 — Job CI `conteneurs-smoke` (démarrage vérifié)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code.
+- **Tâche :** ligne « Démarrage jamais vérifié » du plan d'action Fiabilité : job `conteneurs-smoke` ajouté à `.github/workflows/ci.yml` (fichier de A ; seul ce job est ajouté, les autres ne changent pas). Il construit les images de `compose.yaml`, lance `docker compose up --wait`, vérifie `/health`, le frontend, la fin du seed (code 0) et une lecture de l'API avec le compte de démonstration, publie la durée de démarrage dans le résumé, affiche les journaux en cas d'échec et arrête la pile.
+- **Vérifications faites :** les commandes de l'étape « Vérifications » ont été exécutées sur la pile locale (`/health`, frontend, seed, 7 alertes lues) ; l'exécution du job lui-même est vérifiée par la CI de la PR.
+- **Limite :** le job fait échouer le pipeline, mais il ne bloque la fusion que s'il est ajouté aux contrôles requis de la protection de `develop`, réglage que seul A peut faire.
+- **Défaut trouvé par le job, à sa première exécution :** en CI, le `seed` échouait (`Connection refused` sur `firebase-emulator:9099`). Le healthcheck de l'émulateur ne vérifiait que Firestore (8080) : sur une machine rapide, l'émulateur était déclaré `healthy` avant que l'émulateur Auth (9099) réponde. Il vérifie maintenant les deux ports (`compose.yaml`). Retesté en local depuis une base vide : 3 services `healthy`, seed terminé (code 0).
+- **Remarque Sonar corrigée :** `githubactions:S8482` (« exécution d'un contenu téléchargé ») sur `curl … | python3` ; les réponses sont maintenant enregistrées dans des fichiers puis lues avec `jq`.
+
+### 24/12/2026 — Tolérance aux pannes : Firebase
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Modification du code applicatif avec mon accord : nouveau `server/services/firestore_tolerance.py`, branché dans `server/config.py` et `server/main.py`. Aucun fichier des points chauds de K n'est modifié.
+- **Tâche :** ligne « Une panne d'un service externe atteint l'utilisateur » du plan d'action Fiabilité, pour Firebase. Délai et nouvelles tentatives de Firestore plafonnés à 10 s (`FIRESTORE_TIMEOUT_SECONDS`) au lieu de 60 à 300 s ; une erreur « Firebase injoignable » devient un 503 neutre, même quand un router l'enveloppe dans `HTTPException(500, detail=str(e))`.
+- **Vérifications faites :** 5 nouveaux tests (`server/tests/test_firestore_tolerance.py`), dont 2 sur le vrai client Firestore pointé vers une adresse où rien n'écoute ; toute la suite backend : 28 tests réussis. Sur la pile de staging, émulateur arrêté, `GET /treatment-plans` : avant, 500 en 254 s avec l'adresse IP interne dans le message ; après, 503 en 9,1 à 10,0 s (3 essais), message neutre, cause dans le journal du serveur (`docs/mesures/v1/fiabilite/tolerance-firebase.md`).
+- **Limite trouvée par la mesure :** pendant les 10 s d'attente, `/health` a mis 7,7 s à répondre, parce que `get_treatment_plans` est une route `async def` qui fait des appels bloquants. Le passage en `def` touche `routers/treatments.py` : à faire avec K.
+- **Choix technique à relire :** la bibliothèque n'offre aucun réglage public du délai par défaut pour tout le client ; le module modifie deux attributs internes de `google-api-core` (`_retry`, `_timeout`). Les versions sont figées par `requirements.lock`, et un test vérifie l'effet sur la version installée.
+
+### 26/12/2026 — Mesure de tolérance aux pannes : jeton pour l'API v1
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Claude Code a modifié `infra/mesure-v0/tolerance-pannes.sh` et `tolerance-pannes-donnees.py`, puis la procédure de `docs/mesures/v0/fiabilite/tolerance-pannes.md`.
+- **Tâche :** depuis la connexion obligatoire (PA-33, #74), le script de mesure de PA-14 recevait 401 sur chaque route. Commande `jeton` : jeton personnalisé de l'utilisateur `mesure-l`, échangé contre un ID token ; le script le renouvelle avant chaque cas et l'envoie dans l'en-tête `Authorization`, à partir d'un fichier temporaire. Sans la variable `FIREBASE_WEB_API_KEY`, le protocole v0 est inchangé.
+- **Vérifications faites :** shellcheck sur les lignes modifiées. Commande `jeton` exécutée contre l'émulateur Auth de la pile de staging, avec l'API du `develop` actuel : sans jeton 401, avec jeton 200, avec le jeton mais le `userId` d'un autre 403.
+- **Erreur rattrapée :** le premier essai donnait 401 même avec le jeton. Le script de démarrage de l'image écrit une ligne avant le jeton, et l'en-tête envoyé était invalide. Le script ne garde plus que la dernière ligne.
+- **Limite :** la mesure complète avec le vrai projet Firebase n'a pas été rejouée ici : elle demande les secrets de mon poste, que Claude Code ne lit pas. C'est moi qui la lancerai pour la mesure v1.
+
+## M — Malek Fitouri
+
+Outil pour toutes les entrées : Claude Code (modèle Claude). Le code et les textes des PR sont écrits par l'IA, à ma demande.
+
+Mon rôle : j'utilise l'IA de manière responsable. Je la guide (quoi faire, dans quel ordre, quoi corriger), je lui demande d'expliquer ce qu'elle fait, et je comprends les changements que je présente. Le code, lui, est écrit par l'IA. Chaque changement passe par des tests, par la CI et par la relecture d'un autre membre.
+
+Exemples de ce que j'ai décidé :
+
+- ne fusionner que les PR approuvées par un autre membre ;
+- répondre à la question d'Aymen sur la #81 avant de la fusionner ;
+- expliquer à Ala l'effet de mes changements sur son travail avant de toucher à ses fichiers (#74, #83).
+
+### 05–06/12/2026 — Typage bloquant, Gitleaks, Dependabot et contrat qualité (PR #15, #16, #17)
+
+- **Tâche :** 12 erreurs `tsc` corrigées et contrôle rendu bloquant (#15) ; Gitleaks sur tout l'historique et Dependabot (#16) ; section 3 du contrat qualité (#17).
+- **Vérifications :** une erreur de type volontaire, sur une branche jetable, fait passer la CI au rouge (#15) ; 5 détections de Gitleaks relues, toutes des faux positifs, déclarées dans `.gitleaksignore` (#16) ; chiffres recalculés depuis les rapports bruts de v0 (#17).
+
+### 26/12/2026 — Relectures des PR #69 et #70, test de `markAlertRead` (PA-03, PR #71)
+
+- **Tâche :** relectures rédigées par l'IA et publiées depuis mon compte, après mon accord ; un test ajouté pour la ligne non couverte qui bloquait le Quality Gate de la #70.
+- **Décidé par moi :** approuver la #70 seulement une fois `sonar` vert ; corriger moi-même ce qui manquait.
+- **Vérification :** sans `encodeURIComponent`, le test échoue. Couverture du nouveau code de la #70 : 0 % avant, 100 % après la #71 et la mise à jour de la branche.
+- **Erreur de l'IA :** elle a fusionné la #71 avant la #69, contrairement à l'ordre annoncé. Sans conséquence, et signalé à A.
+
+### 26/12/2026 — En-têtes de sécurité nginx (PA-34, PR #72)
+
+- **Tâche :** trois en-têtes de sécurité sur toutes les réponses, et leur contrôle dans `conteneurs-smoke`.
+- **Vérification :** même contrôle lancé sur l'ancienne configuration (échec) et sur la nouvelle (réussite), dans l'image nginx du projet.
+- **Rejeté :** la `Content-Security-Policy`, qui peut bloquer Firebase ou la carte sans un essai de chaque page.
+
+### 26/12/2026 — Découpage de `Settings.tsx` (PA-31, PR #73)
+
+- **Tâche :** 25 tests écrits sur l'ancienne page, puis découpage en composants, hooks et fonctions testées. Complexité maximale : 48 avant, 10 après.
+- **Vérifications :** les mêmes tests passent sur les deux versions ; HTML identique dans 10 cas (5 situations, thèmes clair et sombre).
+- **Essai dans un navigateur :** préférences, profil, thème, planifications et rôles, avec la vraie API et la base Firebase locale.
+
+### 26/12/2026 — Authentification exigée par défaut (PA-33, PR #74)
+
+- **Tâche :** jeton Firebase exigé sur toutes les routes sauf `GET /health`, par un seul contrôle dans `main.py`.
+- **Vérification :** un test lit la liste des routes et appelle chacune sans jeton ; seule `/health` répond.
+- **Erreur de l'IA rattrapée :** un type utilisé sans être importé (`AITreatmentStep`) dans `apiService.ts`. `tsc` l'a signalé, corrigé avant l'ouverture de la PR.
+- **Limite signalée dans la PR :** l'API ne vérifiait pas encore à qui appartiennent les plans et les formulaires. Aymen l'a confirmé en relisant ; corrigé dans l'entrée suivante.
+
+### 26/12/2026 — Données d'un autre utilisateur (PA-33, PR #75 et #79)
+
+- **Tâche :** refuser (403) un formulaire au nom d'un autre, ou sur le plan, la parcelle ou l'analyse d'un autre.
+- **Vérifications :** nouveaux tests lancés aussi sur l'ancien code, où ils échouent comme attendu (9 pour la #75, 6 sur 7 pour la #79 : la septième route se protégeait déjà). Pour la #75, essai avec deux comptes sur la vraie API.
+- **Décidé par moi :** corriger la limite restante de la #75 dans la #79, au lieu de seulement la noter dans le rapport.
+
+### 26/12/2026 — Découpage de `SatelliteMap`, `UAVInspections` et `Treatments` (PA-31, PR #76, #77, #78)
+
+- **Tâche :** même méthode que pour `Settings` : 60 tests écrits sur les anciennes pages, puis découpage. Complexité maximale : 35 → 6, 34 → 10 et 31 → 8.
+- **Vérifications :** HTML identique entre l'ancienne et la nouvelle page sur 16, 24 et 28 étapes ; essais dans un navigateur avec la base Firebase locale.
+- **Limite :** calque NDVI, orthomosaïque, analyse des arbres et envoi d'une photo non essayés dans le navigateur, faute de clés et de modèle. Ils sont couverts par les tests.
+
+### 26/12/2026 — Journal en double, clavier et identifiant d'alerte (PA-35, PA-36, PA-28, PR #80 et #82)
+
+- **Tâche :** une seule ligne de journal par étape terminée ; parcelle choisie avec un vrai bouton ; identifiant d'alerte vérifié avant d'entrer dans une adresse.
+- **Vérifications :** 3 tests en échec sur l'ancien code pour chaque PR, puis réussis ; essais dans un navigateur ; SonarQube Cloud passe de 1 à 0 vulnérabilité sur `develop` après la #82.
+- **Décidé par moi :** corriger ces défauts trouvés en route, avec le même circuit que les autres : ligne du plan, tests, PR et relecture.
+
+### 26/12/2026 — Mesures v1 et section du rapport (PR #81)
+
+- **Tâche :** mesures relancées par l'IA, v0 et v1 le même jour ; rédaction de `docs/mesures/v1/interpretation/securite.md` et du premier texte de ma section du rapport.
+- **Erreur de l'IA rattrapée :** `pip-audit` annonçait « 0 faille » parce que le script de l'IA lui donnait une liste vide. Le résultat contredisait les 2 failles trouvées la veille : audit refait sur les 160 paquets, 2 failles.
+- **Demandé par Aymen à la relecture :** corriger la dernière vulnérabilité Sonar (fait dans la #82) et ajouter les sorties brutes manquantes avec la mesure finale.
+
+### 26/12/2026 — Message neutre pour les erreurs internes (PA-15, PR #83)
+
+- **Tâche :** retirer les 47 `detail=str(e)`, qui envoyaient au client le texte brut de l'exception, et écrire ce détail dans le journal du serveur. Un refus (401, 403, 429) ne devient plus une erreur 500.
+- **Vérifications :** un test provoque une panne sur les 50 routes de l'API ; 13 des 15 tests de ce fichier échouent sur l'ancien code. Suite backend : 432 tests réussis. Fusion essayée en local avec la #56 d'Ala : son 503 reste prioritaire.
+- **Erreurs de l'IA rattrapées :** trois fuites oubliées dans `uav.py`, écrites `f"...{e}"` au lieu de `str(e)`, trouvées par le nouveau contrôle ; une commande de mesure fausse dans le texte de la PR, corrigée.
+- **Décidé par moi :** reprendre cette ligne du plan, avec l'accord d'Ala.
