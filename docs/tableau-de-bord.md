@@ -35,14 +35,14 @@ Légende de la colonne « Atteint » : ✅ oui · ❌ non · ⚠️ non concluan
 
 | Sous-caractéristique | Mesure | v0 | Cible v1 | v1 | Atteint | Source v1 |
 |---|---|---|---|---|---|---|
-| Confidentialité | Secrets détectés dans l'historique (Gitleaks) | 4 | 0 | | ⏳ | |
-| Intégrité | Dépendances npm HIGH et CRITICAL | 19 | 0 | | ⏳ | |
-| Intégrité | Vulnérabilités critiques (Trivy) | 3 critical | 0 critical | | ⏳ | |
+| Confidentialité | Secrets détectés dans l'historique (Gitleaks) | 4 | 0 | **0** | ✅ | `docs/mesures/v1/securite/gitleaks.txt` |
+| Intégrité | Dépendances npm HIGH et CRITICAL (v0 remesurée le même jour) | 19 ; **20** le 26/12 | 0 | **0** | ✅ | `docs/mesures/v1/securite/npm-audit.txt`, `docs/mesures/reproductibilite/securite-v0-2026-12-26/` |
+| Intégrité | Vulnérabilités critiques (Trivy ; v0 remesurée le même jour) | 3 critical ; **4** le 26/12 | 0 critical | **0** (et 0 high) | ✅ | `docs/mesures/v1/securite/trivy-fs.txt`, `docs/mesures/reproductibilite/securite-v0-2026-12-26/` |
 | Intégrité | Failles des paquets Python (pip-audit) | 316 | 0 corrigeable | **2**, dont **1 corrigeable** : `transformers` 5.12.1 (CVE-2026-145808, corrigée en 5.25.0) ; `pillow` 13.0.0 sans correctif publié | ❌ | `docs/mesures/v1/securite/pip-audit.json` |
 | Intégrité, résistance | Vulnérabilités SonarQube (hors `infra/`, `scripts/`, `.github/`) | 12 (E) | 0 | **0** dans l'application ; 4 dans `infra/` (outils de mesure, exclus par le contrat) | ✅ | `docs/mesures/v1/sonar/` |
-| Analysabilité | Erreurs de typage (`tsc --noEmit`) | 10 | 0 | | ⏳ | |
+| Analysabilité | Erreurs de typage (`tsc --noEmit`) | 10 | 0 | **0** | ✅ | `docs/mesures/v1/frontend/tsc.txt` |
 | Modularité | Fonctions TS de complexité > 15 ; maximum | 12 ; 48 | ≤ 4 ; ≤ 30 | **3 ; 29** (`Analysis`) | ✅ | `docs/mesures/v1/frontend/lizard-ts-alertes.txt` |
-| Testabilité | Couverture frontend (3 modules) | 0 % | ≥ 60 % | | ⏳ | |
+| Testabilité | Couverture frontend (3 modules) | 0 % | ≥ 60 % | **74,4 %** des lignes (`geo.ts` 100 %, `schemas.ts` 100 %, `apiService.ts` 68,8 %) | ✅ | `docs/mesures/v1/frontend/couverture.txt` |
 
 ## 4. Accessibilité, performance web et qualité à l'usage — A (Aymen Settey)
 
