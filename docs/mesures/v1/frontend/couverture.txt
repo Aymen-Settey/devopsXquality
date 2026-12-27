@@ -60,3 +60,10 @@ Branches     : 86.38% ( 869/1006 )
 Functions    : 97.12% ( 541/557 )
 Lines        : 93.84% ( 1327/1414 )
 ================================================================================
+
+Lignes couvertes des 3 modules du contrat (même mesure, reporter json-summary)
+utils/geo.ts             39/39    100 %
+utils/schemas.ts         18/18    100 %
+services/apiService.ts  176/256   68,75 %
+Total                   233/313   74,4 %
+geo.ts n'est pas dans le tableau ci-dessus : lancé par un assistant IA, Vitest y masque les 25 fichiers couverts à 100 % (option skipFull).

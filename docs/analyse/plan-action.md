@@ -120,8 +120,8 @@ Lignes mises à jour le 26/12 : PA-03 à PA-10 et PA-27. Les autres décrivent l
 | PA-23 | 2 | À faire | Couverture et complexité rapportées, sans seuil |
 | PA-24 | 1 | **Corrigé**, PR à fusionner | 0 secret sur 100 commits ; job `secrets` bloquant ; injection de `GEMINI_API_KEY` retirée |
 | PA-25 | 1 | **Corrigé**, PR à fusionner | 0 (`npm audit`, toutes gravités) ; 2 paquets inutilisés retirés ; contrôle bloquant |
-| PA-26 | 2 | **Corrigé**, PR à fusionner | 2 failles, toutes deux exceptions documentées (`docs/mesures/v1/securite/dependances.md`) ; la CI installe `requirements.lock` |
-| PA-27 | 2 | **Fait**, PR à fusionner | Trivy bloquant sur le dépôt et, avant publication, sur les images de l'API et du frontend : 0 faille élevée ou critique corrigeable, hors l'exception `transformers` |
+| PA-26 | 2 | **Cible manquée** | **316 → 2** failles, dont **1 corrigeable** : `transformers`, dont le correctif ne peut pas être installé avec `deepforest` 2.1.0 (`docs/mesures/v1/interpretation/securite.md`). `pillow` n'a pas de correctif publié. La CI installe `requirements.lock` (#57) |
+| PA-27 | 2 | **Fait** | Trivy bloquant sur le dépôt et, avant publication, sur les images de l'API et du frontend : 0 faille élevée ou critique corrigeable, sauf `transformers` dans l'image de l'API : cible manquée (voir PA-26) |
 | PA-28 | 2 | **Corrigé** | Les 12 sont traitées. SonarQube Cloud en signalait 1 autre le 26/12 (`services/apiService.ts`, identifiant d'alerte dans une adresse) : l'identifiant est maintenant vérifié avant l'appel (#82). Confirmé : 0 dans l'application sur `642c47e` |
 | PA-29 | 2 | **Fait** | 0 erreur, bloquant (#15) |
 | PA-30 | 2 | **Corrigé**, PR à fusionner | Les 10 sont traités dans le code ; à confirmer par l'analyse Sonar de la PR |
