@@ -541,6 +541,21 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
   - le premier jet du script de comparaison était confus (lignes inutiles, remplacement de fonctions globales pendant l'exécution). Il a été réécrit avec une fonction `preparer(state)` avant tout lancement ;
   - un premier lancement est resté bloqué plus de 10 minutes dans `pip install`, sur un problème réseau temporaire. Le conteneur a été arrêté, l'accès à PyPI vérifié, puis le lancement refait avec `pip --timeout 30`.
 
+### 27/12/2026 — Vérification des mesures v1 du backend, couverture v1 et interprétation v0 → v1
+
+- **Outil :** Claude Code (Opus 5.5), dans VS Code.
+- **Demande :** vérifier les mesures v1 du backend ajoutées par un autre membre, mesurer la couverture sur le même commit, écrire l'interprétation v0 → v1 et préparer les lignes du tableau de bord, sans modifier aucun fichier existant.
+- **Vérification :** j'ai relancé mon conteneur d'analyse sur `642c47e`, le commit de `docs/mesures/v1/contexte.md` (`TAG=642c47e ETAPES=backend`), avec une sortie hors du dépôt. `comparer_backend.py` déclare les 9 rapports **IDENTIQUES** à `docs/mesures/v1/backend/` (code 0) ; `oo-metriques.txt` est identique aussi (`diff`).
+- **Fichiers créés :**
+  - `docs/mesures/v1/backend/couverture.txt` : python:3.12-slim, `requirements.lock`, pytest 9.0.3 et pytest-cov 7.1.0 (versions de la CI). 513 tests réussis. Couverture globale hors `tests/` : 84,17 %. Point chaud le plus bas : `routers/analysis.py`, 90,54 %. Les contrôles bloquants de la CI rejoués sur ce commit sortent tous en code 0 ;
+  - `docs/mesures/v1/interpretation/maintenabilite-backend.md` : les 5 objectifs du contrat sont atteints (CC max 53 → 15, CCN > 15 : 9 → 0, NLOC max 135 → 60, couverture 0 % → ≥ 90,54 %, MI de `treatments.py` C → A). Le document présente aussi les bugs #60 et #68, les contrôles de la CI, un tableau par fichier et les limites.
+- **Non modifié :** `docs/tableau-de-bord.md` (fichier de A). Les lignes à lui envoyer sont préparées à part.
+- **Contrôles humains :** les chiffres sont tirés uniquement des fichiers de mesure et des sorties de commandes. Les numéros de PR #60 et #68 ont été vérifiés avec `git ls-remote origin "refs/pull/60/*" "refs/pull/68/*"`. L'origine des 2 NLOC de plus de `create_flight_plan` (58 → 60) a été vérifiée avec `git show ec2fe83`.
+- **Erreurs de l'IA rattrapées :**
+  - premier lancement de la couverture avec un mauvais chemin de montage (`/src/server` au lieu de `/src/src/server`) : aucune donnée. Le chemin a été corrigé avant de relever le moindre chiffre ;
+  - `apt-get install libexpat1` sans `apt-get update` : échec silencieux, puis `ImportError: libexpat.so.1` à la collecte des tests. La commande `apt-get update` a été ajoutée et son code de sortie est maintenant affiché ;
+  - `comparer_backend.py` affiche « IDENTIQUE à v0 » alors que la référence était v1 : c'est un libellé écrit en dur dans le script. Je le signale dans l'interprétation, pour ne pas le lire comme un résultat.
+
 ### Analyse critique (K)
 
 Bilan de mon usage de l'IA (Claude Code), demandé par l'énoncé (§ XI). Il s'appuie uniquement sur les entrées ci-dessus et sur mes notes de travail.
@@ -820,6 +835,12 @@ Bilan de mon usage de l'IA (Claude Code), demandé par l'énoncé (§ XI). Il s'
   - problème n° 1 (erreur hors de l'écran) : **non confirmé sur grand écran**. Les deux erreurs sont visibles sans défiler. L'IA l'avait classé comme le plus gênant, mais il vient très probablement de sa fenêtre de 894 × 487 pixels.
 
   **Leçon :** le constat le plus grave de l'IA dépendait de son outil. Sans ce contrôle, il serait parti en tête de liste des corrections.
+
+### 26/12/2026 — Installation depuis un nouveau clone, sans cache (PA-11)
+
+- **Tâche :** à ma demande, Claude Code a lancé sur mon poste un essai d'installation : nouveau clone dans un dossier vide, construction sans cache, démarrage, puis vérification de `/health` et du frontend. Il a rédigé `docs/mesures/v1/conteneurs/installation-nouveau-clone.md` à partir de la sortie de son script.
+- **Choix d'écriture :** l'essai est présenté comme « nouveau clone, même poste », pas comme un poste vierge. La répétition sur un poste vierge reste notée comme à faire.
+- **Images gardées exprès :** les images `v1-test`, qui servent à la démonstration du retour arrière, n'ont pas été supprimées.
 
 ## M — Malek Fitouri
 
