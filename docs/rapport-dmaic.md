@@ -258,7 +258,7 @@ Le [plan consolidé](analyse/plan-action.md) compte 36 lignes, chacune avec un d
 
 - **Workflow Git (PA-01).** Une branche et une PR par action, avec la mesure avant et après. Au 27/12 à 1 h, 85 PR étaient fusionnées dans `develop`, dont 68 approuvées par un autre membre.
 - **Intégration continue (PA-02).** Le pipeline comprend 11 jobs : construction, tests, analyse, sécurité, démarrage réel des conteneurs, puis publication du livrable.
-- **Déploiement continu (PA-04).** Une fusion vers `main` construit les trois images, les analyse avec Trivy, les publie dans GHCR avec un numéro de version, puis les déploie en staging et vérifie que l'application répond.
+- **Déploiement continu (PA-04).** Une fusion vers `main` construit trois images : l'API, l'interface et l'émulateur Firebase. Trivy analyse les deux premières ; l'émulateur, un outil de développement, n'est pas analysé. Les trois images sont publiées dans GHCR avec un numéro de version, puis déployées en staging, où le pipeline vérifie que l'application répond.
 - **Chargement des pages (PA-08, PA-09).** Les pages sont chargées à la demande et Tailwind est compilé au build. Le plus gros fichier passe de 429 339 à 159 927 octets.
 - **Accessibilité et formulaires (PA-06, PA-07, PA-10).** Contraste corrigé, 16 champs reliés à leur étiquette, champs obligatoires signalés, message après chaque enregistrement.
 

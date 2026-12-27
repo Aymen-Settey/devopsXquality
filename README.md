@@ -116,7 +116,7 @@ branche ──► PR vers develop ──► ci.yml ──► relecture ──►
 | `conteneurs-smoke` | Construit les images, démarre toute la pile et lit des données par l'API |
 | `publish-artifact` | Après fusion, archive le livrable et les rapports |
 
-**Déploiement continu** ([cd.yml](.github/workflows/cd.yml)), à chaque fusion dans `main` : construction des trois images, analyse Trivy bloquante, publication dans GHCR avec un numéro de version et le SHA du commit, puis déploiement en staging par [`scripts/deploy.sh`](scripts/deploy.sh). Ce script attend que les services soient prêts, teste l'application et revient à la dernière version saine en cas d'échec.
+**Déploiement continu** ([cd.yml](.github/workflows/cd.yml)), à chaque fusion dans `main` : construction des trois images, analyse Trivy bloquante de celles de l'API et du frontend, publication dans GHCR avec un numéro de version et le SHA du commit, puis déploiement en staging par [`scripts/deploy.sh`](scripts/deploy.sh). Ce script attend que les services soient prêts, teste l'application et revient à la dernière version saine en cas d'échec.
 
 Le staging est décrit par [`infra/compose.staging.yaml`](infra/compose.staging.yaml) et démarre sur la machine du pipeline, puis s'arrête. Chacun peut lancer la même version sur son poste avec la commande donnée dans le résumé du job `deploiement-staging`.
 
@@ -145,7 +145,7 @@ Les seuils viennent du [contrat qualité](docs/contrat-qualite.md), qui explique
 - **Branches :** `main` et `develop` sont protégées. Toute modification passe par une PR, avec les contrôles au vert et l'accord d'un autre membre. `main` ne reçoit que `develop`.
 - **Secrets :** ils restent hors de Git (`.env`, `server/.env`, `server/adminsdk.json`). Gitleaks relit tout l'historique à chaque PR.
 - **Dépendances :** versions figées, avec empreintes pour l'API ; Dependabot propose les mises à jour ; npm audit, pip-audit et Trivy les contrôlent.
-- **Images :** utilisateur non root, pas d'outil d'installation à l'exécution, analyse Trivy avant publication.
+- **Images :** utilisateur non root, pas d'outil d'installation à l'exécution, analyse Trivy de l'API et du frontend avant publication.
 
 ## Contribuer
 
