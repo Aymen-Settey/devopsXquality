@@ -26,7 +26,7 @@ Mesure ajoutée en v1, pour PA-16 (§ 2.1) :
 |---|---|---|
 | Durée de `GET /health` pendant une lecture Firestore de 1,5 s | **1,354 · 1,368 · 1,401 s** | **0,011 · 0,081 · 0,120 s** |
 
-**En une phrase.** Les 10 exigences sont atteintes sur `642c47e`, mesurées avec les mêmes outils qu'en v0. Deux réserves : la durée d'installation n'a pas été rechronométrée sur un poste vierge (seul le nombre d'étapes est vérifié), et le retour arrière a été mesuré sur la pile locale, pas sur la machine de staging.
+**En une phrase.** Les 10 exigences sont atteintes sur `642c47e`, mesurées avec les mêmes outils qu'en v0. Deux réserves : la durée d'installation n'a pas été rechronométrée sur un poste vierge (seul le nombre d'étapes est vérifié), et le retour arrière a été mesuré sur la pile locale : le CD ne peut pas le faire (§ 4).
 
 ## 2. Lecture des résultats
 
@@ -56,7 +56,7 @@ Mesure officielle : `docs/mesures/v1/fiabilite/tolerance-pannes.md`, faite le 26
 
 ### 2.3 Récupérabilité
 
-- **Retour arrière** (`docs/mesures/v1/fiabilite/retour-arriere.md`). Temps d'indisponibilité totale, de la commande de déploiement au retour à l'état sain : version qui ne démarre pas, 66 · 48 · 47 s ; version bloquée au démarrage, 115 · 108 · 108 s. Le pire cas (115 s) laisse 5 s de marge sous le seuil de 2 min. Ce cas est dominé par le délai d'attente du healthcheck (`WAIT_TIMEOUT=60`). Il faut le remesurer sur la vraie machine de staging.
+- **Retour arrière** (`docs/mesures/v1/fiabilite/retour-arriere.md`). Temps d'indisponibilité totale, de la commande de déploiement au retour à l'état sain : version qui ne démarre pas, 66 · 48 · 47 s ; version bloquée au démarrage, 115 · 108 · 108 s. Le pire cas (115 s) laisse 5 s de marge sous le seuil de 2 min. Ce cas est dominé par le délai d'attente du healthcheck (`WAIT_TIMEOUT=60`). La mesure reste celle du poste : le CD ne peut pas la refaire (§ 4).
 - **Journal** (#88). Chaque ligne porte l'heure, le niveau, le module et l'identifiant de requête `[req=…]`, renvoyé au client dans `X-Request-ID`. Pendant une panne de Firebase sur la pile de staging, la ligne `ERROR oliveguard.health [req=…]` permet de retrouver la requête. Les erreurs non bloquantes (Gemini, plan de vol, journal d'audit) sont journalisées avec leur trace au lieu d'un `print()`.
 
 ### 2.4 Disponibilité et image
@@ -81,7 +81,7 @@ Mesure officielle : `docs/mesures/v1/fiabilite/tolerance-pannes.md`, faite le 26
 La note Sonar locale, la tolérance aux pannes, les services « healthy », `/health` et la taille de l'image ont été mesurés sur `642c47e` le 26/12. Restent :
 
 1. **Installation rechronométrée sur un poste vierge** (protocole de `docs/mesures/v0/conteneurs/demarrage-manuel.md`). Seul le nombre d'étapes (3) est vérifié.
-2. **Retour arrière remesuré sur la machine de staging.** Le CD (#90) n'a pas encore déployé : publication GHCR refusée (`denied`).
+2. **Retour arrière dans le CD : non mesurable tel quel.** La machine du CD (`ubuntu-latest`) est neuve à chaque exécution et la pile est arrêtée à la fin (`down -v`) : il n'y a jamais de version saine précédente vers laquelle revenir. Il faudrait une machine de staging persistante. Les 115 s restent la mesure de référence, sur la pile locale.
 3. Si du code de `server/` change avant le tag `v1-final`, relancer les mesures de ce document avec les mêmes commandes.
 
 ## 5. Limites

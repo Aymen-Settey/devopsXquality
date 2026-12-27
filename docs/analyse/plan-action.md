@@ -114,7 +114,7 @@ Lignes mises à jour le 26/12 : PA-03 à PA-10 et PA-27. Les autres décrivent l
 | PA-15 | 2 | **Corrigé** | **0**. `services/errors.py` journalise l'exception et répond un message neutre ; un test parcourt toutes les routes de l'API avec une panne provoquée. Un refus (401, 403, 429) garde son code au lieu de devenir un 500 |
 | PA-16 | 2 | **Corrigé** | 0 bug Sonar, note de fiabilité A (SonarQube local, `642c47e`). `/health` pendant une lecture lente : 1,4 s → 0,1 s au plus (#89, `docs/mesures/v1/fiabilite/boucle-evenements.md`). Limite : 25 routes encore `async` dans `alerts`, `operations`, `uav` et `users` |
 | PA-17 | 2 | **Corrigé** | `print()` : **75 → 0** ; 16 modules utilisent `logging`, avec un identifiant de requête (#88) |
-| PA-18 | 1 | **Fait** | `deploy.sh` et staging (#55) : retour à l'état sain en 115 s au plus, sur la pile locale. À remesurer sur la machine de staging (CD bloqué par la publication GHCR) |
+| PA-18 | 1 | **Fait** | `deploy.sh` et staging (#55) : retour à l'état sain en 115 s au plus, sur la pile locale. Pas de retour arrière dans le CD : sa machine est neuve à chaque exécution, sans version saine précédente |
 | PA-19, PA-20, PA-21 | 2 | À faire | Les 5 fichiers n'ont pas changé depuis v0 : CC 53, NLOC 135, MI C |
 | PA-22 | 1 | À faire | 0 % sur les 5 modules ; des tests existent pour `/health`, Sentinel Hub, OpenWeather et l'UAV |
 | PA-23 | 2 | À faire | Couverture et complexité rapportées, sans seuil |
