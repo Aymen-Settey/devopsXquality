@@ -9,7 +9,7 @@
 
 | Sous-caractéristique (ISO/IEC 25010:2023) | Mesure | v0 | v1 | Seuil v1 | Atteint | Action (plan) |
 |---|---|---|---|---|---|---|
-| Absence de défaillance | Note de fiabilité Sonar | **C** | **A** (SonarQube local 26.11, 0 bug ; SonarCloud donne aussi A) | A | oui | PA-16 (backend), M (frontend) |
+| Absence de défaillance | Note de fiabilité Sonar | **C** | **A** (SonarQube local 26.11, 0 bug ; SonarCloud donne aussi A) | A | oui | PA-16 (backend), PA-30 (frontend, A) |
 | Absence de défaillance | Bugs Sonar dans `server/` | **6** `S7499` | **0** | 0 | oui, **mais** voir § 2.1 | PA-16 |
 | Disponibilité | Endpoint de santé ; démarrages vérifiés | **0 ; 0 %** | `/health` 200 ; vérifiés à chaque PR (`conteneurs-smoke`) et à chaque déploiement (`deploy.sh`) | `/health` 200 ; 100 % | oui | PA-12 |
 | Disponibilité | Services « healthy » au démarrage | **0/3** | **3/3** | 3/3 | oui | PA-11, PA-12 |
@@ -26,7 +26,7 @@ Mesure ajoutée en v1, pour PA-16 (§ 2.1) :
 |---|---|---|
 | Durée de `GET /health` pendant une lecture Firestore de 1,5 s | **1,354 · 1,368 · 1,401 s** | **0,011 · 0,081 · 0,120 s** |
 
-**En une phrase.** Les 10 exigences sont atteintes sur `642c47e`, mesurées avec les mêmes outils qu'en v0. Deux réserves : la durée d'installation n'a pas été rechronométrée sur un poste vierge (seul le nombre d'étapes est vérifié), et le retour arrière a été mesuré sur la pile locale, pas sur la machine de staging.
+**En une phrase.** Les 10 exigences sont atteintes sur `642c47e`, mesurées avec les mêmes outils qu'en v0. Deux réserves : la durée d'installation n'a pas été rechronométrée sur un poste vierge (seul le nombre d'étapes est vérifié), et le retour arrière a été mesuré sur la pile locale : le CD ne peut pas le faire (§ 4).
 
 ## 2. Lecture des résultats
 
@@ -56,7 +56,7 @@ Mesure officielle : `docs/mesures/v1/fiabilite/tolerance-pannes.md`, faite le 26
 
 ### 2.3 Récupérabilité
 
-- **Retour arrière** (`docs/mesures/v1/fiabilite/retour-arriere.md`). Temps d'indisponibilité totale, de la commande de déploiement au retour à l'état sain : version qui ne démarre pas, 66 · 48 · 47 s ; version bloquée au démarrage, 115 · 108 · 108 s. Le pire cas (115 s) laisse 5 s de marge sous le seuil de 2 min. Ce cas est dominé par le délai d'attente du healthcheck (`WAIT_TIMEOUT=60`). Il faut le remesurer sur la vraie machine de staging.
+- **Retour arrière** (`docs/mesures/v1/fiabilite/retour-arriere.md`). Temps d'indisponibilité totale, de la commande de déploiement au retour à l'état sain : version qui ne démarre pas, 66 · 48 · 47 s ; version bloquée au démarrage, 115 · 108 · 108 s. Le pire cas (115 s) laisse 5 s de marge sous le seuil de 2 min. Ce cas est dominé par le délai d'attente du healthcheck (`WAIT_TIMEOUT=60`). La mesure reste celle du poste : le CD ne peut pas la refaire (§ 4).
 - **Journal** (#88). Chaque ligne porte l'heure, le niveau, le module et l'identifiant de requête `[req=…]`, renvoyé au client dans `X-Request-ID`. Pendant une panne de Firebase sur la pile de staging, la ligne `ERROR oliveguard.health [req=…]` permet de retrouver la requête. Les erreurs non bloquantes (Gemini, plan de vol, journal d'audit) sont journalisées avec leur trace au lieu d'un `print()`.
 
 ### 2.4 Disponibilité et image
@@ -68,7 +68,7 @@ Mesure officielle : `docs/mesures/v1/fiabilite/tolerance-pannes.md`, faite le 26
 
 | Acquis | Verrou | Où |
 |---|---|---|
-| Démarrage vérifié | job `conteneurs-smoke` : le pipeline échoue si un service n'est pas « healthy » ou si `/health` ne répond pas 200 | `.github/workflows/ci.yml` ; à ajouter aux contrôles requis de `develop` (A) |
+| Démarrage vérifié | job `conteneurs-smoke` : le pipeline échoue si un service n'est pas « healthy » ou si `/health` ne répond pas 200 | `.github/workflows/ci.yml` ; contrôle requis sur `develop` (protection de branche) |
 | Pas de bug de fiabilité | Quality Gate SonarCloud bloquant (note de fiabilité A sur le nouveau code) | `sonar-project.properties`, PA-03 (A) |
 | Pas d'erreur interne renvoyée au client | test qui parcourt toutes les routes avec une panne provoquée | `server/tests/test_internal_errors_routes.py` (M) |
 | Firebase, Cloudinary, OpenWeather, Sentinel Hub tolérés | tests de panne de chaque service | `test_firestore_tolerance.py`, `test_analysis.py`, `test_weather_tolerance.py`, `test_satellite_tolerance.py` |
@@ -81,11 +81,12 @@ Mesure officielle : `docs/mesures/v1/fiabilite/tolerance-pannes.md`, faite le 26
 La note Sonar locale, la tolérance aux pannes, les services « healthy », `/health` et la taille de l'image ont été mesurés sur `642c47e` le 26/12. Restent :
 
 1. **Installation rechronométrée sur un poste vierge** (protocole de `docs/mesures/v0/conteneurs/demarrage-manuel.md`). Seul le nombre d'étapes (3) est vérifié.
-2. **Retour arrière remesuré sur la machine de staging.** Le CD (#90) n'a pas encore déployé : publication GHCR refusée (`denied`).
+2. **Retour arrière dans le CD : non mesurable tel quel.** La machine du CD (`ubuntu-latest`) est neuve à chaque exécution et la pile est arrêtée à la fin (`down -v`) : il n'y a jamais de version saine précédente vers laquelle revenir. Il faudrait une machine de staging persistante. Les 115 s restent la mesure de référence, sur la pile locale.
 3. Si du code de `server/` change avant le tag `v1-final`, relancer les mesures de ce document avec les mêmes commandes.
 
 ## 5. Limites
 
+- **Prévu dans `docs/PLAN_EQUIPE.md`, non fait :** les modes simulés `STORAGE_MODE=local` (Cloudinary) et `EXTERNAL_APIS=mock` (Sentinel Hub, Gemini, météo), le modèle sorti de Git et vérifié par SHA-256 au build, et le test de charge k6, qui était un bonus. Ce sont des changements de code, arrêtés par le gel du 26/12. Conséquence : la mesure de tolérance aux pannes demande les vrais services et les secrets du poste de L, et ne tourne donc pas en CI.
 - 25 routes restent en `async def` avec des appels bloquants (`alerts.py`, `operations.py`, `uav.py`, `users.py`) : le défaut de PA-16 y existe encore, et la règle Sonar ne le voit pas.
 - Sentinel Hub et Gemini ne fonctionnent pas même sans coupure : identifiants invalides, nom de modèle obsolète. La mesure prouve que l'API tolère leur panne, pas qu'elle rend ces services. La correction (secrets, nom du modèle) est à faire après le gel du code.
 - Le temps de retour arrière (≤ 115 s) vient d'une mesure intermédiaire sur la pile locale ; les autres chiffres du § 1 portent tous sur `642c47e`.

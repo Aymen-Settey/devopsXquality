@@ -107,14 +107,14 @@ Lignes mises à jour le 26/12 : PA-03 à PA-10 et PA-27. Les autres décrivent l
 | PA-08 | 2 | **Corrigé**, PR à fusionner | Plus gros fichier : environ 160 500 octets gzip, contre 548 300 le 25/12 et 429 339 en v0 |
 | PA-09 | 2 | **Corrigé**, PR à fusionner | Tailwind et police compilés avec l'application ; performance 85 sur les deux pages, sur le poste de A. À confirmer dans le conteneur d'analyse, v0 et v1 le même jour |
 | PA-10 | 2 | En cours | Champs obligatoires signalés, messages de succès ajoutés. Reste : refaire le questionnaire sur la v1 avec au moins 5 participants |
-| PA-11 | 1 | **Fait** | 3 étapes au plus (#36, #41) ; à re-chronométrer sur un poste vierge |
-| PA-12 | 1 | En cours | `/health` (#42), 3 healthchecks (#41) ; job `conteneurs-smoke` en relecture (#46) |
-| PA-13 | 1 | En relecture | Multi-stage (#54) : backend 1,49 Go, soit −82,9 % ; frontend 26,1 Mo |
-| PA-14 | 2 | En cours | Sentinel Hub (#43), OpenWeather dans `weather.py` (#44), Firebase en relecture (#56 : 503 en 10 s au lieu de 500 en 254 s). Reste : Cloudinary, OpenWeather dans `treatments.py` et `analysis.py`, puis la re-mesure |
+| PA-11 | 1 | **Fait** | 3 étapes au plus (#36, #41) ; `up --wait` en 28,7 s, images construites (`docs/mesures/v1/conteneurs/mesure-finale.md`). Durée sur poste vierge non rechronométrée |
+| PA-12 | 1 | **Fait** | `/health` répond 200 (#42) ; 3/3 services « healthy » (#41) ; `conteneurs-smoke` contrôle requis sur `develop` (#46) |
+| PA-13 | 1 | **Fait** | Multi-stage (#54) : image backend 1,49 Go (CONTENT SIZE), contre 8,69 Go, soit −82,9 % (mesure finale sur `642c47e`) |
+| PA-14 | 2 | **Corrigé** | **5/5** services tolérés, contre 1/5 en v0 (script du contrat, image `642c47e` : `docs/mesures/v1/fiabilite/tolerance-pannes.md`, #91). Corrections : #43, #44, #56, #89 |
 | PA-15 | 2 | **Corrigé** | **0**. `services/errors.py` journalise l'exception et répond un message neutre ; un test parcourt toutes les routes de l'API avec une panne provoquée. Un refus (401, 403, 429) garde son code au lieu de devenir un 500 |
-| PA-16 | 2 | En cours | 3 (#44) : `treatments.py` 2, `analysis.py` 1 |
-| PA-17 | 2 | À faire | 75 `print()` |
-| PA-18 | 1 | En relecture | #55 : staging et `deploy.sh` ; retour à l'état sain en 115 s au plus |
+| PA-16 | 2 | **Corrigé** | 0 bug Sonar, note de fiabilité A (SonarQube local, `642c47e`). `/health` pendant une lecture lente : 1,4 s → 0,1 s au plus (#89, `docs/mesures/v1/fiabilite/boucle-evenements.md`). Limite : 25 routes encore `async` dans `alerts`, `operations`, `uav` et `users` |
+| PA-17 | 2 | **Corrigé** | `print()` : **75 → 0** ; 16 modules utilisent `logging`, avec un identifiant de requête (#88) |
+| PA-18 | 1 | **Fait** | `deploy.sh` et staging (#55) : retour à l'état sain en 115 s au plus, sur la pile locale. Pas de retour arrière dans le CD : sa machine est neuve à chaque exécution, sans version saine précédente |
 | PA-19, PA-20, PA-21 | 2 | À faire | Les 5 fichiers n'ont pas changé depuis v0 : CC 53, NLOC 135, MI C |
 | PA-22 | 1 | À faire | 0 % sur les 5 modules ; des tests existent pour `/health`, Sentinel Hub, OpenWeather et l'UAV |
 | PA-23 | 2 | À faire | Couverture et complexité rapportées, sans seuil |

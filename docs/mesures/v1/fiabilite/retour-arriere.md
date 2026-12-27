@@ -1,6 +1,6 @@
 # Retour arrière après un déploiement en échec — mesure v1 (intermédiaire)
 
-> Mesure de L (Ala Eddine Guidara), 24/12/2026, branche `deploy/staging`. Ligne du contrat qualité : *Récupérabilité — Temps de retour à l'état sain après un déploiement en échec*, seuil **≤ 2 min** (`docs/contrat-qualite.md`, § 1). Ligne du plan d'action Fiabilité : *Aucun retour arrière* (`docs/analyse/plan-action-fiabilite.md`). Valeur v0 : **aucun mécanisme**. À refaire sur la machine de staging et sur le tag `v1-final`.
+> Mesure de L (Ala Eddine Guidara), 24/12/2026, branche `deploy/staging`. Ligne du contrat qualité : *Récupérabilité — Temps de retour à l'état sain après un déploiement en échec*, seuil **≤ 2 min** (`docs/contrat-qualite.md`, § 1). Ligne du plan d'action Fiabilité : *Aucun retour arrière* (`docs/analyse/plan-action-fiabilite.md`). Valeur v0 : **aucun mécanisme**. Non refaite dans le CD : sa machine est neuve à chaque exécution (§ 5).
 
 ## 1. Définition de la mesure
 
@@ -60,7 +60,8 @@ Deux versions en échec, construites à partir de la version saine, chacune dép
 | Docker Desktop | moteur 29.8.0 |
 | Images | locales, déjà présentes : aucun téléchargement pendant la mesure |
 
-- **Pas encore la machine de staging.** Le staging tourne ici sur le poste de L. Sur la machine de staging, le téléchargement d'une image absente s'ajouterait à B pour la version déployée, mais pas au retour arrière : la version saine y est déjà présente.
+- **Pas de machine de staging persistante.** Le staging tourne ici sur le poste de L. Dans le CD (`cd.yml`, job `deploiement-staging`), la machine `ubuntu-latest` est neuve à chaque exécution : `~/.oliveguard-staging/version-saine` n'existe pas, et la pile est arrêtée à la fin (`down -v`). Un déploiement en échec dans le CD fait donc passer le CD au rouge, mais sans retour arrière possible. La mesure ne peut pas être refaite là. Constaté sur l'exécution 51977244747 du CD (relancée le 27/12, verte) : le journal de `deploy.sh` affiche « déploiement de v1.0.1 (dernière version saine : aucune) ».
+- **Délai d'attente du CD.** Le CD fixe `WAIT_TIMEOUT=300` (machine partagée plus lente). Avec ce délai, une version du type `bloque` ne serait détectée qu'après 300 s : sur une machine de staging persistante réglée ainsi, le seuil de 2 min ne serait pas tenu. Sur la même exécution, la version saine v1.0.1 a été « déployée et vérifiée en 117 s », contre 29 à 45 s sur ce poste, avec des images à télécharger depuis GHCR (machine neuve). Les 115 s valent pour `WAIT_TIMEOUT=60`, sur ce poste.
 - **Précision à la seconde** (`date +%s`).
 - **Deux types d'échec seulement.** Un échec du smoke test avec des services « healthy » (par exemple le frontend qui répond 404) est détecté plus tôt que `bloque`, juste après `up --wait`. Il n'a pas été provoqué ici.
-- **Mesure intermédiaire**, à refaire sur `v1-final`.
+- **Mesure intermédiaire**, faite le 24/12 sur la branche `deploy/staging`, non refaite sur `v1-final`.

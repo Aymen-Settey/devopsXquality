@@ -54,8 +54,8 @@ Légende de la colonne « Atteint » : ✅ oui · ❌ non · ⚠️ non concluan
 | Comportement temporel | Lighthouse performance `/login` · `/signup` (v0 remesurée le même jour) | 53 à 60 ; **70 · 70** le 26/12 sur le même poste | ≥ 80 | **98 · 99** | ✅ | `docs/mesures/v1/frontend/lighthouse-mediane.csv`, `docs/mesures/reproductibilite/perf-v0-mesure-finale/` |
 | Utilisation des ressources | Plus gros fichier JS, gzip | 429 339 octets | ≤ 215 000 | **159 927** (`index-….js`) | ✅ | `docs/mesures/v1/frontend/bundle.csv` |
 | Satisfaction | Score SUS moyen (vraies personnes) | 62,5 (5 participants) | ≥ 68 | **76,7** (3 participants, IC 95 % : 48,7 à 100 ; contrat : ≥ 5) | ⚠️ | `docs/usage/reponses-v1.csv`, `docs/usage/passations-v1.md` |
-| Efficacité | Tâches T1 à T4 réussies | 18/20 (90 %) | ≥ 95 % | **12/12** (100 %, 3 participants) | ✅ | `docs/usage/reponses-v1.csv` |
-| Efficience | Temps médian de T3 | 150 s | ≤ 120 s | **51 s** (3 participants) | ✅ | `docs/usage/reponses-v1.csv` |
+| Efficacité | Tâches T1 à T4 réussies | 18/20 (90 %) | ≥ 95 % (19/20 : 4 tâches × 5 participants) | **12/12** (100 %, 3 participants sur les 5 du contrat) | ⚠️ | `docs/usage/reponses-v1.csv` |
+| Efficience | Temps médian de T3 | 150 s | ≤ 120 s | **51 s** (3 participants sur les 5 du contrat) | ⚠️ | `docs/usage/reponses-v1.csv` |
 
 L'évaluation simulée par IA (`docs/usage/evaluation-simulee-ia-v1.md`) ne figure pas dans ce tableau : elle ne remplace aucune mesure d'usage.
 
