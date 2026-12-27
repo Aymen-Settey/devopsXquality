@@ -821,6 +821,12 @@ Bilan de mon usage de l'IA (Claude Code), demandé par l'énoncé (§ XI). Il s'
 
   **Leçon :** le constat le plus grave de l'IA dépendait de son outil. Sans ce contrôle, il serait parti en tête de liste des corrections.
 
+### 26/12/2026 — Installation depuis un nouveau clone, sans cache (PA-11)
+
+- **Tâche :** à ma demande, Claude Code a lancé sur mon poste un essai d'installation : nouveau clone dans un dossier vide, construction sans cache, démarrage, puis vérification de `/health` et du frontend. Il a rédigé `docs/mesures/v1/conteneurs/installation-nouveau-clone.md` à partir de la sortie de son script.
+- **Choix d'écriture :** l'essai est présenté comme « nouveau clone, même poste », pas comme un poste vierge. La répétition sur un poste vierge reste notée comme à faire.
+- **Images gardées exprès :** les images `v1-test`, qui servent à la démonstration du retour arrière, n'ont pas été supprimées.
+
 ## M — Malek Fitouri
 
 Outil pour toutes les entrées : Claude Code (modèle Claude). Le code et les textes des PR sont écrits par l'IA, à ma demande.
