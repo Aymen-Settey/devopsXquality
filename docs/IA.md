@@ -83,6 +83,7 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
   2. **« Le déploiement va encore échouer une fois »** : le troisième essai a réussi pour toutes les images.
   3. **Commandes écrites pour Git Bash**, refusées par PowerShell. Rien n'avait été exécuté ; commandes refaites et essayées.
   4. **7 h 11 présentées comme un temps de rétablissement**, et le déploiement comme « réversible ». La relecture automatique de Copilot sur la #100 l'a signalé, avec raison : aucun service n'était déployé pendant ce délai, et le retour arrière n'a été testé qu'en local. Textes corrigés.
+- **Vidéo :** l'IA a proposé le texte de ma partie et monté les images, à partir de pages publiques du dépôt, de captures d'écran et des messages du pipeline. La voix est la mienne.
 - **Une IA n'est pas un verrou :** sur la #98, la relecture automatique de Copilot avait compris que la PR dépassait le seuil, mais recommandait quand même l'approbation. Le pipeline, lui, a bloqué la fusion.
 
 ## K — Khouloud Hammadi
