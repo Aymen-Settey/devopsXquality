@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 // Tests de caractérisation (PA-31) : écrits sur la page AVANT son découpage, ils décrivent ce qu'elle fait.
 // Ils passent sans modification sur les deux versions. Firebase et l'API sont remplacés, rien ne part sur le réseau.
@@ -48,10 +48,14 @@ const user = {
 const toggleTheme = vi.fn();
 const onLogout = vi.fn();
 
+/** Laisse finir les réponses en cours, puis React applique tout avant de rendre la main. */
+const chargement = () => act(async () => { await new Promise((fini) => setTimeout(fini)); });
 /** Affiche la page pour un utilisateur, et attend la fin du chargement. */
 async function afficher(donnees: Record<string, unknown> | null = { role: 'admin' }, sombre = false) {
   firestore.getDoc.mockResolvedValue({ exists: () => donnees !== null, data: () => donnees });
   const vue = render(<Settings user={user as never} isDarkMode={sombre} toggleTheme={toggleTheme} onLogout={onLogout} />);
+  await chargement(); // profil et rôles
+  await chargement(); // listes, demandées une fois les rôles connus
   await screen.findByText('System Settings');
   await waitFor(() => expect(vue.container.textContent).not.toMatch(/Loading (operation|automation)/));
   return vue;
