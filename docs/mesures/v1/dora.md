@@ -11,7 +11,7 @@
 | Délai, du commit à `develop` (médiane) | non défini | **4,1 h** |
 | Délai, du commit au staging (médiane) | non défini | **77,8 h** (3,2 jours) |
 | Déploiements problématiques | non défini (0 déploiement) | **0 sur 1** |
-| Temps de rétablissement | 284 jours | **7 h 11** (pipeline de déploiement) |
+| Temps de rétablissement du service | 284 jours | **Non mesuré** : aucun incident sur une version déployée |
 
 **Lecture.** Un changement est intégré en quelques heures, mais il attend ensuite plusieurs jours : le déploiement continu n'a été prêt que le dernier jour. Avec un seul déploiement, le taux d'échec n'a pas de valeur statistique.
 
@@ -27,7 +27,7 @@ Fusion de la #90 dans `main` (`6d4382f`), exécution [51977244747](https://githu
 
 - La construction et l'analyse Trivy ont réussi à chaque essai. Le job de staging n'a pas démarré tant que la publication échouait.
 - **Cause non établie.** L'image de l'API, puis celle de l'interface, ont été refusées à leur première publication et acceptées à la suivante. L'image de l'émulateur a été acceptée dès la première fois. Aucun code n'a changé entre les essais.
-- **Temps de rétablissement :** de l'échec du premier essai (16:52:26) au staging vérifié (00:03:45), soit 7 h 11.
+- **Délai de déblocage :** de l'échec du premier essai (16:52:26) au staging vérifié (00:03:45), soit 7 h 11. Ce n'est pas un temps de rétablissement au sens de DORA : aucun service n'était encore déployé.
 - Autre incident, sur `develop` : la mise à jour de Vite (#39), fusionnée avec un pipeline en échec, a été annulée par la #47 en 1 min 25 s.
 
 ## Délais : méthode

@@ -21,7 +21,7 @@ OliveGuard aide les oléiculteurs à reconnaître les maladies de l'olivier à p
 | Services externes dont la panne est tolérée | 1 sur 5 | 5 sur 5 |
 | Performance Lighthouse, `/login`, même poste et même jour | 70 | 98 |
 | Failles des dépendances Python, même jour | 346 | 2 |
-| Mises en service | 0 en 61 jours | déploiement automatique, vérifié et réversible |
+| Mises en service | 0 en 61 jours | 1 déploiement automatique et vérifié ; retour arrière testé en local |
 
 **Ce qui n'est pas atteint :** une faille Python corrigeable reste ouverte. La qualité à l'usage s'améliore, mais avec 3 participants au lieu de 5, le résultat n'est pas concluant.
 
@@ -357,7 +357,9 @@ Le Quality Gate a aussi arrêté du vrai travail, sans mise en scène :
 | Délai, du commit à `develop` (médiane) | Non défini | **4,1 h** |
 | Délai, du commit au staging (médiane) | Non défini | **77,8 h**, soit 3,2 jours |
 | Déploiements problématiques | Non défini (0 déploiement) | 0 sur 1, après 2 publications refusées |
-| Temps de rétablissement | 284 jours | **7 h 11** pour le pipeline de déploiement ; 1 min 25 s pour une mise à jour cassée annulée sur `develop` (#39, puis #47) |
+| Temps de rétablissement du service | 284 jours | Non mesuré : aucun incident sur une version déployée |
+
+**À côté de DORA, deux blocages du pipeline :** 7 h 11 pour débloquer la première publication dans GHCR, et 1 min 25 s pour annuler une mise à jour cassée sur `develop` (#39, puis #47). Aucun service déployé n'était touché.
 
 **Lecture.** Un changement est intégré en quelques heures, mais il attendait ensuite plusieurs jours, car le déploiement n'a été prêt que le dernier jour. Avec un seul déploiement, le taux d'échec n'a pas de valeur statistique. Nous aurions dû livrer la chaîne complète dès les premières semaines, même avec une application imparfaite.
 

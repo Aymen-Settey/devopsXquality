@@ -68,7 +68,8 @@ L'évaluation simulée par IA (`docs/usage/evaluation-simulee-ia-v1.md`) ne figu
 | Fréquence de déploiement | sans seuil | 0 en 61 jours | — | 1 en 30 jours | — | `docs/mesures/v1/dora.md` |
 | Délai de mise en production | sans seuil ; médianes | non défini | — | commit → `develop` : **4,1 h** ; commit → staging : **77,8 h** | — | `docs/mesures/v1/dora.md` |
 | Déploiements problématiques | sans seuil | non défini (0 déploiement) | — | 0 sur 1 | — | `docs/mesures/v1/dora.md` |
-| Temps de rétablissement | sans seuil | 284 jours | — | 7 h 11 (pipeline de déploiement) | — | `docs/mesures/v1/dora.md` |
+| Temps de rétablissement du service | sans seuil | 284 jours | — | non mesuré : aucun incident sur une version déployée | — | `docs/mesures/v1/dora.md` |
+| Déblocage de la publication GHCR, hors DORA | sans seuil | — | — | 7 h 11 | — | `docs/mesures/v1/dora.md` |
 
 ## 6. Bilan
 
