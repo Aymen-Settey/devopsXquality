@@ -44,6 +44,11 @@ ICI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # En-tête d'authentification : dans un fichier temporaire lisible par l'utilisateur seul,
 # jamais dans la ligne de commande ni dans la sortie.
 ENTETE="$(mktemp)"
+# Git Bash (Windows) : /tmp/... n'existe pas pour curl et python, programmes Windows natifs ;
+# cygpath -m donne le même fichier en C:/..., compris aussi par bash.
+if command -v cygpath >/dev/null 2>&1; then
+  ENTETE="$(cygpath -m "$ENTETE")"
+fi
 chmod 600 "$ENTETE"
 trap 'rm -f "$ENTETE"' EXIT
 AUTH_CURL=()

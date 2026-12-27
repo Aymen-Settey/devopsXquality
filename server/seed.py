@@ -4,13 +4,23 @@ Run: cd server && python seed.py
 """
 
 import os
+import sys
 import datetime
+import logging
 from random import SystemRandom
 from dotenv import load_dotenv
 import firebase_admin
 from firebase_admin import credentials, firestore, auth
 
 load_dotenv()
+
+# Journal commun de l'API (logging_config.py, PA-17). Le service « seed » lance ce fichier depuis
+# infra/seed/seed-demo.py : son dossier n'est alors pas dans sys.path.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import logging_config  # noqa: E402
+
+logging_config.configure()
+logger = logging.getLogger("oliveguard.seed")
 
 # Générateur du système (python:S2245, PA-28) : ces données de démonstration n'ont pas à être rejouables.
 rng = SystemRandom()
@@ -24,7 +34,7 @@ db = firestore.client()
 # Find user by email
 user = auth.get_user_by_email("aymen@gmail.tn")
 USER_ID = user.uid
-print(f"Seeding data for user: {user.email} (uid: {USER_ID})")
+logger.info("Seeding data for user: %s (uid: %s)", user.email, USER_ID)
 
 NOW = datetime.datetime.now(datetime.timezone.utc)
 
@@ -65,7 +75,7 @@ for g in GROVES:
         "createdAt": NOW - datetime.timedelta(days=rng.randint(30, 90)),
     })
     grove_ids.append(ref[1].id)
-    print(f"  Grove: {g['name']} -> {ref[1].id}")
+    logger.info("Grove: %s -> %s", g["name"], ref[1].id)
 
 # ============================================================
 # 2. Analysis History (15 scans over the past 2 weeks)
@@ -98,7 +108,7 @@ for i in range(15):
         "groveId": grove_ids[grove_idx],
     })
     analysis_ids.append(ref[1].id)
-print(f"  Created {len(analysis_ids)} analysis records")
+logger.info("Created %d analysis records", len(analysis_ids))
 
 # ============================================================
 # 3. VI Timeseries (for each grove, 30 days of NDVI data)
@@ -119,7 +129,7 @@ for gid, g in zip(grove_ids, GROVES):
             "ndmi": {"mean": round(ndvi * 0.5, 4), "min": round(ndvi * 0.45, 4), "max": round(ndvi * 0.55, 4)},
             "cloudCoverage": round(rng.uniform(0, 40), 1),
         })
-    print(f"  VI data: 30 days for {g['name']}")
+    logger.info("VI data: 30 days for %s", g["name"])
 
 # ============================================================
 # 4. Alerts (mix of types)
@@ -150,7 +160,7 @@ for i, alert in enumerate(ALERT_TYPES):
         "read": i > 3,  # First 4 are unread
         "metadata": {},
     })
-print(f"  Created {len(ALERT_TYPES)} alerts")
+logger.info("Created %d alerts", len(ALERT_TYPES))
 
 # ============================================================
 # 5. Treatment Plans (2 active, 1 completed)
@@ -206,7 +216,7 @@ for plan in PLANS:
             "completedAt": due if step["done"] else None,
             "order": j,
         })
-    print(f"  Plan: {plan['disease']} at {GROVES[gi]['name']} ({plan['status']})")
+    logger.info("Plan: %s at %s (%s)", plan["disease"], GROVES[gi]["name"], plan["status"])
 
 # ============================================================
 # 6. Treatment Logs (8 entries)
@@ -238,7 +248,7 @@ for i, log in enumerate(LOGS):
         "photoUrl": None,
         "createdAt": NOW - datetime.timedelta(days=rng.randint(1, 20)),
     })
-print(f"  Created {len(LOGS)} treatment logs")
+logger.info("Created %d treatment logs", len(LOGS))
 
 # ============================================================
 # 7. UAV Inspections (2 entries)
@@ -265,13 +275,13 @@ db.collection("uav_inspections").add({
     "results": None,
     "createdAt": NOW - datetime.timedelta(days=7),
 })
-print("  Created 2 UAV inspections")
+logger.info("Created 2 UAV inspections")
 
-print("\nOK Seed complete! Data ready for aymen@gmail.tn")
-print(f"   Groves: {len(GROVES)}")
-print(f"   Analyses: 15")
-print(f"   VI timeseries: 30 days × 3 groves")
-print(f"   Alerts: {len(ALERT_TYPES)} (4 unread)")
-print(f"   Treatment plans: 3 (2 active, 1 completed)")
-print(f"   Treatment logs: {len(LOGS)}")
-print(f"   UAV inspections: 2")
+logger.info("Seed complete! Data ready for aymen@gmail.tn")
+logger.info("Groves: %d", len(GROVES))
+logger.info("Analyses: 15")
+logger.info("VI timeseries: 30 days × 3 groves")
+logger.info("Alerts: %d (4 unread)", len(ALERT_TYPES))
+logger.info("Treatment plans: 3 (2 active, 1 completed)")
+logger.info("Treatment logs: %d", len(LOGS))
+logger.info("UAV inspections: 2")

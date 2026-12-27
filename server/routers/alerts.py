@@ -1,5 +1,6 @@
 """Anomaly Detection & Alerts endpoints."""
 
+import logging
 import datetime
 from fastapi import APIRouter, HTTPException, Form, Request
 
@@ -19,6 +20,7 @@ from services.flight_planner import generate_flight_plan
 from services.errors import internal_error, public_message
 
 router = APIRouter()
+logger = logging.getLogger("oliveguard.alerts")
 
 
 @router.get("/groves/{grove_id}/health")
@@ -120,8 +122,9 @@ async def check_alerts(request: Request, userId: str = Form(...)):
                         if geometry:
                             try:
                                 plan = generate_flight_plan(geometry)
-                            except Exception as plan_err:  # noqa: BLE001
-                                print(f"Auto flight-plan generation failed for {grove_id}: {plan_err}")
+                            except Exception:  # noqa: BLE001
+                                logger.warning("Auto flight plan failed for grove %s; inspection created without it",
+                                               grove_id, exc_info=True)
 
                         planned_date = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=1)
                         inspection_data = {
@@ -140,8 +143,8 @@ async def check_alerts(request: Request, userId: str = Form(...)):
                             "source": "auto",
                         }
                         db.collection("uav_inspections").add(inspection_data)
-                    except Exception as insp_err:  # noqa: BLE001
-                        print(f"Auto inspection creation failed for {grove_id}: {insp_err}")
+                    except Exception:  # noqa: BLE001
+                        logger.warning("Auto inspection creation failed for grove %s", grove_id, exc_info=True)
 
         audit_operation("alerts-check", effective_user_id, "success", {
             "checked": len(groves_snap),

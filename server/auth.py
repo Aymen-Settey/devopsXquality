@@ -1,6 +1,7 @@
 """Authentication, authorization, rate-limiting, and audit helpers."""
 
 import datetime
+import logging
 import secrets
 from typing import Any, Dict, Mapping, Optional, Tuple
 
@@ -16,6 +17,8 @@ from config import (
     API_SCHEDULE_RUN_DUE_REQUIRE_SECRET, API_SCHEDULE_RUN_DUE_SECRET,
     API_SCHEDULE_RUN_DUE_WINDOW_SECONDS,
 )
+
+logger = logging.getLogger("oliveguard.auth")
 
 
 def enforce_rate_limit(scope: str, key: str, max_calls: int, window_seconds: int = RATE_LIMIT_WINDOW_SECONDS):
@@ -98,8 +101,8 @@ def get_user_roles(user_id: str, token_claims: Optional[Dict[str, Any]] = None) 
         user_doc = db.collection("users").document(user_id).get()
         if user_doc.exists:
             roles.update(extract_roles_from_user_doc(user_doc.to_dict() or {}))
-    except Exception as e:
-        print(f"Role lookup error for user {user_id}: {e}")
+    except Exception:
+        logger.warning("Role lookup failed; using token claims only", exc_info=True)
     return roles
 
 
@@ -268,5 +271,5 @@ def audit_operation(action: str, user_id: str, status: str, metadata: Optional[d
             "metadata": metadata or {},
             "date": datetime.datetime.now(datetime.timezone.utc),
         })
-    except Exception as e:
-        print(f"Audit log error ({action}): {e}")
+    except Exception:
+        logger.error("Audit log write failed (%s)", action, exc_info=True)

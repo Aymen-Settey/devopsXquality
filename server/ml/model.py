@@ -4,6 +4,7 @@ OliveGuard — CBAM attention layers, EfficientNetB0 model, and image preprocess
 
 import os
 import io
+import logging
 import numpy as np
 from PIL import Image
 import tensorflow as tf
@@ -11,6 +12,8 @@ from tensorflow.keras.applications import EfficientNetB0
 from tensorflow.keras import layers, models, Model
 
 from ml.constants import CLASS_NAMES
+
+logger = logging.getLogger("oliveguard.ml")
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -141,25 +144,25 @@ model = None
 # Try 1: Load .keras full model (preferred)
 try:
     if os.path.exists(KERAS_MODEL_PATH):
-        print(f"Attempting to load full model from {KERAS_MODEL_PATH}...")
+        logger.info("Loading full model from %s", KERAS_MODEL_PATH)
         model = tf.keras.models.load_model(KERAS_MODEL_PATH, custom_objects=CUSTOM_OBJECTS)
-        print("Model loaded successfully from .keras format.")
+        logger.info("Model loaded from .keras format")
 except Exception as e:
-    print(f".keras load failed: {e}")
+    logger.warning(".keras load failed, falling back to weights: %s", e)
     model = None
 
 # Try 2: Reconstruct architecture + load weights
 if model is None:
     try:
         weights_file = WEIGHTS_PATH if os.path.exists(WEIGHTS_PATH) else "models/olive_model.h5"
-        print(f"Reconstructing model and loading weights from {weights_file}...")
+        logger.info("Reconstructing model and loading weights from %s", weights_file)
         model = create_model()
         dummy_input = np.zeros((1, 224, 224, 3))
         model(dummy_input)  # build the graph
         model.load_weights(weights_file)
-        print("Model weights loaded successfully.")
+        logger.info("Model weights loaded")
     except Exception as e2:
-        print(f"Critical error loading model: {e2}")
+        logger.critical("Model could not be loaded: diagnosis unavailable", exc_info=e2)
         model = None
 
 

@@ -11,3 +11,5 @@
 89232e1e2d473952aa66f41770ec5b146dd0d5fa:scripts/mesurer.sh:curl-auth-user:253
 # docs/mesures/v0/securite/pip-audit.json (jwt) : jeton d'exemple cité dans un avis de vulnérabilité
 01478f4a6b009460bb8ac183551c715f65dc2f29:docs/mesures/v0/securite/pip-audit.json:jwt:1
+# docs/mesures/v1/sonar/problemes-facettes.json (generic-api-key) : identifiant de problème Sonar (UUID), pas un secret — même cas que v0
+1de470ad914b53fc74bac16064a06e9262494c3d:docs/mesures/v1/sonar/problemes-facettes.json:generic-api-key:1

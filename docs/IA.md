@@ -73,6 +73,19 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
   2. **Image de l'émulateur incomplète** : un build réussi ne contenait pas le moteur Firestore, car `firebase setup:emulators` ne signale pas un téléchargement raté. Le build échoue maintenant dans ce cas.
 - **Limites :** `cd.yml` n'a pas encore tourné sur `main` ; une partie du gain de performance vient de l'écran d'attente affiché avant le chargement de React ; le SUS n'a pas encore été mesuré à nouveau.
 
+### 26–27/12/2026 — Relectures, première livraison, DORA v1 et rapport (PA-01, PA-03, PA-04)
+
+- **Relectures :** l'IA a analysé les PR #69 à #96 des autres membres et rédigé les commentaires, que j'ai publiés moi-même. Elle a aussi préparé la résolution du conflit de `uav.py` pour la #87.
+- **Tâche :** diagnostic du premier déploiement ; plan des mesures v1 finales, exécuté par Ala ; calcul de `docs/mesures/v1/dora.md` ; premier jet de `docs/rapport-dmaic.md` ; mise à jour du tableau de bord, du plan d'action et du README ; ligne ajoutée exprès pour le pipeline rouge (#98).
+- **Vérifications :** liens du rapport contrôlés par script ; chiffres comparés aux fichiers bruts ; couverture des trois modules du contrat relancée (233 lignes sur 313) ; contrôle Lizard essayé sur une copie avant la #98.
+- **Erreurs de l'IA rattrapées :**
+  1. **« 23 exigences atteintes sur 27 »** dans le premier jet du rapport : le comptage du tableau de bord en donne 27 sur 31.
+  2. **« Le déploiement va encore échouer une fois »** : le troisième essai a réussi pour toutes les images.
+  3. **Commandes écrites pour Git Bash**, refusées par PowerShell. Rien n'avait été exécuté ; commandes refaites et essayées.
+  4. **7 h 11 présentées comme un temps de rétablissement**, et le déploiement comme « réversible ». La relecture automatique de Copilot sur la #100 l'a signalé, avec raison : aucun service n'était déployé pendant ce délai, et le retour arrière n'a été testé qu'en local. Textes corrigés.
+  5. **« Trivy analyse les trois images »** dans le rapport : `cd.yml` n'analyse que celles de l'API et de l'interface. Malek l'a vu en relisant la #100.
+- **Une IA n'est pas un verrou :** sur la #98, la relecture automatique de Copilot avait compris que la PR dépassait le seuil, mais recommandait quand même l'approbation. Le pipeline, lui, a bloqué la fusion.
+
 ## K — Khouloud Hammadi
 
 ### 04/12/2026 — Interprétation v0 de la maintenabilité du backend
@@ -541,6 +554,21 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
   - le premier jet du script de comparaison était confus (lignes inutiles, remplacement de fonctions globales pendant l'exécution). Il a été réécrit avec une fonction `preparer(state)` avant tout lancement ;
   - un premier lancement est resté bloqué plus de 10 minutes dans `pip install`, sur un problème réseau temporaire. Le conteneur a été arrêté, l'accès à PyPI vérifié, puis le lancement refait avec `pip --timeout 30`.
 
+### 27/12/2026 — Vérification des mesures v1 du backend, couverture v1 et interprétation v0 → v1
+
+- **Outil :** Claude Code (Opus 5.5), dans VS Code.
+- **Demande :** vérifier les mesures v1 du backend ajoutées par un autre membre, mesurer la couverture sur le même commit, écrire l'interprétation v0 → v1 et préparer les lignes du tableau de bord, sans modifier aucun fichier existant.
+- **Vérification :** j'ai relancé mon conteneur d'analyse sur `642c47e`, le commit de `docs/mesures/v1/contexte.md` (`TAG=642c47e ETAPES=backend`), avec une sortie hors du dépôt. `comparer_backend.py` déclare les 9 rapports **IDENTIQUES** à `docs/mesures/v1/backend/` (code 0) ; `oo-metriques.txt` est identique aussi (`diff`).
+- **Fichiers créés :**
+  - `docs/mesures/v1/backend/couverture.txt` : python:3.12-slim, `requirements.lock`, pytest 9.0.3 et pytest-cov 7.1.0 (versions de la CI). 513 tests réussis. Couverture globale hors `tests/` : 84,17 %. Point chaud le plus bas : `routers/analysis.py`, 90,54 %. Les contrôles bloquants de la CI rejoués sur ce commit sortent tous en code 0 ;
+  - `docs/mesures/v1/interpretation/maintenabilite-backend.md` : les 5 objectifs du contrat sont atteints (CC max 53 → 15, CCN > 15 : 9 → 0, NLOC max 135 → 60, couverture 0 % → ≥ 90,54 %, MI de `treatments.py` C → A). Le document présente aussi les bugs #60 et #68, les contrôles de la CI, un tableau par fichier et les limites.
+- **Non modifié :** `docs/tableau-de-bord.md` (fichier de A). Les lignes à lui envoyer sont préparées à part.
+- **Contrôles humains :** les chiffres sont tirés uniquement des fichiers de mesure et des sorties de commandes. Les numéros de PR #60 et #68 ont été vérifiés avec `git ls-remote origin "refs/pull/60/*" "refs/pull/68/*"`. L'origine des 2 NLOC de plus de `create_flight_plan` (58 → 60) a été vérifiée avec `git show ec2fe83`.
+- **Erreurs de l'IA rattrapées :**
+  - premier lancement de la couverture avec un mauvais chemin de montage (`/src/server` au lieu de `/src/src/server`) : aucune donnée. Le chemin a été corrigé avant de relever le moindre chiffre ;
+  - `apt-get install libexpat1` sans `apt-get update` : échec silencieux, puis `ImportError: libexpat.so.1` à la collecte des tests. La commande `apt-get update` a été ajoutée et son code de sortie est maintenant affiché ;
+  - `comparer_backend.py` affiche « IDENTIQUE à v0 » alors que la référence était v1 : c'est un libellé écrit en dur dans le script. Je le signale dans l'interprétation, pour ne pas le lire comme un résultat.
+
 ### Analyse critique (K)
 
 Bilan de mon usage de l'IA (Claude Code), demandé par l'énoncé (§ XI). Il s'appuie uniquement sur les entrées ci-dessus et sur mes notes de travail.
@@ -746,6 +774,87 @@ Bilan de mon usage de l'IA (Claude Code), demandé par l'énoncé (§ XI). Il s'
 - **Erreur rattrapée :** le premier essai donnait 401 même avec le jeton. Le script de démarrage de l'image écrit une ligne avant le jeton, et l'en-tête envoyé était invalide. Le script ne garde plus que la dernière ligne.
 - **Limite :** la mesure complète avec le vrai projet Firebase n'a pas été rejouée ici : elle demande les secrets de mon poste, que Claude Code ne lit pas. C'est moi qui la lancerai pour la mesure v1.
 
+### 26/12/2026 — Journalisation commune (PA-17)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Modification du code applicatif avec mon accord : nouveau `server/logging_config.py`, branché dans `server/config.py` ; `print()` remplacés dans `server/seed.py`, `server/ml/model.py`, `server/services/notifications.py` et `server/services/grove_ops.py` ; `logging_config.py` ajouté à la liste des fichiers copiés par `server/Dockerfile`.
+- **Tâche :** ligne PA-17 « Cause d'une panne introuvable dans le journal ». Format commun (heure, niveau, module, identifiant de requête), niveau réglable par `LOG_LEVEL`, identifiant renvoyé au client dans `X-Request-ID`. `print()` : 75 → 51. Les 51 restants sont dans `server/routers/` (touchés par la PR #83 de M, fusionnée le 26/12), `server/auth.py` (M) et `server/services/operations.py` (K) : à remplacer après leurs PR.
+- **Vérifications faites :** 9 nouveaux tests (`server/tests/test_logging_config.py`) ; toute la suite backend : 402 tests réussis. Sur la pile de staging : lignes du seed et du chargement du modèle au nouveau format, `X-Request-ID` renvoyé (même sur un 401), ligne d'erreur de `/health` pendant une panne de Firebase avec l'identifiant de la requête.
+- **Erreurs rattrapées :** (1) le premier déploiement a échoué : `server/Dockerfile` copie les fichiers un par un, et `logging_config.py` n'était pas dans la liste (`ModuleNotFoundError` au démarrage). Les tests unitaires ne le voyaient pas ; le déploiement de staging l'a vu, et `conteneurs-smoke` l'aurait vu en CI. (2) Un cas de test envoyait un en-tête avec « é », que le client de test refuse d'encoder : remplacé par un autre caractère interdit (`/`).
+- **Choix :** dans `notifications.py`, seul le type de l'erreur est journalisé, car le message peut contenir le jeton push de l'appareil.
+- **Quality Gate de la PR corrigé :** (1) `pythonsecurity:S5145` (log injection) : `notifications.py` journalisait le `user_id` reçu dans la requête ; il est retiré, l'identifiant de requête de la ligne suffit. (2) Couverture du nouveau code 63,3 % : 22 des 29 lignes non couvertes étaient dans `seed.py`, sans test. Nouveau `server/tests/test_seed.py` (2 tests, faux Firestore) : documents écrits par collection et format des lignes. Suite backend : 404 tests réussis.
+- **Interaction avec la PR #83 de M, vue à la fusion de `develop` :** 2 de ses tests (`caplog`) échouaient dans la suite complète, car `configure()` coupait la propagation du journal « oliveguard » vers le journal racine. La coupure est retirée : le journal racine n'a aucun handler, même après la configuration d'uvicorn (vérifié : une seule ligne affichée). Suite backend après fusion : 444 tests réussis.
+- **Deuxième partie, après la fusion de la #83 :** les 11 derniers `print()` remplacés, dans `server/auth.py` (2, fichier de M), `server/routers/` (8) et `server/services/operations.py` (1, fichier de K). Niveau `WARNING` quand l'API continue en mode dégradé, `ERROR` quand une donnée est perdue (journal d'audit, tâche planifiée) ; trace de l'exception par `exc_info` ; aucune valeur venant de la requête dans le message (S5145). Appels `print()` hors tests : 75 (v0) → 0.
+- **Vérifications de la deuxième partie :** un test de K lisait le texte du `print()` (`capsys`) : il lit maintenant le journal (`caplog`) et vérifie toujours que l'erreur du minuteur est conservée. Nouveau `server/tests/test_journal_erreurs.py` (3 tests, application complète) : rôles, journal d'audit, plan de vol et inspection automatique en panne ; la requête aboutit et la ligne de journal porte la trace. Couverture des lignes modifiées mesurée avant la PR (pytest-cov) : 23/31 sans ces tests, 31/31 avec. Suite backend : 452 tests réussis.
+- **Erreur de l'IA rattrapée :** j'avais d'abord retiré `grove_id` des deux lignes de `routers/alerts.py` en le croyant venu de l'URL ; dans `/alerts/check` il vient de la lecture des vergers dans Firestore. Remis, car il sert au diagnostic.
+
+### 26/12/2026 — Un appel lent ne bloque plus l'API ; Cloudinary après le modèle (PA-16, PA-14)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Modification du code applicatif avec mon accord et celui de K (autrice de `routers/treatments.py` et `routers/analysis.py`) : routes `async def` → `def`, modèle avant Cloudinary dans `POST /analyze`.
+- **Tâche :** PA-16 « Un appel lent bloque toute l'API » et le point Cloudinary de PA-14. Mesure : `docs/mesures/v1/fiabilite/boucle-evenements.md`. `GET /health` pendant une lecture Firestore de 1,5 s : 1,354 · 1,368 · 1,401 s avant, 0,011 · 0,081 · 0,120 s après.
+- **Ce que l'analyse a apporté :** SonarQube Cloud marquait déjà les 6 `S7499` « corrigés ». En lisant le code, le refactoring avait seulement déplacé les appels bloquants dans des fonctions `def`, toujours appelées par des routes `async`. La métrique témoin était à 0 sans que le défaut disparaisse ; la mesure par un test le montre.
+- **Erreur de l'IA rattrapée :** la première version du test chronométrait `/health` après le `asyncio.sleep(0.2)` et donnait le même résultat sur l'ancien et le nouveau code (0,005 à 0,010 s). Une boucle bloquée retarde aussi la fin de cette attente : le chronomètre part maintenant de l'heure prévue d'envoi, et le test échoue bien sur l'ancien code. Sans l'essai sur l'ancien code, un test qui ne teste rien aurait été livré.
+- **Tests modifiés :** `tests/test_analysis.py` (K) : le test « envoi d'image en erreur → 500 » décrivait le défaut v0 ; il vérifie maintenant le diagnostic sans image et la ligne de journal ; un test vérifie le délai passé à Cloudinary. `tests/test_internal_errors_routes.py` (M) : le faux modèle lève le refus 429 comme les autres fonctions, car le modèle tourne maintenant avant Cloudinary. Suite backend : 454 tests réussis.
+- **Choix :** OpenWeather n'est pas changé dans ces fichiers : il est déjà toléré (délai de 5 s, repli), et une dizaine de tests de K vérifient l'URL appelée. Les autres routers en `async def` (alerts, operations, uav, users) sont laissés, en limite écrite.
+
+### 26/12/2026 — Mesure officielle de tolérance aux pannes v1 (PA-14)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code. Claude Code m'a guidé commande par commande, a lu les résultats et les journaux masqués, et a rédigé `docs/mesures/v1/fiabilite/tolerance-pannes.md` et la ligne Tolérance de ma section du rapport (`docs/mesures/v1/interpretation/fiabilite.md`). **C'est moi qui ai lancé la mesure**, avec les secrets de mon poste, que Claude Code n'a pas lus.
+- **Résultat :** 5/5 services tolérés sur l'image de `develop` `642c47e`, contre 1/5 en v0. Chaque coupure est vérifiée dans le journal de l'API. Aucune clé (`appid=`, `AIza`) n'apparaît dans les résultats.
+- **Réglages du projet Firebase de mesure (console, sans code) :** activation d'Authentication (`CONFIGURATION_NOT_FOUND`) et ajout d'une application web, pour avoir une clé d'API web du même projet (`CREDENTIAL_MISMATCH` avec la clé d'un autre projet).
+- **Erreur de l'IA rattrapée (1) :** ma modification du script pour le jeton (#86) créait le fichier d'en-tête avec `mktemp`, sous `/tmp`. Sous Git Bash, `curl` et `python` sont des programmes Windows natifs et ne voient pas ce chemin. La première exécution a échoué (`curl: option -H: error`, `FileNotFoundError`). Le test de la #86 sur la pile de staging ne l'avait pas montré. Correction avec `cygpath -m`. Les résultats de la première exécution ont été écartés et la mesure a été refaite.
+- **Erreur rattrapée (2) :** le nettoyage (`tolerance-pannes-donnees.py supprimer`) plantait sur l'analyse enregistrée pendant la coupure Cloudinary. Son `imageUrl` vaut `null` depuis la #89, et `.get("imageUrl", "")` renvoie alors `None`. Corrigé (`… or ""`), puis relancé : le compte, la parcelle, 2 analyses, 1 image Cloudinary et 2 alertes ont été effacés.
+- **Limite :** Sentinel Hub (identifiants invalides) et Gemini (modèle `gemini-2.0-flash` en 404) ne fonctionnent pas même sans coupure, comme en v0. La mesure prouve que l'API tolère leur panne, pas qu'elle rend ces services.
+
+### 26/12/2026 — Mesures v1 finales sur `642c47e` et tableau de bord (plan de mesure de A)
+
+- **Outil :** Claude Code (modèle Claude), dans VS Code, avec mon accord pour lancer les commandes à ma place sur mon poste. Claude Code a lancé :
+  - le conteneur d'analyse (v1 backend et frontend, puis v0 frontend juste après) ;
+  - SonarQube local 26.11 et pip-audit ;
+  - le démarrage de l'application (`up --wait`, `/health`, taille d'image).
+
+  Il a ensuite rangé les résultats et rédigé `docs/mesures/v1/conteneurs/mesure-finale.md`, le contexte de l'étape sonar et `docs/tableau-de-bord.md`, puis mis à jour ma section `docs/mesures/v1/interpretation/fiabilite.md`.
+- **Version mesurée :** ces mesures étaient d'abord un essai sur `develop` (`642c47e`), fait avant le SHA de gel. A les a validées comme mesure finale. J'ai vérifié que `develop` était toujours sur `642c47e` au moment du rangement.
+- **Jeton SonarQube :** c'est moi qui l'ai créé et enregistré, dans un fichier hors du dépôt. Claude Code l'a lu seulement à l'intérieur des commandes, sans l'afficher, et ne l'a jamais écrit dans un fichier du dépôt.
+- **Contrôles :**
+  - « Tous les contrôles sont passés » pour v1 et pour v0 ;
+  - Quality Gate local PASSED ;
+  - 160 paquets audités ;
+  - aucun secret ni chemin personnel dans les fichiers ajoutés (`AIza`, `sqa_`, nom d'utilisateur cherchés).
+- **Valeurs vérifiées à la source, pas recopiées du plan :**
+  - **`detail=str(e)`** : la commande du contrat trouve **5** lignes, et non 0. Ce sont 2 commentaires et 3 tests qui décrivent ou simulent v0 ; le code de l'application en compte 0. Les deux chiffres sont écrits.
+  - **Vulnérabilités Sonar** : 4, toutes dans `infra/`, que le contrat exclut.
+  - **pip-audit** : 1 faille corrigeable (`transformers`). La cible est donc manquée, et c'est noté tel quel.
+- **Écart d'outil :** Node n'est pas installé sur mon poste. L'étape sonar de `scripts/mesurer.sh` n'a pas pu écrire `mesures.txt` ; Claude Code l'a écrit en Python à partir de `mesures.json`, au même format. L'écart est noté dans `contexte.md`.
+- **Erreur de l'IA rattrapée :** dans ma section du rapport, Claude Code avait attribué la mesure de retour arrière à une « #61 » sans l'avoir vérifié. La source (`retour-arriere.md`) donne la branche `deploy/staging` ; corrigé avant le commit.
+- **Choix :** `docs/mesures/conteneur/` n'est pas ignoré par Git ; les résultats bruts ont donc été produits hors du dépôt, puis seuls les fichiers prévus par le plan ont été copiés. Les journaux (`*.log`) restent sur mon poste (ignorés par Git).
+
+### 26/12/2026 — Évaluation d'usage v1 : passations réelles et parcours simulé par IA (parties 4a et 4b)
+
+- **Passations réelles (4a) :** c'est moi qui ai animé les 3 passations (P1 à P3) et noté les réponses. Claude Code n'a fait que les enregistrer dans un brouillon, recopier les réponses dans `docs/usage/reponses-v1.csv` (colonnes de v0), lancer `scripts/analyser_usage.py` et rédiger `docs/usage/passations-v1.md`. Il n'a ajouté aucune donnée. Quand une valeur manquait (résultat d'une tâche, 10ᵉ réponse SUS), il me l'a demandée.
+- **Erreurs de l'IA rattrapées (4a) :**
+  1. Claude Code a calculé de tête le SUS de P2, et s'est trompé : 82,5 au lieu de 87,5. Il l'a repéré lui-même, puis a recalculé tous les scores avec la formule du script.
+  2. Il a aussi relevé que deux réponses de P2 (Q1 et Q9) avaient été transmises avec des valeurs différentes, au lieu d'en choisir une. P2 a confirmé ses réponses.
+- **Photo de test :** Claude Code a choisi `(MHNT) Olea europaea - Inflorescence and leaves.jpg` sur Wikimedia Commons (Didier Descouens, licence CC BY-SA 4.0), puis l'a ouverte pour vérifier que c'était bien un olivier. Elle n'est pas versionnée.
+- **Parcours simulé (4b) :**
+  - **Outil :** extension **Claude in Chrome**, modèle **Claude Opus 5.6**, sur mon Chrome connecté à OliveGuard, avec le prompt du plan de A. Claude Code a complété ce prompt : règles (ne pas lire le code, ne rien supprimer, pas de temps en secondes) et format du rendu.
+  - **Deux essais écartés :** sur claude.ai, `localhost` est inaccessible depuis le cloud. Dans le navigateur intégré de Claude Desktop, la connexion échoue, alors que le compte marche dans Chrome. Dans les deux cas, l'outil a refusé d'inventer un rapport.
+  - **Ce que Claude Code a fait :** il a intégré le rapport tel quel dans `docs/usage/evaluation-simulee-ia-v1.md`, en ajoutant un en-tête qui interdit toute comparaison avec le SUS réel et l'étiquette « simulé par IA » sur le seul tableau qui ne l'avait pas. Il a recalculé les scores et les totaux, et vérifié 3 constats dans le code, tous confirmés (dont la faute « analysises » dans `pages/Dashboard.tsx`).
+- **Gardé :** le rapport entier, avec ses limites. L'outil y déclare avoir lu la structure de la page pour repérer des champs, ce qui s'écarte de la consigne « seulement ce qui est visible ».
+- **Rejeté :** toute utilisation des scores « SUS simulé par IA » (40 ; 65 ; 67,5) comme mesure. Ils ne figurent ni dans `reponses-v1.csv` ni dans le tableau de bord.
+- **Contrôle humain** (§ 8 du document), fait dans Chrome en plein écran :
+  - T3 refaite : réussie (« Treatment saved. ») ;
+  - problème n° 10 (erreurs qui restent après correction) : **confirmé** ;
+  - problème n° 4 (recherche muette) : **confirmé** ;
+  - problème n° 1 (erreur hors de l'écran) : **non confirmé sur grand écran**. Les deux erreurs sont visibles sans défiler. L'IA l'avait classé comme le plus gênant, mais il vient très probablement de sa fenêtre de 894 × 487 pixels.
+
+  **Leçon :** le constat le plus grave de l'IA dépendait de son outil. Sans ce contrôle, il serait parti en tête de liste des corrections.
+
+### 26/12/2026 — Installation depuis un nouveau clone, sans cache (PA-11)
+
+- **Tâche :** à ma demande, Claude Code a lancé sur mon poste un essai d'installation : nouveau clone dans un dossier vide, construction sans cache, démarrage, puis vérification de `/health` et du frontend. Il a rédigé `docs/mesures/v1/conteneurs/installation-nouveau-clone.md` à partir de la sortie de son script.
+- **Choix d'écriture :** l'essai est présenté comme « nouveau clone, même poste », pas comme un poste vierge. La répétition sur un poste vierge reste notée comme à faire.
+- **Images gardées exprès :** les images `v1-test`, qui servent à la démonstration du retour arrière, n'ont pas été supprimées.
+
 ## M — Malek Fitouri
 
 Outil pour toutes les entrées : Claude Code (modèle Claude). Le code et les textes des PR sont écrits par l'IA, à ma demande.
@@ -819,3 +928,12 @@ Exemples de ce que j'ai décidé :
 - **Vérifications :** un test provoque une panne sur les 50 routes de l'API ; 13 des 15 tests de ce fichier échouent sur l'ancien code. Suite backend : 432 tests réussis. Fusion essayée en local avec la #56 d'Ala : son 503 reste prioritaire.
 - **Erreurs de l'IA rattrapées :** trois fuites oubliées dans `uav.py`, écrites `f"...{e}"` au lieu de `str(e)`, trouvées par le nouveau contrôle ; une commande de mesure fausse dans le texte de la PR, corrigée.
 - **Décidé par moi :** reprendre cette ligne du plan, avec l'accord d'Ala.
+
+### 26/12/2026 — Mesures v1 finales, sécurité et frontend
+
+- **Tâche :** mesures relancées par l'IA sur `642c47e`, puis mise à jour de `securite.md`, de mes lignes du tableau de bord et de ma section du rapport.
+- **Vérifications :** pip-audit et Lizard donnent les mêmes résultats que sur le poste d'Ala ; la couverture est la même que dans la CI.
+- **Erreur de l'IA rattrapée :** `securite.md` comptait la faille de `transformers` comme une cible atteinte « avec 1 exception ». Le tableau d'Ala disait non. Relecture du contrat : l'exception n'est pas prouvée, la cible est donc notée manquée.
+- **Résultats suspects :** Gitleaks signalait 1 secret, en fait un faux positif d'une autre branche. 1 ou 2 tests de `Settings` échouaient parfois : l'IA a d'abord accusé la lenteur du poste, à tort. Le même échec dans la CI a montré que le test vérifiait la page trop tôt.
+- **Correction du test (PR #99) :** écrite par l'IA, à ma demande et avec l'accord d'Aymen malgré le gel. Seul `tests/settings.test.tsx` change. React ralenti exprès : 6 échecs sur 25 avant, 0 après.
+- **Demandé par Ala et Aymen à la relecture :** nombres de lignes couvertes des 3 modules, et « cible manquée » au lieu d'« exception » pour `transformers` dans le plan d'action.

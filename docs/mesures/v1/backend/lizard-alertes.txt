@@ -1,0 +1,6 @@
+server/ml/tree_segmentation.py:91: warning: segment_crowns has 92 NLOC, 23 CCN, 737 token, 6 PARAM, 139 length, 0 ND
+server/services/orthomosaic.py:110: warning: inspect_and_preview has 106 NLOC, 12 CCN, 836 token, 3 PARAM, 139 length, 0 ND
+server/services/flight_planner.py:79: warning: generate_flight_plan has 107 NLOC, 23 CCN, 940 token, 9 PARAM, 168 length, 0 ND
+server/tests/test_internal_errors.py:25: warning: _textes_d_exception has 19 NLOC, 16 CCN, 198 token, 1 PARAM, 20 length, 0 ND
+server/tests/test_uav.py:119: warning: _modules has 43 NLOC, 1 CCN, 249 token, 1 PARAM, 103 length, 0 ND
+server/anomaly.py:10: warning: compute_parcel_health has 61 NLOC, 16 CCN, 441 token, 2 PARAM, 97 length, 0 ND

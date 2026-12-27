@@ -89,52 +89,52 @@ Malek a rédigé le contrat (§ 3), mis en place Gitleaks et Dependabot (#16) et
 
 La phase Control (énoncé, phase 5) s'appuie sur PA-03 (Quality Gate), PA-12 (smoke test) et PA-05 (documentation).
 
-## 6. Suivi au 26/12/2026
+## 6. Suivi au 27/12/2026
 
-Lignes mises à jour le 26/12 : PA-03 à PA-10 et PA-27. Les autres décrivent l'état du 25/12.
+État final. Les valeurs viennent des mesures v1 faites sur `642c47e` (`docs/tableau-de-bord.md`).
 
 **Priorité 1 :** exigé explicitement par l'énoncé. **Priorité 2 :** nécessaire pour atteindre un seuil du contrat.
 
 | ID | Priorité | État | Valeur actuelle, PR et reste à faire |
 |---|---|---|---|
-| PA-01 | 1 | En cours | Protections en place, PR relues. Reste : appliquer les règles aux administrateurs sur `develop` (#39, fusionnée en échec, a dû être annulée par #47) |
-| PA-02 | 1 | **Fait** | 5 jobs requis (#5), analyse Sonar (#8) |
-| PA-03 | 1 | **Fait**, PR à fusionner | Quality Gate SonarQube Cloud bloquant (`sonar.qualitygate.wait`) ; seuils du contrat (§ 4) vérifiés par le job `qualite-frontend`. Reste : rendre `sonar` et `qualite-frontend` obligatoires, puis la démonstration du rouge |
-| PA-04 | 1 | **Fait**, PR à fusionner | `cd.yml` : images taguées, Trivy bloquant, GHCR, staging par `deploy.sh`. Première exécution réelle à la fusion `develop` → `main` |
-| PA-05 | 1 | **Fait**, PR à fusionner | README réécrit (rubriques de l'énoncé, § 5.4 et IX), `CONTRIBUTING.md` avec la Definition of Done |
-| PA-06 | 2 | **Corrigé**, PR à fusionner | Accessibilité Lighthouse 100 sur `/login` et `/signup`, 0 violation axe |
-| PA-07 | 2 | **Corrigé**, PR à fusionner | Les 16 champs ont une étiquette associée ; à confirmer par l'analyse Sonar |
-| PA-08 | 2 | **Corrigé**, PR à fusionner | Plus gros fichier : environ 160 500 octets gzip, contre 548 300 le 25/12 et 429 339 en v0 |
-| PA-09 | 2 | **Corrigé**, PR à fusionner | Tailwind et police compilés avec l'application ; performance 85 sur les deux pages, sur le poste de A. À confirmer dans le conteneur d'analyse, v0 et v1 le même jour |
-| PA-10 | 2 | En cours | Champs obligatoires signalés, messages de succès ajoutés. Reste : refaire le questionnaire sur la v1 avec au moins 5 participants |
-| PA-11 | 1 | **Fait** | 3 étapes au plus (#36, #41) ; à re-chronométrer sur un poste vierge |
-| PA-12 | 1 | En cours | `/health` (#42), 3 healthchecks (#41) ; job `conteneurs-smoke` en relecture (#46) |
-| PA-13 | 1 | En relecture | Multi-stage (#54) : backend 1,49 Go, soit −82,9 % ; frontend 26,1 Mo |
-| PA-14 | 2 | En cours | Sentinel Hub (#43), OpenWeather dans `weather.py` (#44), Firebase en relecture (#56 : 503 en 10 s au lieu de 500 en 254 s). Reste : Cloudinary, OpenWeather dans `treatments.py` et `analysis.py`, puis la re-mesure |
+| PA-01 | 1 | **Fait** | 85 PR fusionnées dans `develop` au 27/12, 68 approuvées par un autre membre. `main` : règles appliquées à tous. Limite : sur `develop`, un administrateur peut encore passer outre (#39, fusionnée en échec, a dû être annulée par #47) |
+| PA-02 | 1 | **Fait** | 11 jobs, dont 10 obligatoires pour fusionner dans `develop` et `main` |
+| PA-03 | 1 | **Fait** | Quality Gate SonarQube Cloud bloquant (`sonar.qualitygate.wait`) ; seuils du contrat (§ 4) vérifiés par `qualite-frontend` ; les deux jobs sont obligatoires. Preuve du rouge : #98, une fonction de 61 lignes pour un seuil de 60, fermée sans fusion |
+| PA-04 | 1 | **Fait** | Première fusion vers `main` (#90) : `v1.0.1` publiée dans GHCR, déployée en staging et vérifiée le 27/12, au troisième essai (`docs/mesures/v1/dora.md`) |
+| PA-05 | 1 | **Fait** | README réécrit (rubriques de l'énoncé, § 5.4 et IX), `CONTRIBUTING.md` avec la Definition of Done |
+| PA-06 | 2 | **Corrigé** | Accessibilité Lighthouse 100 sur `/login` et `/signup`, 0 violation axe (`642c47e`) |
+| PA-07 | 2 | **Corrigé** | 16 → **0** champ sans étiquette (SonarQube local, `642c47e`) |
+| PA-08 | 2 | **Corrigé** | Plus gros fichier : 429 339 → **159 927** octets gzip (`642c47e`) |
+| PA-09 | 2 | **Corrigé** | Tailwind et police compilés avec l'application ; performance **98** et **99**, contre 70 et 70 pour v0 le même jour sur le même poste |
+| PA-10 | 2 | **Corrigé**, effet non concluant | Champs obligatoires signalés, messages de succès ajoutés. SUS 76,7, 12/12 tâches, T3 en 51 s, mais avec 3 participants sur les 5 prévus (`docs/usage/passations-v1.md`) |
+| PA-11 | 1 | **Fait** | 3 étapes au plus (#36, #41) ; `up --wait` en 28,7 s, images construites (`docs/mesures/v1/conteneurs/mesure-finale.md`). Durée sur poste vierge non rechronométrée |
+| PA-12 | 1 | **Fait** | `/health` répond 200 (#42) ; 3/3 services « healthy » (#41) ; `conteneurs-smoke` contrôle requis sur `develop` (#46) |
+| PA-13 | 1 | **Fait** | Multi-stage (#54) : image backend 1,49 Go (CONTENT SIZE), contre 8,69 Go, soit −82,9 % (mesure finale sur `642c47e`) |
+| PA-14 | 2 | **Corrigé** | **5/5** services tolérés, contre 1/5 en v0 (script du contrat, image `642c47e` : `docs/mesures/v1/fiabilite/tolerance-pannes.md`, #91). Corrections : #43, #44, #56, #89 |
 | PA-15 | 2 | **Corrigé** | **0**. `services/errors.py` journalise l'exception et répond un message neutre ; un test parcourt toutes les routes de l'API avec une panne provoquée. Un refus (401, 403, 429) garde son code au lieu de devenir un 500 |
-| PA-16 | 2 | En cours | 3 (#44) : `treatments.py` 2, `analysis.py` 1 |
-| PA-17 | 2 | À faire | 75 `print()` |
-| PA-18 | 1 | En relecture | #55 : staging et `deploy.sh` ; retour à l'état sain en 115 s au plus |
-| PA-19, PA-20, PA-21 | 2 | À faire | Les 5 fichiers n'ont pas changé depuis v0 : CC 53, NLOC 135, MI C |
-| PA-22 | 1 | À faire | 0 % sur les 5 modules ; des tests existent pour `/health`, Sentinel Hub, OpenWeather et l'UAV |
-| PA-23 | 2 | À faire | Couverture et complexité rapportées, sans seuil |
-| PA-24 | 1 | **Corrigé**, PR à fusionner | 0 secret sur 100 commits ; job `secrets` bloquant ; injection de `GEMINI_API_KEY` retirée |
-| PA-25 | 1 | **Corrigé**, PR à fusionner | 0 (`npm audit`, toutes gravités) ; 2 paquets inutilisés retirés ; contrôle bloquant |
-| PA-26 | 2 | **Corrigé**, PR à fusionner | 2 failles, toutes deux exceptions documentées (`docs/mesures/v1/securite/dependances.md`) ; la CI installe `requirements.lock` |
-| PA-27 | 2 | **Fait**, PR à fusionner | Trivy bloquant sur le dépôt et, avant publication, sur les images de l'API et du frontend : 0 faille élevée ou critique corrigeable, hors l'exception `transformers` |
-| PA-28 | 2 | **Corrigé**, à confirmer | Les 12 sont traitées. SonarQube Cloud en signalait 1 autre le 26/12 (`services/apiService.ts`, identifiant d'alerte dans une adresse) : l'identifiant est maintenant vérifié avant l'appel. À confirmer par l'analyse de `develop` |
+| PA-16 | 2 | **Corrigé** | 0 bug Sonar, note de fiabilité A (SonarQube local, `642c47e`). `/health` pendant une lecture lente : 1,4 s → 0,1 s au plus (#89, `docs/mesures/v1/fiabilite/boucle-evenements.md`). Limite : 25 routes encore `async` dans `alerts`, `operations`, `uav` et `users` |
+| PA-17 | 2 | **Corrigé** | `print()` : **75 → 0** ; 16 modules utilisent `logging`, avec un identifiant de requête (#88) |
+| PA-18 | 1 | **Fait** | `deploy.sh` et staging (#55) : retour à l'état sain en 115 s au plus, sur la pile locale. Pas de retour arrière dans le CD : sa machine est neuve à chaque exécution, sans version saine précédente |
+| PA-19, PA-20, PA-21 | 2 | **Corrigé** | CC max **53 → 15** ; **0** fonction de CCN > 15 ; NLOC max **135 → 60** ; MI de `treatments.py` **C (5,68) → A (22,88)** (`docs/mesures/v1/interpretation/maintenabilite-backend.md`) |
+| PA-22 | 1 | **Corrigé** | 0 % → **90,54 %** au moins sur chacun des 5 modules ; 513 tests, dont des tests d'intégration ; 2 bugs trouvés et corrigés (#60, #68) |
+| PA-23 | 2 | **Fait** | Bloquants dans `test-backend` : couverture ≥ 71 % au total et ≥ 60 % par point chaud, complexité ≤ 15, fonctions ≤ 60 lignes. Preuve : #98 |
+| PA-24 | 1 | **Corrigé** | 0 secret sur les 155 commits de `642c47e` ; job `secrets` bloquant ; injection de `GEMINI_API_KEY` retirée |
+| PA-25 | 1 | **Corrigé** | 0 (`npm audit`, toutes gravités) ; 2 paquets inutilisés retirés ; contrôle bloquant |
+| PA-26 | 2 | **Cible manquée** | **316 → 2** failles, dont **1 corrigeable** : `transformers`, dont le correctif ne peut pas être installé avec `deepforest` 2.1.0 (`docs/mesures/v1/interpretation/securite.md`). `pillow` n'a pas de correctif publié. La CI installe `requirements.lock` (#57) |
+| PA-27 | 2 | **Fait** | Trivy bloquant sur le dépôt et, avant publication, sur les images de l'API et du frontend : 0 faille élevée ou critique corrigeable, sauf `transformers` dans l'image de l'API : cible manquée (voir PA-26) |
+| PA-28 | 2 | **Corrigé** | Les 12 sont traitées. SonarQube Cloud en signalait 1 autre le 26/12 (`services/apiService.ts`, identifiant d'alerte dans une adresse) : l'identifiant est maintenant vérifié avant l'appel (#82). Confirmé : 0 dans l'application sur `642c47e` |
 | PA-29 | 2 | **Fait** | 0 erreur, bloquant (#15) |
-| PA-30 | 2 | **Corrigé**, PR à fusionner | Les 10 sont traités dans le code ; à confirmer par l'analyse Sonar de la PR |
+| PA-30 | 2 | **Corrigé** | 10 → **0** bug dans l'interface ; note de fiabilité **A** (SonarQube local, `642c47e`) |
 | PA-31 | 2 | **Corrigé** | `Settings` : CCN **48 → 10** au plus ; `SatelliteMap` : **35 → 6** ; `UAVInspections` : **34 → 10** ; `Treatments` : **31 → 8**. 85 tests écrits avant les découpages. Il reste **3** fonctions au-dessus de 15, maximum **29** (`Analysis`) : objectif atteint |
-| PA-32 | 2 | **Corrigé**, PR à fusionner | 75 tests ; lignes couvertes : `geo.ts` 100 %, `schemas.ts` 100 %, `apiService.ts` 67 % ; seuil de 60 % par fichier vérifié en CI |
+| PA-32 | 2 | **Corrigé** | 166 tests d'interface ; lignes couvertes : `geo.ts` 100 %, `schemas.ts` 100 %, `apiService.ts` 68,8 %, soit 74,4 % sur les trois ; seuil de 60 % par fichier vérifié en CI |
 | PA-33 | 2 | **Corrigé** | 1 seule route publique, vérifiée par `test_authentication.py` et par `conteneurs-smoke`. Un formulaire au nom d'un autre, ou sur le plan, la parcelle ou l'analyse d'un autre : 403 |
 | PA-34 | 2 | **Corrigé** | 3 en-têtes sur 3, sur les pages, `/assets/` et les erreurs 404. Pas de CSP : elle peut bloquer Firebase ou la carte, et demande un essai de chaque page |
 | PA-35 | 2 | **Corrigé** | 1 ligne par étape terminée |
 | PA-36 | 2 | **Corrigé** | La parcelle et sa suppression sont deux boutons, avec un nom lu par les lecteurs d'écran |
 
-Sources : SonarQube Cloud (projet `Aymen-Settey_devopsXquality`, branche `develop`), `npm audit`, `pip-audit`, Trivy, Gitleaks, Vitest, `git grep` et `git diff v0-baseline`, les 24 et 25/12/2026. Ces valeurs servent au suivi ; les mesures v1 seront refaites sur `v1-final` avec les outils de v0.
+Sources : `docs/tableau-de-bord.md` et les fichiers bruts de `docs/mesures/v1/`.
 
-**Ordre de traitement :**
+**Ordre de traitement suivi (décidé le 25/12) :**
 1. **PA-18 (#54 puis #55), puis PA-04** : tout le déploiement en dépend, ainsi que les tests utilisateurs de PA-10 et la mesure des pages connectées.
 2. **PA-22, puis PA-19 à PA-21** : pas de refactoring sans test. Les corrections PA-14, PA-15 et PA-16 dans `treatments.py` et `analysis.py` passent dans les mêmes PR, ou juste après.
 3. **PA-24 à PA-28, PA-30 et PA-32** : corrigées, à fusionner. Ajouter ensuite `secrets` et `dependances` aux checks requis : sans cela, un échec s'affiche mais n'empêche pas la fusion.
