@@ -128,7 +128,7 @@ Le staging est décrit par [`infra/compose.staging.yaml`](infra/compose.staging.
 | Points sensibles de sécurité du nouveau code | **100 %** relus | `sonar` |
 | Couverture du nouveau code | **≥ 80 %** | `sonar` |
 | Duplication du nouveau code | **≤ 3 %** | `sonar` |
-| Couverture de l'API | **≥ 65 %** au total, **≥ 60 %** par point chaud refondu | `test-backend` |
+| Couverture de l'API | **≥ 71 %** au total, **≥ 60 %** par point chaud refondu | `test-backend` |
 | Complexité des points chauds refondus | complexité cyclomatique **≤ 15** et **≤ 60** lignes de code par fonction | `test-backend` |
 | Couverture des modules de calcul du frontend | **≥ 60 %** par module | `test-frontend` |
 | Erreurs de typage | **0** | `analyse-statique` |

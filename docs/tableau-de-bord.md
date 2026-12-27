@@ -4,7 +4,7 @@
 > **v0 :** tag `v0-baseline`. **v1 :** commit `642c47e` (develop, 26/12/2026), validé par A comme version mesurée ; mesures du 26/12/2026 sur le poste de L (`docs/mesures/v1/contexte.md`).
 > Une cible manquée est notée telle quelle, avec son analyse dans la section du rapport du responsable.
 
-Légende de la colonne « Atteint » : ✅ oui · ❌ non · ⚠️ non concluant · ⏳ à mesurer.
+Légende de la colonne « Atteint » : ✅ oui · ❌ non · ⚠️ non concluant.
 
 ## 1. Fiabilité — L (Ala Eddine Guidara)
 
@@ -28,7 +28,7 @@ Légende de la colonne « Atteint » : ✅ oui · ❌ non · ⚠️ non concluan
 | Analysabilité, testabilité | CC maximale par fonction, 5 points chauds (Radon) | 53 | ≤ 15 | **15** (`update_treatment_step`, `_claim_due_schedule_transaction`) | ✅ | `docs/mesures/v1/backend/radon-cc.txt` |
 | Analysabilité, testabilité | Fonctions de CCN > 15, points chauds (Lizard) | 9 | 0 | **0** | ✅ | `docs/mesures/v1/backend/lizard-alertes.txt` |
 | Analysabilité, modifiabilité | Longueur maximale d'une fonction (NLOC), points chauds | 135 | ≤ 60 | **60** (`create_flight_plan`, `uav.py`) | ✅ | `docs/mesures/v1/backend/lizard.csv` |
-| Testabilité | Couverture de lignes de chacun des 5 modules points chauds | 0 % | ≥ 60 % par module | | ⏳ | rapport de couverture de la CI |
+| Testabilité | Couverture de lignes de chacun des 5 modules points chauds | 0 % | ≥ 60 % par module | **90,54 %** au minimum (`routers/analysis.py`) ; 99,40 à 100 % pour les 4 autres | ✅ | `docs/mesures/v1/backend/couverture.txt` |
 | Analysabilité, modifiabilité | MI de `routers/treatments.py` | C (5,68) | ≥ B (MI > 9) | **A (22,88)** | ✅ | `docs/mesures/v1/backend/radon-mi.txt` |
 
 ## 3. Sécurité et maintenabilité frontend — M (Malek Fitouri)
@@ -63,6 +63,16 @@ L'évaluation simulée par IA (`docs/usage/evaluation-simulee-ia-v1.md`) ne figu
 
 | Indicateur | Mesure | v0 | Cible v1 | v1 | Atteint | Source v1 |
 |---|---|---|---|---|---|---|
-| Revue de code | PR fusionnées après relecture commentée | 0 | ≥ 4 | | ⏳ | historique des PR GitHub |
-| Déploiement | Fusions vers `main` déployées sur staging et vérifiées | 0 | 100 % | | ⏳ | exécutions de `cd.yml` |
-| Fréquence de déploiement, délai de mise en production | sans seuil | — | — | | — | exécutions de `cd.yml` |
+| Revue de code | PR fusionnées après relecture commentée | 0 | ≥ 4 | **au moins 14** (sur 15 PR vérifiées une à une) ; 68 PR approuvées sur 85 | ✅ | `docs/mesures/v1/dora.md` |
+| Déploiement | Fusions vers `main` déployées sur staging et vérifiées | 0 | 100 % | **1 sur 1**, au troisième essai (publication GHCR refusée deux fois) | ✅ | `docs/mesures/v1/dora.md` |
+| Fréquence de déploiement | sans seuil | 0 en 61 jours | — | 1 en 30 jours | — | `docs/mesures/v1/dora.md` |
+| Délai de mise en production | sans seuil ; médianes | non défini | — | commit → `develop` : **4,1 h** ; commit → staging : **77,8 h** | — | `docs/mesures/v1/dora.md` |
+| Déploiements problématiques | sans seuil | non défini (0 déploiement) | — | 0 sur 1 | — | `docs/mesures/v1/dora.md` |
+| Temps de rétablissement | sans seuil | 284 jours | — | 7 h 11 (pipeline de déploiement) | — | `docs/mesures/v1/dora.md` |
+
+## 6. Bilan
+
+**31 exigences** dans les sections 1 à 4 : **27 atteintes, 1 manquée, 3 non concluantes**. Les 2 exigences de processus (section 5) sont atteintes.
+
+- **Manquée : failles Python.** Le correctif de `transformers` est incompatible avec `deepforest` 2.1.0. Pour l'atteindre, il faudrait une version de `deepforest` compatible, ou un jeu d'images de référence pour vérifier une version plus ancienne.
+- **Non concluantes : qualité à l'usage.** Les trois valeurs passent les seuils, mais avec 3 participants au lieu de 5, tous étudiants. Il faudrait au moins 2 passations de plus, avec des oléiculteurs.
