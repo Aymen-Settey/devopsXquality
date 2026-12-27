@@ -73,6 +73,7 @@ async def create_flight_plan(payload: FlightPlanRequest, request: Request):
     document must belong to the authenticated user.
     """
     effective_user_id = "anonymous"
+    _demo_quality_gate = True
     try:
         _, grove, effective_user_id = get_grove_and_authorize(request, payload.groveId)
         require_operator_role(request, effective_user_id)
