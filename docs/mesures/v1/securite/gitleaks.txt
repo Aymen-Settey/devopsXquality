@@ -1,0 +1,4 @@
+$ gitleaks v8.24.2 git /repo --redact --log-opts=642c47e   (26/12/2026, tout l'historique de 642c47e)
+8:18PM INF 155 commits scanned.
+8:18PM INF scanned ~8127739 bytes (8.13 MB) in 5.62s
+8:18PM INF no leaks found
