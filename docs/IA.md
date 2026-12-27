@@ -73,6 +73,19 @@ Outil pour toutes les entrées : Claude Code (modèle Claude), dans VS Code. Les
   2. **Image de l'émulateur incomplète** : un build réussi ne contenait pas le moteur Firestore, car `firebase setup:emulators` ne signale pas un téléchargement raté. Le build échoue maintenant dans ce cas.
 - **Limites :** `cd.yml` n'a pas encore tourné sur `main` ; une partie du gain de performance vient de l'écran d'attente affiché avant le chargement de React ; le SUS n'a pas encore été mesuré à nouveau.
 
+### 26–27/12/2026 — Relectures, première livraison, DORA v1 et rapport (PA-01, PA-03, PA-04)
+
+- **Relectures :** l'IA a analysé les PR #69 à #96 des autres membres et rédigé les commentaires, que j'ai publiés moi-même. Elle a aussi préparé la résolution du conflit de `uav.py` pour la #87.
+- **Tâche :** diagnostic du premier déploiement ; plan des mesures v1 finales, exécuté par Ala ; calcul de `docs/mesures/v1/dora.md` ; premier jet de `docs/rapport-dmaic.md` ; mise à jour du tableau de bord, du plan d'action et du README ; ligne ajoutée exprès pour le pipeline rouge (#98).
+- **Vérifications :** liens du rapport contrôlés par script ; chiffres comparés aux fichiers bruts ; couverture des trois modules du contrat relancée (233 lignes sur 313) ; contrôle Lizard essayé sur une copie avant la #98.
+- **Erreurs de l'IA rattrapées :**
+  1. **« 23 exigences atteintes sur 27 »** dans le premier jet du rapport : le comptage du tableau de bord en donne 27 sur 31.
+  2. **« Le déploiement va encore échouer une fois »** : le troisième essai a réussi pour toutes les images.
+  3. **Commandes écrites pour Git Bash**, refusées par PowerShell. Rien n'avait été exécuté ; commandes refaites et essayées.
+  4. **7 h 11 présentées comme un temps de rétablissement**, et le déploiement comme « réversible ». La relecture automatique de Copilot sur la #100 l'a signalé, avec raison : aucun service n'était déployé pendant ce délai, et le retour arrière n'a été testé qu'en local. Textes corrigés.
+  5. **« Trivy analyse les trois images »** dans le rapport : `cd.yml` n'analyse que celles de l'API et de l'interface. Malek l'a vu en relisant la #100.
+- **Une IA n'est pas un verrou :** sur la #98, la relecture automatique de Copilot avait compris que la PR dépassait le seuil, mais recommandait quand même l'approbation. Le pipeline, lui, a bloqué la fusion.
+
 ## K — Khouloud Hammadi
 
 ### 04/12/2026 — Interprétation v0 de la maintenabilité du backend
